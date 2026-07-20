@@ -1,0 +1,171 @@
+// lib/main.dart
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
+
+import 'app_state.dart';
+import 'services/database_service.dart';
+import 'screens/conversations_screen.dart';
+import 'screens/chat_screen.dart';
+import 'screens/knowledge_screen.dart';
+import 'screens/settings_screen.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Inicializar el sistema de internacionalización de fechas
+  await initializeDateFormatting();
+
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+    ),
+  );
+
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+
+  runApp(VierordtApp(databaseService: DatabaseService.instance));
+}
+
+class VierordtApp extends StatelessWidget {
+  const VierordtApp({super.key, required this.databaseService});
+  final DatabaseService databaseService;
+
+  ThemeData _buildTheme() {
+    const seed = Color(0xFF006B5B);
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: seed,
+        brightness: Brightness.dark,
+        surface: const Color(0xFF0D1B1E),
+        onSurface: const Color(0xFFE8F5F3),
+      ),
+      scaffoldBackgroundColor: const Color(0xFF0D1B1E),
+      fontFamily: 'Roboto',
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF0D1B1E),
+        foregroundColor: Color(0xFFE8F5F3),
+        elevation: 0,
+      ),
+      cardTheme: const CardTheme(
+        color: Color(0xFF152226),
+        elevation: 0,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 1. FutureProvider se encarga de la inicialización asíncrona de DatabaseService.
+    return FutureProvider<DatabaseService>(
+      initialData: databaseService,
+      create: (_) async {
+        await databaseService.initialize();
+        return databaseService;
+      },
+      // 2. ChangeNotifierProvider ahora envuelve a MaterialApp.
+      child: ChangeNotifierProvider(
+        create: (context) => AppState()..init(),
+        child: MaterialApp(
+          title: 'Vierordt',
+          debugShowCheckedModeBanner: false,
+          theme: _buildTheme(),
+          // 3. MainScreenWrapper ya no necesita crear el provider.
+          home: const MainScreenWrapper(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Widget que actúa como puente entre la inicialización de servicios y la UI principal.
+class MainScreenWrapper extends StatelessWidget {
+  const MainScreenWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // `watch` asegura que este widget se reconstruya cuando DatabaseService esté listo.
+    context.watch<DatabaseService>(); // Sigue esperando a que la DB esté lista.
+    // Ahora simplemente muestra la pantalla principal, AppState ya está disponible arriba.
+    return const MainScreen();
+  }
+}
+
+/// Widget principal que gestiona la navegación inferior y las pantallas principales.
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int _selectedIndex = 0;
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    // Navega a la pantalla de chat. Esta función se pasa a ConversationsScreen.
+    void openChat(String conversationId) {
+      Navigator.of(context).push(MaterialPageRoute(
+        // ChatScreen obtendrá AppState desde Provider, por lo que no es necesario pasarlo.
+        builder: (_) => ChatScreen(conversationId: conversationId),
+      ));
+    }
+
+    // Las pantallas se definen aquí para poder pasarles callbacks.
+    // Usamos IndexedStack para preservar el estado de cada pantalla al cambiar de pestaña.
+    final List<Widget> widgetOptions = <Widget>[
+      ConversationsScreen(onOpenChat: openChat),
+      const KnowledgeScreen(),
+      const SettingsScreen(),
+    ];
+
+    return Scaffold(
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: widgetOptions,
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        items: const <BottomNavigationBarItem>[
+          BottomNavigationBarItem(
+            icon: Icon(Icons.chat_bubble_outline_rounded),
+            activeIcon: Icon(Icons.chat_bubble_rounded),
+            label: 'Chat',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.menu_book_outlined),
+            activeIcon: Icon(Icons.menu_book_rounded),
+            label: 'Conocimiento',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings_outlined),
+            activeIcon: Icon(Icons.settings_rounded),
+            label: 'Ajustes',
+          ),
+        ],
+        currentIndex: _selectedIndex,
+        onTap: _onItemTapped,
+        backgroundColor: theme.colorScheme.surface,
+        selectedItemColor: theme.colorScheme.primary,
+        unselectedItemColor: theme.colorScheme.onSurface.withOpacity(0.7),
+        type: BottomNavigationBarType.fixed,
+        showUnselectedLabels: false,
+        showSelectedLabels: false,
+      ),
+    );
+  }
+}

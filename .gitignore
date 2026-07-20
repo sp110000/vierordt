@@ -1,0 +1,39 @@
+# Archivos generados por el sistema operativo
+.DS_Store
+Thumbs.db
+
+# Archivos de logs y temporales
+*.log
+*.swp
+
+# Archivos de configuración de IDEs
+.idea/
+.vscode/
+*.iml
+
+# Artefactos de compilación y dependencias de Dart/Flutter
+.dart_tool/
+.packages
+pubspec.lock
+build/
+
+# Archivos de plugins de Flutter
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# ----------------------------------------------------
+# --- Reglas Específicas para el Proyecto Vierordt ---
+# ----------------------------------------------------
+
+# 1. Ignorar todos los modelos de lenguaje (GGUF).
+#    Estos archivos son muy pesados y se descargan en el dispositivo del usuario.
+*.gguf
+
+# 2. Ignorar el directorio donde se descargan los modelos.
+#    ModelManager puede crear esta carpeta en modo debug.
+/VierordtModels/
+
+# 3. Ignorar archivos de base de datos locales de SQLite.
+*.db
+*.sqlite
+*.sqlite-journal

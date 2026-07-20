@@ -1,0 +1,69 @@
+name: vierordt
+description: Asistente médico clínico offline con RAG local.
+publish_to: 'none'
+version: 1.1.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Gestión de estado
+  provider: ^6.1.2
+
+  logging: ^1.2.0
+  http: ^1.2.1
+  # Motor IA nativo (llama.cpp / GGUF)
+  flutter_markdown: ^0.7.3
+  fllama: ^0.0.1
+  onnxruntime: ^1.4.1
+
+  # Base de datos local
+  path: ^1.9.0
+  drift: ^2.15.0
+  sqlite3_flutter_libs: ^0.5.0
+
+
+  # Preferencias y almacenamiento
+  shared_preferences: ^2.2.0
+  path_provider: ^2.1.0
+  uuid: ^4.3.0
+
+  # Importación de PDFs / TXTs
+  file_picker: ^8.0.0
+  syncfusion_flutter_pdf: ^26.1.35
+
+  # Internacionalización (fechas en español)
+  intl: ^0.19.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.0
+
+  # Reconocimiento óptico de caracteres (OCR)
+  google_mlkit_text_recognition: ^0.11.0
+  syncfusion_flutter_pdfviewer: ^26.1.35
+  pdf_render: ^1.4.9
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  drift_dev: ^2.15.0
+  build_runner: ^2.4.0
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo.png"
+
+flutter_native_splash:
+  color: "#ffffff"
+  image: "assets/logo.png"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/models/minilm.onnx
+    - assets/models/tokenizer_vocab.json
+    - assets/models/tokenizer_config.json

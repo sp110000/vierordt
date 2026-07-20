@@ -1,0 +1,368 @@
+// lib/screens/chat_screen.dart
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../app_colors.dart';
+import '../app_state.dart';
+import '../models/message.dart';
+import '../widgets/message_bubble.dart';
+
+class ChatScreen extends StatefulWidget {
+  final String conversationId;
+
+  const ChatScreen({
+    super.key,
+    required this.conversationId,
+  });
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  final _controller = TextEditingController();
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    final state = Provider.of<AppState>(context, listen: false);
+    state.loadMessages(widget.conversationId);
+    state.addListener(_onStateChange);
+  }
+
+  @override
+  void dispose() {
+    final state = Provider.of<AppState>(context, listen: false);
+    state.removeListener(_onStateChange);
+    // Cancelar generación activa al salir
+    state.resetGeneration();
+    _controller.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onStateChange() {
+    if (mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollBottom());
+    }
+  }
+
+  void _scrollBottom() {
+    if (_scroll.hasClients) {
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  Future<void> _send() async {
+    final state = Provider.of<AppState>(context, listen: false);
+    final text = _controller.text.trim();
+    // Bloqueamos si el texto está vacío o si el motor ya está trabajando
+    if (text.isEmpty || state.isLoading) return;
+    final currentText = text;
+    _controller.clear();
+    await state.sendMessage(currentText);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+
+    final conv = state.conversations
+        .where((c) => c.id == widget.conversationId)
+        .firstOrNull;
+
+    return PopScope(
+      canPop: true,
+      onPopInvoked: (didPop) async {
+        if (didPop) await state.resetGeneration();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.bg,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_rounded, size: 20),
+            onPressed: () async {
+              await state.resetGeneration();
+              if (context.mounted) Navigator.of(context).pop();
+            },
+          ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                conv?.title ?? 'Consulta',
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.text),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    margin: const EdgeInsets.only(right: 4),
+                    decoration: const BoxDecoration(
+                        color: AppColors.success, shape: BoxShape.circle),
+                  ),
+                  Text(
+                    state.engineLabel,
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            _buildStatusBadge(state),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: ListenableBuilder(
+                listenable: state,
+                builder: (_, __) => _buildMessages(state),
+              ),
+            ),
+            _buildInput(state),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge(AppState state) {
+    // Durante la generación, muestra la intención detectada.
+    if (state.isLoading && state.currentIntent != null) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: AppColors.surface2,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.divider),
+          ),
+          child: Text(
+            'Intención: ${state.currentIntent!.capitalize()}',
+            style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
+    }
+
+    // Si la última respuesta usó RAG, muestra un icono.
+    final aiMessages = state.activeMessages.where((m) => m.role == MessageRole.assistant).toList();
+    if (aiMessages.isEmpty) return const SizedBox.shrink();
+
+    final lastAiMessage = aiMessages.last;
+    if (lastAiMessage.sources?.isNotEmpty ?? false) {
+      return const Padding(
+        padding: EdgeInsets.only(right: 8.0),
+        child: Icon(Icons.library_books_rounded, color: AppColors.teal, size: 20),
+      );
+    }
+
+    return const SizedBox.shrink(); // No mostrar nada si no aplica.
+  }
+
+  Widget _buildMessages(AppState state) {
+    final msgs = state.activeMessages
+        .where((m) => m.conversationId == widget.conversationId)
+        .toList();
+
+    if (msgs.isEmpty) return _buildWelcome(state);
+
+    return ListView.builder(
+      controller: _scroll,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      itemCount: msgs.length,
+      itemBuilder: (_, i) => MessageBubble(message: msgs[i]),
+    );
+  }
+
+  Widget _buildWelcome(AppState state) {
+    final suggestions = [
+      '¿Cómo manejo una sepsis en el campo?',
+      '¿Criterios de malaria grave?',
+      '¿Dosis de amoxicilina en niños con neumonía?',
+      '¿Manejo del parto en zona rural?',
+    ];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.tealDark, AppColors.teal],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.medical_services_rounded,
+                    color: Colors.white, size: 26),
+              ),
+              const SizedBox(width: 12),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Hola Santiago, soy Vierordt',
+                      style: TextStyle(
+                          color: AppColors.text,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700)),
+                  Text('Asistente clínico offline',
+                      style:
+                          TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.divider),
+            ),
+            child: const Text(
+              'Puedo ayudarte con diagnóstico diferencial, protocolos de manejo, dosificación y emergencias médicas con recursos limitados.\n\nPuedes subir tus propios PDFs médicos en la pestaña Conocimiento.',
+              style: TextStyle(
+                  color: AppColors.textMuted, fontSize: 13, height: 1.5),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text('Sugerencias rápidas',
+              style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5)),
+          const SizedBox(height: 10),
+          ...suggestions.map((s) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  onTap: () {
+                    // Evitamos enviar si el motor está ocupado
+                    if (state.isLoading) return;
+                    _controller.text = s;
+                    _send();
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.divider),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.arrow_forward_ios_rounded,
+                            size: 12, color: AppColors.teal),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(s,
+                              style: const TextStyle(
+                                  color: AppColors.text, fontSize: 13)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInput(AppState state) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.divider)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+          12, 10, 12, 10 + MediaQuery.of(context).padding.bottom),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Container(
+              constraints: const BoxConstraints(maxHeight: 120),
+              decoration: BoxDecoration(
+                color: AppColors.surface2,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.divider),
+              ),
+              child: TextField(
+                controller: _controller,
+                maxLines: null,
+                style: const TextStyle(color: AppColors.text, fontSize: 14),
+                decoration: const InputDecoration(
+                  hintText: 'Escribe tu consulta médica...',
+                  hintStyle:
+                      TextStyle(color: AppColors.textMuted, fontSize: 14),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  border: InputBorder.none,
+                ),
+                textInputAction: TextInputAction.newline,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: _send,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: state.isLoading ? AppColors.tealDark : AppColors.teal,
+                shape: BoxShape.circle,
+              ),
+              child: state.isLoading
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.send_rounded,
+                      color: Colors.black, size: 20),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+extension StringExtension on String {
+  String capitalize() {
+    if (isEmpty) return this;
+    return "${this[0].toUpperCase()}${substring(1)}";
+  }
+}
