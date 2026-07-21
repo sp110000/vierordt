@@ -1,0 +1,41 @@
+# Documentación técnica · Vierordt
+
+Índice de la documentación del proyecto **Vierordt** (asistente médico clínico offline con RAG local, Flutter).
+
+> Toda la documentación está basada exclusivamente en el código fuente del repositorio. Los hallazgos distinguen entre *confirmado por lectura*, *muy probable (requiere ejecución)*, *hipótesis* y *falso positivo*.
+
+## Índice
+
+| # | Documento | Contenido |
+|---|-----------|-----------|
+| 00 | [Visión general](00-project-overview.md) | Objetivo, estado actual, tecnologías, flujo general, dependencias principales |
+| 01 | [Arquitectura](01-architecture.md) | Capas, responsabilidad de cada módulo, flujo de datos, patrones, diagramas |
+| 02 | [Estructura de carpetas](02-folder-structure.md) | Mapa comentado de carpetas y archivos importantes |
+| 03 | [Base de datos](03-database.md) | Drift, SQLite, tablas, relaciones, índices, FTS5, migraciones, persistencia |
+| 04 | [Pipeline RAG](04-rag-pipeline.md) | Embeddings, ONNX, recuperación híbrida, Reciprocal Rank Fusion, prompt final |
+| 05 | [Sistema LLM](05-llm-system.md) | ModelManager, LLMEngine, GGUF, descarga, streaming, gestión de modelos |
+| 06 | [Servicios](06-services.md) | Inventario, responsabilidades, dependencias y flujos entre servicios |
+| 07 | [Gestión de estado](07-state-management.md) | Provider, AppState, flujo de eventos, `notifyListeners`, estado global |
+| 08 | [Navegación](08-navigation.md) | Pantallas, mapa de navegación, flujo de usuario |
+| 09 | [Problemas conocidos](09-known-issues.md) | Hallazgos F1–F16 clasificados por prioridad, categoría y confianza |
+| 10 | [Roadmap](10-roadmap.md) | Quick Wins, mejoras pequeñas/medianas, refactor grande, mejoras futuras |
+| 11 | [Reglas de desarrollo](11-development-rules.md) | Convenciones, SOLID, buenas prácticas y plantillas para servicios/pantallas |
+
+Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
+
+## Rutas de lectura sugeridas
+
+- **Para entender el proyecto rápido:** 00 → 01 → 02.
+- **Para trabajar en el RAG / IA:** 04 → 05 → 06 → 03.
+- **Para trabajar en la UI / estado:** 07 → 08 → 01.
+- **Antes de tocar código:** 11 (convenciones) y 09 (problemas conocidos).
+
+## Comandos habituales
+
+```bash
+flutter pub get                                           # dependencias
+dart run build_runner build --delete-conflicting-outputs  # regenerar Drift (*.g.dart)
+flutter analyze                                           # análisis estático
+flutter test                                              # pruebas
+git lfs pull                                              # materializar modelos .onnx y librerías .so
+```
