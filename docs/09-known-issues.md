@@ -1,0 +1,112 @@
+# 09 · Problemas conocidos
+
+> Cada hallazgo procede de la lectura del código (y, cuando se indica, de verificación empírica de datos). Categorías:
+> **Confirmado por lectura** · **Muy probable (requiere ejecución)** · **Hipótesis** · **Falso positivo**.
+> La app Flutter no se ejecutó en este análisis; los ítems que dependen de runtime están marcados.
+
+## Índice por prioridad
+
+| ID | Problema | Categoría | Prioridad | Confianza |
+|----|----------|-----------|-----------|:---:|
+| F1 | FTS5 recibe UUID de texto en `rowid` (entero) | Muy probable (requiere ejecución) | 🔴 Crítica | 8/10 |
+| F2 | Auto-descarga del modelo general → URL inexistente | Muy probable (requiere ejecución) | 🔴 Crítica | 7/10 |
+| F6 | Tokenizer WordPiece (`##`) vs vocab SentencePiece (`▁`) | Confirmado por lectura + datos | 🔴 Crítica | 9/10 |
+| F3 | `assert(results.isNotEmpty)` sobre condición normal | Confirmado por lectura | 🟠 Alta | 8/10 |
+| F5 | Embeddings 46-dim (semilla) vs 384-dim (ONNX) | Confirmado por lectura (latente) | 🟠 Alta | 7/10 |
+| F14 | `migrateEmbeddings` nunca se invoca | Confirmado por lectura | 🟠 Alta | 9/10 |
+| F7 | `path` de PDFs no se persiste (`path=''`) | Confirmado por lectura | 🟡 Media | 8/10 |
+| F9 | `generateStream` no emite token a token | Muy probable (requiere ejecución) | 🟡 Media | 6/10 |
+| F15 | `AuditLogs` con PHI sin cifrar | Confirmado por lectura | 🟡 Media | 9/10 |
+| F8 | Descuadre del contador de mensajes | Confirmado por lectura | 🟢 Baja | 6/10 |
+| F4 | `'IV'`/`'IM'` en mayúsculas nunca casan (TF-IDF) | Confirmado por lectura | 🟢 Baja | 9/10 |
+| F10 | `flutter_downloader` en manifest, no en pubspec | Confirmado por lectura | 🟢 Baja | 9/10 |
+| F11 | Código muerto (HomeScreen, SimpleMarkdown, deps) | Confirmado por lectura | 🟢 Baja | 9/10 |
+| F12 | Ejecutables `llama-*` en `jniLibs` | Hipótesis razonada | 🟢 Baja | 6/10 |
+| F16 | `token_type_ids` rechazado por XLM-R | Hipótesis (no demostrable por lectura) | ⚪ Abierta | 4/10 |
+| — | Versionado incoherente (1.1.0 / v1.2 / v1.5) | Confirmado por lectura | 🟢 Baja | 9/10 |
+
+---
+
+## Detalle
+
+### 🔴 F1 · FTS5 `rowid` recibe un UUID de texto — *Muy probable (requiere ejecución)*
+Los triggers insertan `new.id` (UUID de texto) en el `rowid` (entero) de `knowledge_chunks_fts`. SQLite exige `rowid` entero → un UUID provoca `datatype mismatch`, lo que abortaría el `INSERT` en `knowledge_chunks` (semilla y PDFs). Además `searchFts` lee `row.read<String>('rowid')` sobre columna entera.
+- **Archivos:** `services/database/database.dart:47-73`, `services/database/daos.dart:50-57`, `services/database/tables.dart:42-54`, `services/database_service.dart:80`.
+- **Caso correcto:** ninguno con el esquema actual. Requiere ejecutar la cadena insert→trigger→search para confirmar.
+
+### 🔴 F2 · Auto-descarga del modelo general apunta a un fichero inexistente — *Muy probable (requiere ejecución)*
+`_baseUrl` es el repo de Phi-3, pero `remoteFileName` del motor general es de TinyLlama; la URL concatenada no existe → 404.
+- **Archivos:** `services/model_manager.dart:45,53,212-221`.
+- **Caso correcto:** el comentario del código sugiere *sideload manual* de `general.gguf`; si el fichero existe, `isDownloaded` devuelve `true` y no se intenta la URL. Es decir, la **auto-descarga** está rota, pero el uso con modelo colocado a mano funciona.
+
+### 🔴 F6 · Tokenizer WordPiece incompatible con el vocab — *Confirmado por lectura + datos*
+El vocab es SentencePiece/XLM-R (250.002 tokens; 154.629 con prefijo `▁`; tokens `<s>/</s>/<pad>/<unk>`), pero `OnnxTokenizer._wordPiece` implementa WordPiece BERT con continuación `##`. Al reproducir el algoritmo sobre el vocab real, frases médicas típicas producen **60–67 % de `[UNK]`** → embeddings degradados.
+- **Archivos:** `services/onnx_tokenizer.dart:130-171`, `assets/models/tokenizer_vocab.json`, `assets/models/tokenizer_config.json`, `services/onnx_embedder.dart:68-74`.
+- **Caso correcto:** los tokens especiales sí coinciden; sería correcto solo si el vocab fuera BERT (`##`), cosa que los datos descartan.
+
+### 🟠 F3 · `assert` sobre condición de runtime normal — *Confirmado por lectura*
+Si ningún candidato supera el umbral 0.25, `results` queda vacío y el `assert` lanza `AssertionError` en debug.
+- **Archivos:** `services/rag_service.dart:148-156`.
+- **Caso correcto:** en release los `assert` se eliminan; la rama solo se ejecuta con ONNX activo y con candidatos previos.
+
+### 🟠 F5 · Incompatibilidad 46-dim vs 384-dim — *Confirmado por lectura (latente)*
+La semilla se embebe con TF-IDF (46-dim); las queries ONNX son 384-dim; `cosineSimilarity` retorna 0 si difieren longitudes → los chunks semilla puntúan 0 en la rama semántica.
+- **Archivos:** `database_service.dart:78,115`, `onnx_embedder.dart:32`, `rag_service.dart:144`.
+- **Caso correcto:** la rama léxica + RRF recupera los chunks semilla; y con ONNX inactivo no hay mezcla (bug **latente**, se manifiesta con ONNX activo y datos mixtos).
+
+### 🟠 F14 · `migrateEmbeddings` nunca se invoca — *Confirmado por lectura*
+Único remedio para F5, pero no está conectado a UI ni arranque.
+- **Archivos:** `services/rag_service.dart:181-204` (sin llamadas en `lib/`).
+
+### 🟡 F7 · `path` de PDFs no persistido — *Confirmado por lectura*
+`createDocument(fileName)` usa `path=''`; el PDF nunca se copia. No es un crash: los chunks viven en la DB y el borrado físico simplemente no aplica.
+- **Archivos:** `app_state.dart:98`, `database_service.dart:283,167-175`.
+
+### 🟡 F9 · `generateStream` no es token a token — *Muy probable (requiere ejecución)*
+`fllama.completion` devuelve el texto completo; el "stream" emite un único chunk.
+- **Archivos:** `model_manager.dart:402-417`.
+- **Caso correcto:** el modo heurístico sí simula tipeo. No se descarta que `fllama` ofrezca un callback de tokens no usado aquí.
+
+### 🟡 F15 · PHI sin cifrar — *Confirmado por lectura*
+`AuditLogs` guarda consulta y respuesta clínicas en SQLite sin cifrado.
+- **Archivos:** `services/database/tables.dart:56-67`, `app_state.dart:324-340`.
+
+### 🟢 F8 · Descuadre del contador de mensajes — *Confirmado por lectura (menor)*
+`conv.messageCount += 2` en memoria solo ocurre en la rama de auto-título; desde el 2.º mensaje, el valor en memoria no se refresca hasta un `loadConversations`.
+- **Archivos:** `app_state.dart:200-207`, `database_service.dart:196-203`.
+
+### 🟢 F4 · `'IV'`/`'IM'` nunca casan — *Confirmado por lectura*
+El texto se pasa a minúsculas pero los términos están en mayúsculas → dos dimensiones muertas.
+- **Archivos:** `database_service.dart:100,104-106`.
+
+### 🟢 F10 · `flutter_downloader` fantasma — *Confirmado por lectura*
+Declarado en `AndroidManifest.xml` (receiver) pero ausente de `pubspec.yaml`.
+- **Archivos:** `android/app/src/main/AndroidManifest.xml`, `pubspec.yaml`.
+
+### 🟢 F11 · Código muerto — *Confirmado por lectura*
+Sin referencias externas: `home_screen.dart`, `widgets/simple_markdown.dart`; dependencias sin uso en `lib/`: `shared_preferences`, `syncfusion_flutter_pdfviewer`.
+
+### 🟢 F12 · Ejecutables `llama-*` en `jniLibs` — *Hipótesis razonada*
+`jniLibs/arm64-v8a` incluye binarios CLI (`llama-server`, `llama-cli`, …) que `fllama` presumiblemente no usa (carga `.so` vía JNI). No demostrable solo por lectura.
+
+### ⚪ F16 · `token_type_ids` y XLM-R — *Hipótesis (no demostrable por lectura)*
+Depende de las entradas que declare el grafo del `.onnx` (aquí un puntero LFS). Explícitamente **no demostrado**.
+
+### 🟢 Versionado incoherente — *Confirmado por lectura*
+`pubspec.yaml:4` = `1.1.0`; `conversations_screen.dart:44` = `v1.5`; `settings_screen.dart:201` = `v1.2`.
+
+---
+
+## Falso positivo registrado
+
+### F13 · "El `.onnx` de 134 B impide cargar ONNX" — **Falso positivo**
+El fichero es un **puntero Git LFS** (`size 470852069`); los 134 B son un artefacto de un checkout sin `git lfs pull`, no un defecto del proyecto. En un build real con LFS materializado el modelo está presente.
+
+---
+
+## Rendimiento (observaciones, no bugs)
+
+- `notifyListeners()` por token reconstruye todos los `watch<AppState>()` (`app_state.dart:271`).
+- `MarkdownBody` se re-parsea en cada token durante el streaming (`message_bubble.dart:51`).
+- Embeddings/inferencia y coseno corren en el **isolate principal** (posible jank con PDFs grandes).
+- Doble suscripción (`watch` + `ListenableBuilder`/`addListener`) en varias pantallas.

@@ -1,0 +1,137 @@
+# 04 · Pipeline RAG
+
+> Fuente: `lib/services/rag_service.dart`, `onnx_embedder.dart`, `onnx_tokenizer.dart`, `database_service.dart`, `llm_engine.dart`.
+
+## Visión general
+
+El RAG combina **dos motores de recuperación** y los fusiona con **Reciprocal Rank Fusion (RRF)**:
+
+1. **Semántico** — embeddings ONNX (MiniLM, 384-dim) + similitud coseno.
+2. **Léxico** — FTS5 + embeddings TF-IDF (46-dim) + coseno.
+
+Si ONNX no está disponible, el sistema cae de forma transparente a la ruta léxica/TF-IDF (`rag_service.dart:73-77`).
+
+## Componentes
+
+| Componente | Rol | Archivo |
+|-----------|-----|---------|
+| `RagService` | Orquesta recuperación híbrida, RRF, encode, migración | `rag_service.dart` |
+| `OnnxEmbedder` | Texto → vector 384-dim (mean pooling + L2) | `onnx_embedder.dart` |
+| `OnnxTokenizer` | Tokenización WordPiece en Dart | `onnx_tokenizer.dart` |
+| `DatabaseService` | FTS5, TF-IDF (46-dim), coseno | `database_service.dart` |
+
+## Embeddings
+
+### ONNX (semántico)
+- Modelo: `assets/models/minilm.onnx`; salida `last_hidden_state` `(1, seqLen, 384)`.
+- Proceso (`onnx_embedder.dart:68-148`):
+  1. Tokenizar (`OnnxTokenizer.encode`).
+  2. Construir tensores `input_ids`, `attention_mask`, `token_type_ids` (`Int64List`, batch 1).
+  3. Inferencia `OrtSession.run`.
+  4. **Mean pooling** sobre tokens con `attention_mask == 1`.
+  5. **Normalización L2**.
+- Dimensión: `384` (`_embeddingDim`).
+
+### TF-IDF (léxico / fallback)
+- `DatabaseService.generateEmbedding` (`database_service.dart:94-112`): cuenta apariciones de **46 términos médicos** y normaliza L2.
+- Dimensión: `46`.
+
+> ⚠️ El tokenizer implementa WordPiece BERT (`##`) mientras el vocab es SentencePiece (`▁`). Ver defecto **F6** en `docs/09-known-issues.md`.
+
+## Recuperación híbrida
+
+`RagService.retrieve(query, topK = 3, category)` (`rag_service.dart:68-111`):
+
+```mermaid
+flowchart TD
+    Q[Query] --> CHK{ONNX listo?}
+    CHK -->|No| KW[searchRelevantChunks · TF-IDF + FTS]
+    CHK -->|Sí| SEM[_retrieveOnnx · semántico]
+    CHK -->|Sí| KW2[searchRelevantChunks · léxico]
+    SEM --> RRF[Reciprocal Rank Fusion]
+    KW2 --> RRF
+    RRF --> TOPK[take topK]
+    KW --> OUT[Chunks]
+    TOPK --> OUT
+```
+
+### Ruta semántica (`_retrieveOnnx`, `rag_service.dart:116-163`)
+1. `OnnxEmbedder.encode(query)` → vector 384-dim.
+2. `searchCandidateChunksFTS(query, limit: 25, category)` → candidatos vía FTS5 (primer filtro rápido).
+3. `cosineSimilarity(queryEmb, chunk.embedding)` sobre los candidatos.
+4. `take(topK)` y filtro por **umbral `> 0.25`**.
+
+### Ruta léxica (`searchRelevantChunks`, `database_service.dart:220-248`)
+1. `searchFts(query)` → IDs candidatos (se toman `topK * 5`).
+2. Carga de chunks candidatos (con filtro por `categoria` si no es `general`).
+3. Coseno con embedding TF-IDF y filtro por **umbral `> 0.15`**.
+
+## Reciprocal Rank Fusion (RRF)
+
+Definido en `retrieve` (`rag_service.dart:83-108`):
+
+- Constante de suavizado `k = 60`.
+- Para cada lista (semántica y léxica), a cada chunk en la posición `rank` (1-indexado) se le suma `1 / (k + rank)`.
+- Se ordenan los IDs por puntuación RRF acumulada y se toman los `topK` primeros.
+
+```
+score(chunk) = Σ_listas  1 / (k + rank_en_lista)
+```
+
+## Filtrado por categoría / intención
+
+- La intención se calcula en `AppState._classifyIntent` (`app_state.dart:154-168`) y se pasa como `category` a `retrieve`.
+- En las consultas SQL, si `category != 'general'` se filtra `KnowledgeChunks.categoria == category` (`database_service.dart:232-234`, `264-266`).
+
+## Prompt final
+
+Construcción del mensaje enviado al LLM (`llm_engine.dart`):
+
+1. `_buildFullMessage(userMessage, ragContext)` (`llm_engine.dart:93-107`) antepone un bloque:
+   ```
+   CONTEXTO MÉDICO DE APOYO:
+   Fragmento 1: ...
+   Fragmento 2: ...
+   FIN DEL CONTEXTO.
+   Instrucción: Basado en el contexto anterior (si es relevante) ...
+   Consulta médica: <userMessage>
+   ```
+2. Se envuelve con el *system prompt* y marcadores de rol (`llm_engine.dart:74`):
+   ```
+   <|system|>
+   <SYSTEM_PROMPT>
+   <|user|>
+   <fullMessage>
+   <|assistant|>
+   ```
+
+> Nota: `RagService.buildContext` (`rag_service.dart:209-220`) existe con un formato alternativo pero **no es la ruta usada** por `LLMEngine`, que arma el contexto en `_buildFullMessage`.
+
+## Flujo Mermaid completo
+
+```mermaid
+sequenceDiagram
+    participant AS as AppState
+    participant RAG as RagService
+    participant OE as OnnxEmbedder
+    participant DB as DatabaseService
+    participant LLM as LLMEngine
+
+    AS->>RAG: retrieve(text, topK=3, category)
+    alt ONNX activo
+        RAG->>OE: encode(query) -> 384-dim
+        RAG->>DB: searchCandidateChunksFTS(limit=25)
+        RAG->>RAG: coseno + umbral 0.25 (semántico)
+        RAG->>DB: searchRelevantChunks (léxico)
+        RAG->>RAG: RRF (k=60) -> topK
+    else ONNX inactivo
+        RAG->>DB: searchRelevantChunks (TF-IDF + FTS)
+    end
+    RAG-->>AS: List<KnowledgeChunk>
+    AS->>LLM: chat(history, text, ragContext, intent)
+    LLM->>LLM: _buildFullMessage + system prompt
+```
+
+## Migración de embeddings
+
+`RagService.migrateEmbeddings` (`rag_service.dart:181-204`) re-indexa los chunks con dimensión distinta de 384 usando ONNX. **No se invoca desde ningún punto de `lib/`** (ver defecto **F14** en `docs/09-known-issues.md`).
