@@ -34,15 +34,6 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- Receiver para flutter_downloader (background download) -->
-        <receiver
-            android:name="vn.hunghd.flutterdownloader.DownloadReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
-            </intent-filter>
-        </receiver>
-
     </application>
 
     <queries>
