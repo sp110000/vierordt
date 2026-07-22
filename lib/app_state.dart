@@ -16,7 +16,7 @@ import 'services/rag_service.dart';
 import 'services/pdf_processor.dart';
 
 /// Gestor de estado global de la aplicación.
-/// 
+///
 /// Centraliza la lógica de negocio, la comunicación con los servicios
 /// de IA y la persistencia de datos, notificando a la UI sobre cambios.
 class AppState extends ChangeNotifier {
@@ -24,18 +24,25 @@ class AppState extends ChangeNotifier {
 
   /// Lista de conversaciones cargadas en memoria.
   List<Conversation> conversations = [];
+
   /// ID de la conversación que el usuario tiene abierta actualmente.
   String? activeConversationId;
+
   /// Lista de documentos PDF cargados en la base de conocimiento.
   List<KnowledgeDocument> documents = [];
+
   /// Mensajes de la conversación activa (incluye mensajes en streaming).
   List<ChatMessage> activeMessages = [];
+
   /// Indica si hay un proceso de generación o carga en curso.
   bool isLoading = false;
+
   /// Intención detectada para la consulta actual, visible para la UI.
   String? currentIntent;
+
   /// Indica si el modelo Phi-3 (GGUF) se cargó correctamente en el dispositivo.
   bool nativeModelAvailable = false;
+
   /// Variable de control para tests unitarios.
   static bool testMode = false;
 
@@ -53,7 +60,8 @@ class AppState extends ChangeNotifier {
     if (!AppState.testMode) {
       _log.info('Inicializando ModelManager...');
       await ModelManager.instance.initialize();
-      nativeModelAvailable = ModelManager.instance.isModelReady(ModelId.general);
+      nativeModelAvailable =
+          ModelManager.instance.isModelReady(ModelId.general);
       _log.info('Motor general nativo disponible: $nativeModelAvailable');
     } else {
       nativeModelAvailable = false;
@@ -103,7 +111,8 @@ class AppState extends ChangeNotifier {
       // Manejar el caso en que el procesamiento del PDF falle
       if (processingResult.hasError) {
         _log.severe('Fallo al procesar PDF: ${processingResult.errorMessage}');
-        onError?.call(processingResult.errorMessage ?? 'Error desconocido al procesar el PDF.');
+        onError?.call(processingResult.errorMessage ??
+            'Error desconocido al procesar el PDF.');
         // Aquí podrías mostrar un SnackBar o alerta al usuario.
         return; // Detener el proceso si no se extrajeron chunks.
       }
@@ -129,7 +138,8 @@ class AppState extends ChangeNotifier {
 
   /// Crea una nueva consulta médica y la inserta al inicio de la lista.
   Future<Conversation> newConversation() async {
-    final conv = await DatabaseService.instance.createConversation('Nueva consulta');
+    final conv =
+        await DatabaseService.instance.createConversation('Nueva consulta');
     conversations.insert(0, conv);
     notifyListeners();
     return conv;
@@ -141,26 +151,41 @@ class AppState extends ChangeNotifier {
     activeMessages = await DatabaseService.instance.getMessages(conversationId);
     notifyListeners();
   }
-  
+
   /// Limpia el estado de la conversación activa y cancela cualquier generación en curso.
   /// Debe llamarse al salir de la pantalla de chat.
   Future<void> clearActiveConversation() async {
     await resetGeneration();
     activeConversationId = null;
-    activeMessages = []; // Limpiar la lista de mensajes activos para evitar errores de estado.
+    activeMessages =
+        []; // Limpiar la lista de mensajes activos para evitar errores de estado.
   }
 
   /// TAREA 2: Clasifica la intención del usuario basada en palabras clave.
   String _classifyIntent(String query) {
     final q = query.toLowerCase();
     // Reglas más específicas primero
-    if (['dosis', 'tratamiento', 'medicamento', 'antibiótico', 'fármaco', 'prescribir'].any(q.contains)) {
+    if ([
+      'dosis',
+      'tratamiento',
+      'medicamento',
+      'antibiótico',
+      'fármaco',
+      'prescribir'
+    ].any(q.contains)) {
       return 'tratamiento';
     }
-    if (['protocolo', 'guía', 'manejo', 'procedimiento', 'algoritmo'].any(q.contains)) {
+    if (['protocolo', 'guía', 'manejo', 'procedimiento', 'algoritmo']
+        .any(q.contains)) {
       return 'protocolo';
     }
-    if (['diagnóstico', 'diferencial', 'qué puede tener', 'síntomas', 'etiología'].any(q.contains)) {
+    if ([
+      'diagnóstico',
+      'diferencial',
+      'qué puede tener',
+      'síntomas',
+      'etiología'
+    ].any(q.contains)) {
       return 'diagnostico';
     }
     // Fallback
@@ -168,7 +193,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Proceso principal de envío de mensaje e interacción con la IA.
-  /// 
+  ///
   /// Flujo: Guardar msg usuario -> Recuperar RAG -> Iniciar Stream IA ->
   /// Actualizar UI palabra por palabra -> Guardar respuesta final.
   Future<void> sendMessage(String text) async {
@@ -197,13 +222,16 @@ class AppState extends ChangeNotifier {
       notifyListeners();
 
       // Auto‑título
-      final conv = conversations.firstWhere((c) => c.id == activeConversationId);
+      final conv =
+          conversations.firstWhere((c) => c.id == activeConversationId);
       if (conv.messageCount == 0 || conv.title == 'Nueva consulta') {
         final title = text.length > 45 ? '${text.substring(0, 45)}...' : text;
-        await DatabaseService.instance.updateConversationTitle(activeConversationId!, title);
+        await DatabaseService.instance
+            .updateConversationTitle(activeConversationId!, title);
         conv.title = title;
         // Actualizamos el contador en memoria para que la UI refleje el cambio inmediatamente.
-        conv.messageCount += 2; // Se añade el mensaje del usuario y la respuesta de la IA.
+        conv.messageCount +=
+            2; // Se añade el mensaje del usuario y la respuesta de la IA.
         notifyListeners();
       }
 
@@ -213,12 +241,15 @@ class AppState extends ChangeNotifier {
       notifyListeners(); // Notificar a la UI sobre el cambio de intención (para el badge)
 
       // 2. RAG filtrado por categoría/intención
-      final ragChunks = await RagService.instance.retrieve(text, topK: 3, category: currentIntent);
+      final ragChunks = await RagService.instance
+          .retrieve(text, topK: 3, category: currentIntent);
 
       // DEBUG: Ver qué está recuperando el RAG
-      _log.fine('[RAG] Intención: "$currentIntent". Chunks recuperados: ${ragChunks.length}');
+      _log.fine(
+          '[RAG] Intención: "$currentIntent". Chunks recuperados: ${ragChunks.length}');
       for (final chunk in ragChunks) {
-        _log.finer('[RAG] - cat: ${chunk.categoria} | ${chunk.documentName} | preview: ${chunk.content.substring(0, 80.clamp(0, chunk.content.length))}...');
+        _log.finer(
+            '[RAG] - cat: ${chunk.categoria} | ${chunk.documentName} | preview: ${chunk.content.substring(0, 80.clamp(0, chunk.content.length))}...');
       }
       if (ragChunks.isEmpty) {
         _log.warning('[RAG] Contexto vacío — el modelo responderá sin guías.');
@@ -247,7 +278,9 @@ class AppState extends ChangeNotifier {
         content: '',
         timestamp: DateTime.now(),
         isStreaming: true,
-        sources: ragChunks.isNotEmpty ? RagService.instance.getSources(ragChunks) : null,
+        sources: ragChunks.isNotEmpty
+            ? RagService.instance.getSources(ragChunks)
+            : null,
       );
       activeMessages.add(aiMsg);
       notifyListeners();
@@ -267,7 +300,8 @@ class AppState extends ChangeNotifier {
             accumulated += chunk;
             final idx = activeMessages.indexWhere((m) => m.id == aiMsgId);
             if (idx != -1) {
-              activeMessages[idx] = activeMessages[idx].copyWith(content: accumulated);
+              activeMessages[idx] =
+                  activeMessages[idx].copyWith(content: accumulated);
               notifyListeners();
             }
           } catch (e, stackTrace) {

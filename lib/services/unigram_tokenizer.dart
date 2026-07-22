@@ -15,7 +15,8 @@
 
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
-const String kSpmSpace = '▁'; // ▁ (U+2581), marcador de espacio de SentencePiece
+const String kSpmSpace =
+    '▁'; // ▁ (U+2581), marcador de espacio de SentencePiece
 
 /// Tokenizer Unigram puro (sin E/S ni Flutter): recibe el vocabulario ya cargado.
 class UnigramTokenizer {
@@ -100,7 +101,8 @@ class UnigramTokenizer {
     // Prefijos de posición en la cadena para reconstruir subcadenas por runas.
     // best[i] = mejor score acumulado para el prefijo de i runas.
     final best = List<double>.filled(n + 1, double.negativeInfinity);
-    final backStart = List<int>.filled(n + 1, -1); // inicio (en runas) de la pieza que acaba en i
+    final backStart = List<int>.filled(
+        n + 1, -1); // inicio (en runas) de la pieza que acaba en i
     final backIsUnk = List<bool>.filled(n + 1, false);
     best[0] = 0.0;
 
@@ -149,9 +151,8 @@ class UnigramTokenizer {
 
     // Truncar dejando espacio para [BOS] y [EOS].
     final maxContent = maxLength - 2;
-    final content = pieces.length > maxContent
-        ? pieces.sublist(0, maxContent)
-        : pieces;
+    final content =
+        pieces.length > maxContent ? pieces.sublist(0, maxContent) : pieces;
 
     final inputIds = <int>[bosId];
     for (final p in content) {

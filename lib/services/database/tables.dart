@@ -47,7 +47,8 @@ class KnowledgeChunks extends Table {
   IntColumn get chunkIndex => integer()();
   TextColumn get embedding => text()(); // Stored as JSON string
   TextColumn get categoria => text().nullable()();
-  TextColumn get metadata => text().nullable()(); // Almacenará el JSON como texto
+  TextColumn get metadata =>
+      text().nullable()(); // Almacenará el JSON como texto
 
   @override
   Set<Column> get primaryKey => {id};

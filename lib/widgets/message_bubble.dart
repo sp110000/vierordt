@@ -101,8 +101,8 @@ class MessageBubble extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   DateFormat('HH:mm').format(message.timestamp),
-                  style: const TextStyle(
-                      color: AppColors.textMuted, fontSize: 10),
+                  style:
+                      const TextStyle(color: AppColors.textMuted, fontSize: 10),
                 ),
               ],
             ),

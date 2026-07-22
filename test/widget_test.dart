@@ -67,7 +67,8 @@ void main() {
   });
 
   // ── V3: Enviar mensaje y recibir respuesta offline ──────────
-  testWidgets('V3 - Enviar mensaje y recibir respuesta offline', (tester) async {
+  testWidgets('V3 - Enviar mensaje y recibir respuesta offline',
+      (tester) async {
     await launchApp(tester);
 
     expect(find.text('Sin consultas aún'), findsOneWidget);
@@ -114,7 +115,8 @@ void main() {
   });
 
   // ── V6: Pantalla de gestión de modelos se carga ────────────
-  testWidgets('V6 - Pantalla de gestión de modelos se carga sin errores', (tester) async {
+  testWidgets('V6 - Pantalla de gestión de modelos se carga sin errores',
+      (tester) async {
     await launchApp(tester);
 
     // Ir a Ajustes
@@ -131,7 +133,8 @@ void main() {
   });
 
   // ── V7: Contador de mensajes se actualiza ───────────────────
-  testWidgets('V7 - Contador de mensajes se actualiza tras enviar mensaje', (tester) async {
+  testWidgets('V7 - Contador de mensajes se actualiza tras enviar mensaje',
+      (tester) async {
     await launchApp(tester);
 
     // 1. Crear una nueva conversación
@@ -141,7 +144,7 @@ void main() {
     // 2. Enviar un mensaje
     await tester.enterText(find.byType(TextField), 'Test de contador');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    
+
     // Esperar a que la respuesta se complete
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
@@ -160,13 +163,16 @@ void main() {
   test('V8 - FTS5 search retrieves chunks via keyword matching', () async {
     // Esta consulta debe coincidir con el fragmento sembrado sobre crisis hipertensiva.
     const query = 'crisis hipertensiva';
-    
+
     // searchRelevantChunks ahora usa FTS5 internamente para la parte de palabras clave de la búsqueda híbrida.
-    final chunks = await DatabaseService.instance.searchRelevantChunks(query, topK: 1);
-    
+    final chunks =
+        await DatabaseService.instance.searchRelevantChunks(query, topK: 1);
+
     // Verificar que encontramos al menos un fragmento.
-    expect(chunks.isNotEmpty, isTrue, reason: 'FTS5 debería encontrar un fragmento para "crisis hipertensiva"');
-    
+    expect(chunks.isNotEmpty, isTrue,
+        reason:
+            'FTS5 debería encontrar un fragmento para "crisis hipertensiva"');
+
     // Verificar que el contenido es relevante.
     final content = chunks.first.content.toLowerCase();
     expect(content, contains('crisis hipertensiva'));

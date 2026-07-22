@@ -1,6 +1,7 @@
 // lib/models/conversation.dart
 
 import '../services/database_exports.dart' as drift;
+
 class Conversation {
   final String id;
   String title;
@@ -16,11 +17,12 @@ class Conversation {
     this.messageCount = 0,
   });
 
-  factory Conversation.fromDriftEntry(drift.ConversationEntry entry) => Conversation(
-    id: entry.id,
-    title: entry.title,
-    createdAt: entry.createdAt,
-    updatedAt: entry.updatedAt,
-    messageCount: entry.messageCount,
-  );
+  factory Conversation.fromDriftEntry(drift.ConversationEntry entry) =>
+      Conversation(
+        id: entry.id,
+        title: entry.title,
+        createdAt: entry.createdAt,
+        updatedAt: entry.updatedAt,
+        messageCount: entry.messageCount,
+      );
 }

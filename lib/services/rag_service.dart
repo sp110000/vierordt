@@ -26,7 +26,7 @@ import '../services/database_service.dart';
 import '../services/onnx_embedder.dart';
 
 /// Servicio encargado de la Recuperación Aumentada por Generación (RAG).
-/// 
+///
 /// Gestiona la conversión de texto a vectores y la búsqueda de información
 /// relevante en la base de datos de conocimiento local.
 class RagService {
@@ -60,7 +60,7 @@ class RagService {
   // ─── Retrieve ───────────────────────────────────────────────
 
   /// Recupera los chunks más relevantes para una consulta.
-  /// 
+  ///
   /// Implementa búsqueda híbrida:
   /// 1. Similitud semántica (Embeddings ONNX).
   /// 2. Coincidencia de palabras clave (TF-IDF en SQLite).
@@ -73,12 +73,15 @@ class RagService {
     if (!_onnxReady) {
       // El método legacy de DB también debe ser actualizado para soportar categorías.
       // Por ahora, lo llamamos sin categoría.
-      return DatabaseService.instance.searchRelevantChunks(query, topK: topK, category: category);
+      return DatabaseService.instance
+          .searchRelevantChunks(query, topK: topK, category: category);
     }
 
     // Búsqueda Híbrida: Combinamos semántica y palabras clave
-    final semanticResults = await _retrieveOnnx(query, topK: topK * 2, category: category);
-    final keywordResults = await DatabaseService.instance.searchRelevantChunks(query, topK: topK * 2, category: category);
+    final semanticResults =
+        await _retrieveOnnx(query, topK: topK * 2, category: category);
+    final keywordResults = await DatabaseService.instance
+        .searchRelevantChunks(query, topK: topK * 2, category: category);
 
     // --- INICIO DE LA MEJORA: Reciprocal Rank Fusion (RRF) ---
     final Map<String, double> rrfScores = {};
@@ -103,7 +106,10 @@ class RagService {
       ..sort((a, b) => rrfScores[b]!.compareTo(rrfScores[a]!));
 
     // Mapear los IDs ordenados de vuelta a los objetos KnowledgeChunk
-    final allChunks = {...{for (var v in semanticResults) v.id: v}, ...{for (var v in keywordResults) v.id: v}};
+    final allChunks = {
+      ...{for (var v in semanticResults) v.id: v},
+      ...{for (var v in keywordResults) v.id: v}
+    };
     final finalResults = sortedIds.map((id) => allChunks[id]!).toList();
     // --- FIN DE LA MEJORA ---
 
@@ -111,7 +117,7 @@ class RagService {
   }
 
   /// Realiza la búsqueda semántica pura usando el motor ONNX.
-  /// 
+  ///
   /// Calcula la similitud de coseno contra todos los fragmentos en la BD.
   Future<List<KnowledgeChunk>> _retrieveOnnx(
     String query, {
@@ -119,14 +125,16 @@ class RagService {
     String? category,
   }) async {
     // 1. Embedding semántico de la query
-    final queryEmb = await OnnxEmbedder.instance.encode(query); // 384-dim vector
+    final queryEmb =
+        await OnnxEmbedder.instance.encode(query); // 384-dim vector
 
     // 2. OPTIMIZACIÓN: En lugar de cargar TODOS los chunks, usamos FTS5 como
     //    un primer filtro rápido para obtener un conjunto de candidatos.
     //    Esto reduce drásticamente la carga en memoria y los cálculos.
     //    Pedimos más candidatos (ej. 25) para asegurar que los semánticamente
     //    relevantes (pero con pocas palabras en común) no se queden fuera.
-    final candidateChunks = await DatabaseService.instance.searchCandidateChunksFTS(
+    final candidateChunks =
+        await DatabaseService.instance.searchCandidateChunksFTS(
       query,
       limit: 25, // Un número razonable de candidatos a re-rankear
       category: category,
@@ -141,7 +149,8 @@ class RagService {
     //    Los de 46 dims (TF-IDF legacy) quedan automáticamente con score=0
     //    porque DatabaseService.cosineSimilarity() retorna 0 si dims != iguales.
     final scored = candidateChunks
-        .map((c) => MapEntry(c, DatabaseService.cosineSimilarity(queryEmb, c.embedding)))
+        .map((c) => MapEntry(
+            c, DatabaseService.cosineSimilarity(queryEmb, c.embedding)))
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
@@ -153,7 +162,7 @@ class RagService {
 
     if (results.isEmpty) {
       _log.warning('[RAG] Ningún chunk superó el umbral de similitud (0.25). '
-                   'La consulta puede ser demasiado genérica o el umbral muy alto.');
+          'La consulta puede ser demasiado genérica o el umbral muy alto.');
     }
 
     return results;

@@ -15,8 +15,8 @@ class SettingsScreen extends StatelessWidget {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: const Text('Ajustes',
-            style: TextStyle(
-                color: AppColors.text, fontWeight: FontWeight.w700)),
+            style:
+                TextStyle(color: AppColors.text, fontWeight: FontWeight.w700)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -28,7 +28,8 @@ class SettingsScreen extends StatelessWidget {
             // cuando cambie `nativeModelAvailable` en AppState.
             ListenableBuilder(
               listenable: context.watch<AppState>(),
-              builder: (context, child) => _buildEngineStatus(context.read<AppState>()),
+              builder: (context, child) =>
+                  _buildEngineStatus(context.read<AppState>()),
             ),
             const SizedBox(height: 20),
 
@@ -92,8 +93,8 @@ class SettingsScreen extends StatelessWidget {
                         fontSize: 11,
                         fontWeight: FontWeight.w600)),
                 Text(label,
-                    style: const TextStyle(
-                        color: AppColors.text, fontSize: 13)),
+                    style:
+                        const TextStyle(color: AppColors.text, fontSize: 13)),
               ],
             ),
           ),
@@ -199,7 +200,8 @@ class SettingsScreen extends StatelessWidget {
         children: [
           Text(
             'Vierordt v1.2 (Offline)',
-            style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
+            style:
+                TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
           ),
           SizedBox(height: 6),
           Text(
@@ -211,13 +213,15 @@ class SettingsScreen extends StatelessWidget {
             '**Obj. 1:** Sistema de soporte 100% offline (TRL 7).\n'
             '**Obj. 2:** Motor de búsqueda RAG híbrido (TRL 6).\n'
             '**Obj. 3:** Plataforma para el desarrollo y fine-tuning de modelos médicos especializados sobre corpus de datos latinoamericanos (TRL 4-5).',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 12, height: 1.6),
+            style: TextStyle(
+                color: AppColors.textMuted, fontSize: 12, height: 1.6),
           ),
           SizedBox(height: 10),
           Text(
             'Este asistente es una herramienta de apoyo clínico. '
             'La decisión médica final es siempre responsabilidad del profesional de salud.',
-            style: TextStyle(color: AppColors.warning, fontSize: 11, height: 1.5),
+            style:
+                TextStyle(color: AppColors.warning, fontSize: 11, height: 1.5),
           ),
         ],
       ),

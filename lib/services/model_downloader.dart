@@ -127,7 +127,8 @@ class ModelDownloader {
         await sink.close();
       } catch (_) {}
       // Se conserva el .part para poder reanudar.
-      throw DownloadException(DownloadErrorKind.network, 'Descarga interrumpida: $e');
+      throw DownloadException(
+          DownloadErrorKind.network, 'Descarga interrumpida: $e');
     }
 
     // Verificación de integridad.
@@ -151,8 +152,8 @@ class ModelDownloader {
       if (await target.exists()) await target.delete();
       await partFile.rename(target.path);
     } catch (e) {
-      throw DownloadException(
-          DownloadErrorKind.io, 'No se pudo finalizar el archivo del modelo: $e');
+      throw DownloadException(DownloadErrorKind.io,
+          'No se pudo finalizar el archivo del modelo: $e');
     }
 
     return DownloadStatus.completed;

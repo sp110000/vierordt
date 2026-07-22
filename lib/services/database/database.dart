@@ -12,17 +12,9 @@ import 'daos.dart';
 // flutter pub run build_runner build
 part 'database.g.dart';
 
-@DriftDatabase(tables: [
-  Conversations,
-  Messages,
-  Documents,
-  KnowledgeChunks,
-  AuditLogs
-], daos: [
-  ConversationsDao,
-  KnowledgeDao,
-  AuditDao
-])
+@DriftDatabase(
+    tables: [Conversations, Messages, Documents, KnowledgeChunks, AuditLogs],
+    daos: [ConversationsDao, KnowledgeDao, AuditDao])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 

@@ -28,7 +28,8 @@ class KnowledgeScreen extends StatelessWidget {
         listenable: state,
         builder: (context, _) {
           if (state.isLoading && state.documents.isEmpty) {
-            return const Center(child: CircularProgressIndicator(color: AppColors.teal));
+            return const Center(
+                child: CircularProgressIndicator(color: AppColors.teal));
           }
 
           if (state.documents.isEmpty) {
@@ -51,26 +52,29 @@ class KnowledgeScreen extends StatelessWidget {
               return Card(
                 color: AppColors.surface,
                 margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
                 child: ListTile(
-                  leading: Icon(
-                    Icons.picture_as_pdf_rounded, 
-                    color: isInternal ? AppColors.textMuted : AppColors.teal
-                  ),
+                  leading: Icon(Icons.picture_as_pdf_rounded,
+                      color: isInternal ? AppColors.textMuted : AppColors.teal),
                   title: Text(
                     doc.name,
-                    style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        color: AppColors.text, fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(
                     '${doc.chunkCount} fragmentos • ${doc.sizeKb} KB',
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    style: const TextStyle(
+                        color: AppColors.textMuted, fontSize: 12),
                   ),
                   trailing: isInternal
-                      ? const Icon(Icons.lock_outline_rounded, color: AppColors.textMuted, size: 18)
+                      ? const Icon(Icons.lock_outline_rounded,
+                          color: AppColors.textMuted, size: 18)
                       : IconButton(
-                          icon: const Icon(Icons.delete_sweep_rounded, color: AppColors.danger),
+                          icon: const Icon(Icons.delete_sweep_rounded,
+                              color: AppColors.danger),
                           onPressed: () => _confirmDelete(context, doc),
                         ),
                 ),
@@ -83,18 +87,22 @@ class KnowledgeScreen extends StatelessWidget {
         listenable: state,
         builder: (context, _) {
           return FloatingActionButton.extended(
-            onPressed: state.isLoading ? null : () => state.pickAndProcessDocument(),
-            backgroundColor: state.isLoading ? AppColors.textMuted : AppColors.teal,
+            onPressed:
+                state.isLoading ? null : () => state.pickAndProcessDocument(),
+            backgroundColor:
+                state.isLoading ? AppColors.textMuted : AppColors.teal,
             icon: state.isLoading
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
                   )
                 : const Icon(Icons.add_rounded, color: Colors.white),
             label: Text(
               state.isLoading ? 'Procesando...' : 'Añadir PDF',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.bold),
             ),
           );
         },
@@ -112,7 +120,8 @@ class KnowledgeScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface2,
-        title: const Text('¿Eliminar documento?', style: TextStyle(color: AppColors.text)),
+        title: const Text('¿Eliminar documento?',
+            style: TextStyle(color: AppColors.text)),
         content: Text(
           'Se borrarán todos los fragmentos de "${doc.name}" del motor de búsqueda. Esta acción no se puede deshacer.',
           style: const TextStyle(color: AppColors.textMuted),
@@ -120,7 +129,8 @@ class KnowledgeScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar', style: TextStyle(color: AppColors.textMuted)),
+            child: const Text('Cancelar',
+                style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
@@ -128,10 +138,12 @@ class KnowledgeScreen extends StatelessWidget {
               state.deleteDocument(doc.id);
               Navigator.pop(dialogContext);
               messenger.showSnackBar(
-                SnackBar(content: Text('"${doc.name}" eliminado correctamente')),
+                SnackBar(
+                    content: Text('"${doc.name}" eliminado correctamente')),
               );
             },
-            child: const Text('Eliminar', style: TextStyle(color: Colors.white)),
+            child:
+                const Text('Eliminar', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),

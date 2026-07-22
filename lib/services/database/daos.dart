@@ -10,32 +10,48 @@ class ConversationsDao extends DatabaseAccessor<AppDatabase>
   ConversationsDao(super.db);
 
   Future<List<ConversationEntry>> getAllConversations() =>
-      (select(conversations)..orderBy([(t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)])).get();
+      (select(conversations)
+            ..orderBy([
+              (t) =>
+                  OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc)
+            ]))
+          .get();
 
   Future<void> insertConversation(ConversationEntry entry) =>
       into(conversations).insert(entry);
 
   Future<void> updateConversation(ConversationsCompanion entry) =>
-      (update(conversations)..where((t) => t.id.equals(entry.id.value))).write(entry);
+      (update(conversations)..where((t) => t.id.equals(entry.id.value)))
+          .write(entry);
 
   Future<void> deleteConversation(String id) async {
     await (delete(messages)..where((t) => t.conversationId.equals(id))).go();
     await (delete(conversations)..where((t) => t.id.equals(id))).go();
   }
 
-  Future<List<MessageEntry>> getMessagesForConversation(String conversationId) =>
-      (select(messages)..where((t) => t.conversationId.equals(conversationId))..orderBy([(t) => OrderingTerm(expression: t.timestamp)])).get();
+  Future<List<MessageEntry>> getMessagesForConversation(
+          String conversationId) =>
+      (select(messages)
+            ..where((t) => t.conversationId.equals(conversationId))
+            ..orderBy([(t) => OrderingTerm(expression: t.timestamp)]))
+          .get();
 
   Future<void> insertMessage(MessageEntry entry) =>
       into(messages).insert(entry, mode: InsertMode.replace);
 }
 
 @DriftAccessor(tables: [Documents, KnowledgeChunks])
-class KnowledgeDao extends DatabaseAccessor<AppDatabase> with _$KnowledgeDaoMixin {
+class KnowledgeDao extends DatabaseAccessor<AppDatabase>
+    with _$KnowledgeDaoMixin {
   KnowledgeDao(super.db);
 
-  Future<List<DocumentEntry>> getAllDocuments() => (select(documents)..orderBy([(t) => OrderingTerm(expression: t.addedAt, mode: OrderingMode.desc)])).get();
-  Future<void> insertDocument(DocumentEntry entry) => into(documents).insert(entry);
+  Future<List<DocumentEntry>> getAllDocuments() => (select(documents)
+        ..orderBy([
+          (t) => OrderingTerm(expression: t.addedAt, mode: OrderingMode.desc)
+        ]))
+      .get();
+  Future<void> insertDocument(DocumentEntry entry) =>
+      into(documents).insert(entry);
   Future<List<KnowledgeChunkEntry>> getAllChunks({String? category}) {
     final query = select(knowledgeChunks);
     if (category != null && category != 'general') {
@@ -52,7 +68,8 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase> with _$KnowledgeDaoMixi
   Future<List<String>> searchFts(String query) async {
     // Construimos una consulta FTS5 segura.
     // El query se formatea para que busque todas las palabras (AND).
-    final formattedQuery = query.split(' ').where((s) => s.isNotEmpty).join(' AND ');
+    final formattedQuery =
+        query.split(' ').where((s) => s.isNotEmpty).join(' AND ');
     if (formattedQuery.isEmpty) return [];
 
     final result = await customSelect(
@@ -71,5 +88,6 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase> with _$KnowledgeDaoMixi
 @DriftAccessor(tables: [AuditLogs])
 class AuditDao extends DatabaseAccessor<AppDatabase> with _$AuditDaoMixin {
   AuditDao(super.db);
-  Future<void> insertAuditLog(AuditLogEntry entry) => into(auditLogs).insert(entry, mode: InsertMode.replace);
+  Future<void> insertAuditLog(AuditLogEntry entry) =>
+      into(auditLogs).insert(entry, mode: InsertMode.replace);
 }

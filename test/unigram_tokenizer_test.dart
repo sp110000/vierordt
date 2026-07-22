@@ -32,13 +32,36 @@ void main() {
   // Referencias exactas de SentencePiece (incluye casos NFKC: º→o, ª→a, ½→1⁄2).
   const golden = <String, List<String>>{
     'malaria grave con anemia severa': [
-      '▁mal', 'aria', '▁grave', '▁con', '▁an', 'emia', '▁sever', 'a'
+      '▁mal',
+      'aria',
+      '▁grave',
+      '▁con',
+      '▁an',
+      'emia',
+      '▁sever',
+      'a'
     ],
     'dosis de amoxicilina en neumonía': [
-      '▁dosis', '▁de', '▁am', 'ox', 'ici', 'lina', '▁en', '▁neu', 'mon', 'ía'
+      '▁dosis',
+      '▁de',
+      '▁am',
+      'ox',
+      'ici',
+      'lina',
+      '▁en',
+      '▁neu',
+      'mon',
+      'ía'
     ],
     'Paciente con fiebre y dolor abdominal': [
-      '▁Pacient', 'e', '▁con', '▁fie', 'bre', '▁y', '▁dolor', '▁abdominal'
+      '▁Pacient',
+      'e',
+      '▁con',
+      '▁fie',
+      'bre',
+      '▁y',
+      '▁dolor',
+      '▁abdominal'
     ],
     '38 ºC': ['▁38', '▁o', 'C'],
     '2ª línea': ['▁2', 'a', '▁línea'],

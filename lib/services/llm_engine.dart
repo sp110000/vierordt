@@ -11,14 +11,14 @@ import 'model_manager.dart'; // Importar el nuevo gestor
 /// NOTA: Esta clase ahora asume que ModelManager está disponible.
 
 /// Motor de inferencia lógico.
-/// 
+///
 /// Decide qué modelo utilizar para generar la respuesta (Nativo o Heurístico)
 /// y gestiona el formateo del Prompt del Sistema médico.
 class LLMEngine {
   static final _log = Logger('LLMEngine');
 
   /// Prompt de sistema que define la personalidad y límites éticos de Vierordt.
-  static const String _systemPrompt = 
+  static const String _systemPrompt =
       'Eres Vierordt, un asistente médico clínico especializado en atención '
       'primaria rural y medicina de urgencias con recursos limitados. '
       'Tu misión es apoyar a médicos y personal de salud en zonas rurales de '
@@ -38,10 +38,11 @@ class LLMEngine {
       'Si no tienes certeza, dilo claramente.';
 
   /// Verifica disponibilidad del motor nativo fllama.
-  static bool get isNativeAvailable => ModelManager.instance.isModelReady(ModelId.general);
+  static bool get isNativeAvailable =>
+      ModelManager.instance.isModelReady(ModelId.general);
 
   /// Punto de entrada para obtener una respuesta de la IA.
-  /// 
+  ///
   /// Combina el historial, la pregunta actual y los fragmentos RAG.
   static Future<Stream<String>> chat({
     required List<Map<String, String>> history,
@@ -57,31 +58,37 @@ class LLMEngine {
     ModelId effectiveId = ModelId.general; // Default
     final targetState = manager.getState(targetModelId);
 
-    if (targetState == ModelState.ready || targetState == ModelState.downloaded) {
+    if (targetState == ModelState.ready ||
+        targetState == ModelState.downloaded) {
       effectiveId = targetModelId;
     } else {
-      _log.info('Modelo para intent "$intent" (${targetModelId.name}) no disponible. Usando fallback a ${ModelId.general.name}.');
+      _log.info(
+          'Modelo para intent "$intent" (${targetModelId.name}) no disponible. Usando fallback a ${ModelId.general.name}.');
     }
 
     // 1. Intentar usar un motor nativo (general o especializado)
     try {
       // getContext se encarga del lazy-loading
       final context = await manager.getContext(effectiveId);
-      
+
       // Marcar como usado para el auto-unload
       manager.markUsed(effectiveId);
 
-      final prompt = '<|system|>\n$_systemPrompt\n<|user|>\n$fullMessage\n<|assistant|>\n';
+      final prompt =
+          '<|system|>\n$_systemPrompt\n<|user|>\n$fullMessage\n<|assistant|>\n';
 
       // Aquí iría la llamada real a llama.cpp usando el 'context' obtenido
       // return _streamFromLlamaCpp(context, prompt);
-      
+
       // Placeholder para la llamada real al stream de llama.cpp
       // Reemplaza esto con tu implementación de LlmNative.generateStream adaptada
-      return manager.generateStream(contextId: context['contextId'], prompt: prompt);
-
+      return manager.generateStream(
+          contextId: context['contextId'], prompt: prompt);
     } catch (e, stackTrace) {
-      _log.severe('Error al obtener contexto para ${effectiveId.name}. Reintentando con heurístico.', e, stackTrace);
+      _log.severe(
+          'Error al obtener contexto para ${effectiveId.name}. Reintentando con heurístico.',
+          e,
+          stackTrace);
       // Si todo falla, caemos al motor de respaldo
     }
 
@@ -93,7 +100,7 @@ class LLMEngine {
   static String _buildFullMessage(
       String userMessage, List<KnowledgeChunk> ragContext) {
     if (ragContext.isEmpty) return userMessage;
-    
+
     final buffer = StringBuffer();
     buffer.writeln('CONTEXTO MÉDICO DE APOYO:');
     for (int i = 0; i < ragContext.length; i++) {
@@ -101,7 +108,8 @@ class LLMEngine {
     }
     buffer.writeln('FIN DEL CONTEXTO.');
     buffer.writeln();
-    buffer.writeln('Instrucción: Basado en el contexto anterior (si es relevante), responde de forma técnica y concisa.');
+    buffer.writeln(
+        'Instrucción: Basado en el contexto anterior (si es relevante), responde de forma técnica y concisa.');
     buffer.write('Consulta médica: $userMessage');
     return buffer.toString();
   }
@@ -121,23 +129,23 @@ class LLMEngine {
     }
   }
 
-
   /// Motor de respaldo (demo/heurístico).
-  /// 
+  ///
   /// Simula una respuesta de IA basada en palabras clave predefinidas
   /// y el contenido directo de los fragmentos RAG recuperados.
   static Stream<String> _offlineDemoStream(
       String query, List<KnowledgeChunk> context) async* {
     final response = _buildOfflineResponse(query, context);
-    
+
     // Simulamos un streaming más natural por caracteres o fragmentos pequeños
     // para evitar problemas con saltos de línea y puntuación.
     final chunks = response.split('');
     String buffer = '';
-    
+
     for (int i = 0; i < chunks.length; i++) {
       buffer += chunks[i];
-      if (i % 4 == 0 || i == chunks.length - 1) { // Enviamos grupos de 4 caracteres
+      if (i % 4 == 0 || i == chunks.length - 1) {
+        // Enviamos grupos de 4 caracteres
         yield buffer;
         buffer = '';
         await Future.delayed(const Duration(milliseconds: 5));
@@ -219,7 +227,9 @@ $mainContext$extra
 - Fiebre >5 días sin foco''';
     }
 
-    if (q.contains('parto') || q.contains('embarazo') || q.contains('eclampsia')) {
+    if (q.contains('parto') ||
+        q.contains('embarazo') ||
+        q.contains('eclampsia')) {
       return '''**Atención del Parto en Zona Rural:**
 
 **Fases:**

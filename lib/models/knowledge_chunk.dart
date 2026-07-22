@@ -58,7 +58,8 @@ class KnowledgeChunk {
         metadata: entry.metadata == null ? null : jsonDecode(entry.metadata!),
       );
 
-  drift.KnowledgeChunksCompanion toDriftCompanion() => drift.KnowledgeChunksCompanion(
+  drift.KnowledgeChunksCompanion toDriftCompanion() =>
+      drift.KnowledgeChunksCompanion(
         id: Value(id),
         documentId: Value(documentId),
         documentName: Value(documentName),

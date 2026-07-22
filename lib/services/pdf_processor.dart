@@ -9,24 +9,28 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:pdf_render/pdf_render.dart' as pdf_render;
 
 /// Procesador avanzado de PDFs médicos para RAG.
-/// 
+///
 /// Utiliza extracción basada en capas y un algoritmo de división recursiva
 /// para preservar la coherencia semántica de los protocolos clínicos.
 class PDFProcessor {
   static final _log = Logger('PDFProcessor');
 
   // Ajustes optimizados para textos médicos densos.
-  static const int _defaultChunkSize = 1024; // Aumentamos para capturar más contexto.
-  static const int _defaultOverlap = 200;  // Aumentamos para mejorar la continuidad entre chunks.
+  static const int _defaultChunkSize =
+      1024; // Aumentamos para capturar más contexto.
+  static const int _defaultOverlap =
+      200; // Aumentamos para mejorar la continuidad entre chunks.
 
   /// Procesa un archivo PDF y lo convierte en fragmentos optimizados para búsqueda vectorial.
-  static Future<ProcessingResult> processFile(File file, String fileName) async {
+  static Future<ProcessingResult> processFile(
+      File file, String fileName) async {
     _log.info('Iniciando procesamiento del archivo: $fileName');
     final List<KnowledgeChunk> chunks = [];
     PdfDocument? document;
     pdf_render.PdfDocument? renderDoc; // Documento para pdf_render
-    
-    String currentSection = 'unknown'; // Variable para rastrear la sección actual
+
+    String currentSection =
+        'unknown'; // Variable para rastrear la sección actual
     try {
       document = PdfDocument(inputBytes: await file.readAsBytes());
       final PdfTextExtractor extractor = PdfTextExtractor(document);
@@ -37,32 +41,36 @@ class PDFProcessor {
 
       for (int i = 0; i < document.pages.count; i++) {
         // Extraemos texto con layout para intentar preservar columnas
-        String pageText = extractor.extractText(startPageIndex: i, endPageIndex: i);
-        
+        String pageText =
+            extractor.extractText(startPageIndex: i, endPageIndex: i);
+
         // MEJORA 3: Lógica de OCR para páginas escaneadas
         // Heurística: si la extracción de texto normal devuelve muy poco contenido, asumimos que es una página escaneada y aplicamos OCR.
-        if (pageText.trim().length < 20) { // Umbral ajustable
-          _log.info('Página ${i+1} parece escaneada. Aplicando OCR...');
+        if (pageText.trim().length < 20) {
+          // Umbral ajustable
+          _log.info('Página ${i + 1} parece escaneada. Aplicando OCR...');
           final ocrText = await _runOcrOnPage(renderDoc, i + 1);
           if (ocrText.isNotEmpty) {
             pageText = ocrText;
-            _log.fine('OCR extrajo ${ocrText.length} caracteres de la página ${i+1}.');
+            _log.fine(
+                'OCR extrajo ${ocrText.length} caracteres de la página ${i + 1}.');
           }
         }
 
         if (pageText.trim().isEmpty) continue;
-        
+
         // La limpieza ahora devuelve el texto y la sección detectada
         // PRIMERO, intentamos procesar como tabla
         String processedText = _processTablesAsMarkdown(pageText);
 
         // LUEGO, limpiamos y detectamos estructura en el resto del texto
-        final (String cleanedText, String? detectedSection) = _cleanAndDetectStructure(processedText);
+        final (String cleanedText, String? detectedSection) =
+            _cleanAndDetectStructure(processedText);
         if (detectedSection != null) currentSection = detectedSection;
-        
+
         final List<String> splitTexts = _createChunks(
-          cleanedText, 
-          chunkSize: _defaultChunkSize, 
+          cleanedText,
+          chunkSize: _defaultChunkSize,
           overlap: _defaultOverlap,
         );
 
@@ -74,22 +82,29 @@ class PDFProcessor {
             documentName: fileName,
             content: text,
             chunkIndex: globalChunkIndex++,
-            metadata: {'section': currentSection}, 
+            metadata: {'section': currentSection},
             categoria: category, // TAREA 8: Asignar categoría
             embedding: [], // Se genera en el RagService
           ));
         }
       }
-      _log.info('Procesamiento de "$fileName" completado. Se generaron ${chunks.length} fragmentos.');
+      _log.info(
+          'Procesamiento de "$fileName" completado. Se generaron ${chunks.length} fragmentos.');
 
       if (chunks.isEmpty) {
-        return ProcessingResult(chunks: [], errorMessage: 'No se pudo extraer contenido textual del PDF. Puede que sea un documento escaneado de baja calidad o esté vacío.');
+        return ProcessingResult(
+            chunks: [],
+            errorMessage:
+                'No se pudo extraer contenido textual del PDF. Puede que sea un documento escaneado de baja calidad o esté vacío.');
       }
 
       return ProcessingResult(chunks: chunks);
     } catch (e, stackTrace) {
       _log.severe('Error al procesar el PDF "$fileName"', e, stackTrace);
-      return ProcessingResult(chunks: [], errorMessage: 'Error al procesar el PDF. El archivo podría estar dañado, protegido con contraseña o en un formato no compatible.');
+      return ProcessingResult(
+          chunks: [],
+          errorMessage:
+              'Error al procesar el PDF. El archivo podría estar dañado, protegido con contraseña o en un formato no compatible.');
     } finally {
       document?.dispose();
       renderDoc?.dispose();
@@ -97,7 +112,8 @@ class PDFProcessor {
   }
 
   /// Ejecuta OCR en una página de PDF.
-  static Future<String> _runOcrOnPage(pdf_render.PdfDocument renderDoc, int pageNumber) async {
+  static Future<String> _runOcrOnPage(
+      pdf_render.PdfDocument renderDoc, int pageNumber) async {
     final textRecognizer = TextRecognizer();
     try {
       // 1. Abrir la página específica usando pdf_render
@@ -111,8 +127,8 @@ class PDFProcessor {
       final inputImage = InputImage.fromBytes(
         bytes: pixels,
         metadata: InputImageMetadata(
-          size: ui.Size(
-              pageImage.width.toDouble(), pageImage.height.toDouble()),
+          size:
+              ui.Size(pageImage.width.toDouble(), pageImage.height.toDouble()),
           rotation: InputImageRotation.rotation0deg,
           // El formato de píxeles de ui.Image es RGBA_8888, que es compatible.
           format: InputImageFormat.bgra8888, // Formato esperado por ML Kit
@@ -121,12 +137,13 @@ class PDFProcessor {
       );
 
       // 4. Procesar la imagen para reconocer el texto
-      final RecognizedText recognizedText = await textRecognizer.processImage(inputImage);
-      
-      return recognizedText.text;
+      final RecognizedText recognizedText =
+          await textRecognizer.processImage(inputImage);
 
+      return recognizedText.text;
     } catch (e, stackTrace) {
-      _log.severe('Error durante el proceso de OCR en una página.', e, stackTrace);
+      _log.severe(
+          'Error durante el proceso de OCR en una página.', e, stackTrace);
       return '';
     } finally {
       // Es crucial liberar los recursos del reconocedor para evitar fugas de memoria.
@@ -137,9 +154,24 @@ class PDFProcessor {
   /// TAREA 8: Infiere la categoría de un chunk basado en palabras clave.
   static String _inferCategory(String chunkText) {
     final text = chunkText.toLowerCase();
-    if (['dosis', 'tratamiento', 'medicamento', 'antibiótico', 'fármaco', 'prescribir'].any(text.contains)) return 'tratamiento';
-    if (['diagnóstico', 'diferencial', 'síntomas', 'etiología', 'criterios'].any(text.contains)) return 'diagnostico';
-    if (['protocolo', 'guía', 'manejo', 'procedimiento', 'algoritmo'].any(text.contains)) return 'protocolo';
+    if ([
+      'dosis',
+      'tratamiento',
+      'medicamento',
+      'antibiótico',
+      'fármaco',
+      'prescribir'
+    ].any(text.contains)) {
+      return 'tratamiento';
+    }
+    if (['diagnóstico', 'diferencial', 'síntomas', 'etiología', 'criterios']
+        .any(text.contains)) {
+      return 'diagnostico';
+    }
+    if (['protocolo', 'guía', 'manejo', 'procedimiento', 'algoritmo']
+        .any(text.contains)) {
+      return 'protocolo';
+    }
     return 'general';
   }
 
@@ -167,13 +199,20 @@ class PDFProcessor {
 
     // Expresiones regulares para detectar encabezados de sección comunes
     final sectionHeaders = {
-      'abstract': RegExp(r'^\s*Abstract\b', caseSensitive: false, multiLine: true),
-      'introduction': RegExp(r'^\s*Introduction\b', caseSensitive: false, multiLine: true),
-      'methods': RegExp(r'^\s*Methods\b|Materials and Methods\b', caseSensitive: false, multiLine: true),
-      'results': RegExp(r'^\s*Results\b', caseSensitive: false, multiLine: true),
-      'discussion': RegExp(r'^\s*Discussion\b', caseSensitive: false, multiLine: true),
-      'conclusion': RegExp(r'^\s*Conclusion\b', caseSensitive: false, multiLine: true),
-      'references': RegExp(r'^\s*References\b|Bibliography\b', caseSensitive: false, multiLine: true),
+      'abstract':
+          RegExp(r'^\s*Abstract\b', caseSensitive: false, multiLine: true),
+      'introduction':
+          RegExp(r'^\s*Introduction\b', caseSensitive: false, multiLine: true),
+      'methods': RegExp(r'^\s*Methods\b|Materials and Methods\b',
+          caseSensitive: false, multiLine: true),
+      'results':
+          RegExp(r'^\s*Results\b', caseSensitive: false, multiLine: true),
+      'discussion':
+          RegExp(r'^\s*Discussion\b', caseSensitive: false, multiLine: true),
+      'conclusion':
+          RegExp(r'^\s*Conclusion\b', caseSensitive: false, multiLine: true),
+      'references': RegExp(r'^\s*References\b|Bibliography\b',
+          caseSensitive: false, multiLine: true),
     };
 
     for (var entry in sectionHeaders.entries) {
@@ -192,10 +231,16 @@ class PDFProcessor {
         // 3. Reemplazar saltos de línea simples con un espacio (une líneas dentro de un párrafo).
         .replaceAll(RegExp(r'(?<!\n)\n(?!\n)'), ' ')
         // 4. Eliminar encabezados y pies de página (más agresivo).
-        .replaceAll(RegExp(r'Página\s+\d+\s+de\s+\d+', caseSensitive: false), '')
+        .replaceAll(
+            RegExp(r'Página\s+\d+\s+de\s+\d+', caseSensitive: false), '')
         .replaceAll(RegExp(r'Capítulo\s+\d+', caseSensitive: false), '')
         // Eliminar los propios encabezados de sección para no duplicar información.
-        .replaceAll(RegExp(r'^\s*(Abstract|Introduction|Methods|Results|Discussion|Conclusion|References)\b', caseSensitive: false, multiLine: true), '')
+        .replaceAll(
+            RegExp(
+                r'^\s*(Abstract|Introduction|Methods|Results|Discussion|Conclusion|References)\b',
+                caseSensitive: false,
+                multiLine: true),
+            '')
         // 5. Eliminar URLs.
         .replaceAll(RegExp(r'https?://\S+'), '')
         // 6. Eliminar caracteres de control y errores de encoding, preservando acentos y ñ.
@@ -210,9 +255,11 @@ class PDFProcessor {
   // --- NUEVA LÓGICA DE CHUNKING RECURSIVO ---
 
   /// Crea chunks a partir de un texto usando una estrategia de división recursiva.
-  static List<String> _createChunks(String text, {required int chunkSize, required int overlap}) {
+  static List<String> _createChunks(String text,
+      {required int chunkSize, required int overlap}) {
     final finalChunks = <String>[];
-    final initialChunks = _recursiveSplit(text, ["\n\n", "\n", ". ", " "], chunkSize);
+    final initialChunks =
+        _recursiveSplit(text, ["\n\n", "\n", ". ", " "], chunkSize);
 
     String? currentChunk;
     for (final chunk in initialChunks) {
@@ -229,7 +276,8 @@ class PDFProcessor {
         finalChunks.add(currentChunk);
         // El nuevo chunk actual empieza con el solapamiento del anterior.
         final overlapIndex = currentChunk.length - overlap;
-        final overlapText = currentChunk.substring(overlapIndex > 0 ? overlapIndex : 0);
+        final overlapText =
+            currentChunk.substring(overlapIndex > 0 ? overlapIndex : 0);
         currentChunk = '$overlapText $chunk';
       }
     }
@@ -243,7 +291,8 @@ class PDFProcessor {
 
   /// Algoritmo de división recursiva real.
   /// Intenta dividir por una lista de separadores, de más a menos importante.
-  static List<String> _recursiveSplit(String text, List<String> separators, int chunkSize) {
+  static List<String> _recursiveSplit(
+      String text, List<String> separators, int chunkSize) {
     // 1. Caso base: si el texto es más pequeño que el tamaño del chunk, lo devolvemos.
     if (text.length <= chunkSize) {
       return [text];
@@ -251,7 +300,8 @@ class PDFProcessor {
 
     // 2. Encontrar el mejor separador para este nivel de recursión.
     final separator = separators.first;
-    final nextSeparators = separators.length > 1 ? separators.sublist(1) : <String>[];
+    final nextSeparators =
+        separators.length > 1 ? separators.sublist(1) : <String>[];
 
     // 3. Dividir el texto por el separador.
     final splits = text.split(separator);

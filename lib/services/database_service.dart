@@ -23,7 +23,10 @@ class DatabaseService {
     _db = drift.AppDatabase();
     // Comprobar si el conocimiento semilla ya existe para evitar duplicados.
     final countExp = _db.documents.id.count();
-    final docCount = await (_db.selectOnly(_db.documents)..addColumns([countExp])).map((row) => row.read(countExp)).getSingle();
+    final docCount = await (_db.selectOnly(_db.documents)
+          ..addColumns([countExp]))
+        .map((row) => row.read(countExp))
+        .getSingle();
     if (docCount == 0) {
       await _seedMedicalKnowledge();
     }
@@ -67,9 +70,41 @@ class DatabaseService {
 
     String inferCategory(String text) {
       final t = text.toLowerCase();
-      if (['dosis', 'tratamiento', 'medicamento', 'antibiótico', 'fármaco', 'prescribir', 'amoxicilina', 'cloroquina', 'artemeter', 'sulfato de magnesio'].any(t.contains)) return 'tratamiento';
-      if (['diagnóstico', 'diferencial', 'síntomas', 'etiología', 'criterios', 'signos de alarma'].any(t.contains)) return 'diagnostico';
-      if (['protocolo', 'guía', 'manejo', 'procedimiento', 'algoritmo', 'abcde', 'bundle'].any(t.contains)) return 'protocolo';
+      if ([
+        'dosis',
+        'tratamiento',
+        'medicamento',
+        'antibiótico',
+        'fármaco',
+        'prescribir',
+        'amoxicilina',
+        'cloroquina',
+        'artemeter',
+        'sulfato de magnesio'
+      ].any(t.contains)) {
+        return 'tratamiento';
+      }
+      if ([
+        'diagnóstico',
+        'diferencial',
+        'síntomas',
+        'etiología',
+        'criterios',
+        'signos de alarma'
+      ].any(t.contains)) {
+        return 'diagnostico';
+      }
+      if ([
+        'protocolo',
+        'guía',
+        'manejo',
+        'procedimiento',
+        'algoritmo',
+        'abcde',
+        'bundle'
+      ].any(t.contains)) {
+        return 'protocolo';
+      }
       return 'general';
     }
 
@@ -77,29 +112,70 @@ class DatabaseService {
       final chunkId = uuid.v4();
       final emb = generateEmbedding(medicalChunks[i]);
       final category = inferCategory(medicalChunks[i]);
-      await _db.into(_db.knowledgeChunks).insert(drift.KnowledgeChunksCompanion.insert(
-        id: chunkId,
-        documentId: docId,
-        documentName: 'Guía de Atención Primaria Rural',
-        content: medicalChunks[i],
-        chunkIndex: i,
-        embedding: jsonEncode(emb),
-        categoria: Value(category),
-        metadata: const Value(null), // Usar Value() para campos nulos
-      ));
+      await _db
+          .into(_db.knowledgeChunks)
+          .insert(drift.KnowledgeChunksCompanion.insert(
+            id: chunkId,
+            documentId: docId,
+            documentName: 'Guía de Atención Primaria Rural',
+            content: medicalChunks[i],
+            chunkIndex: i,
+            embedding: jsonEncode(emb),
+            categoria: Value(category),
+            metadata: const Value(null), // Usar Value() para campos nulos
+          ));
     }
   }
 
   /// TF-IDF embedding sobre términos médicos clave.
   static List<double> generateEmbedding(String text) {
     final medTerms = [
-      'trauma', 'sepsis', 'shock', 'infarto', 'hipertensión', 'deshidratación',
-      'malaria', 'dengue', 'parto', 'antibiótico', 'convulsión', 'neumonía',
-      'herida', 'diarrea', 'serpiente', 'fiebre', 'dolor', 'sangrado', 'pediatría',
-      'emergencia', 'diagnóstico', 'tratamiento', 'dosis', 'medicamento', 'síntoma',
-      'signo', 'manejo', 'protocolo', 'hospitalización', 'urgente', 'mg', 'ml',
-      'presión', 'arterial', 'oxígeno', 'hidratación', 'IV', 'IM', 'glucosa',
-      'temperatura', 'corazón', 'pulmón', 'riñón', 'hígado', 'cerebro', 'niño',
+      'trauma',
+      'sepsis',
+      'shock',
+      'infarto',
+      'hipertensión',
+      'deshidratación',
+      'malaria',
+      'dengue',
+      'parto',
+      'antibiótico',
+      'convulsión',
+      'neumonía',
+      'herida',
+      'diarrea',
+      'serpiente',
+      'fiebre',
+      'dolor',
+      'sangrado',
+      'pediatría',
+      'emergencia',
+      'diagnóstico',
+      'tratamiento',
+      'dosis',
+      'medicamento',
+      'síntoma',
+      'signo',
+      'manejo',
+      'protocolo',
+      'hospitalización',
+      'urgente',
+      'mg',
+      'ml',
+      'presión',
+      'arterial',
+      'oxígeno',
+      'hidratación',
+      'IV',
+      'IM',
+      'glucosa',
+      'temperatura',
+      'corazón',
+      'pulmón',
+      'riñón',
+      'hígado',
+      'cerebro',
+      'niño',
     ];
     final lower = text.toLowerCase();
     final emb = medTerms.map((term) {
@@ -160,10 +236,12 @@ class DatabaseService {
   Future<void> deleteDocument(String id) async {
     try {
       // 1. Obtener la ruta del archivo antes de borrar los registros
-      final doc = await (_db.select(_db.documents)..where((t) => t.id.equals(id))).getSingleOrNull();
+      final doc = await (_db.select(_db.documents)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
       // Si el documento no existe, no hay nada que hacer.
       if (doc == null) return;
-      
+
       final path = doc.path;
 
       // 2. Eliminar el archivo físico si no es un recurso semilla (internal://)
@@ -175,7 +253,9 @@ class DatabaseService {
       }
 
       // 3. Eliminar de la base de datos (los chunks primero por la clave foránea)
-      await (_db.delete(_db.knowledgeChunks)..where((t) => t.documentId.equals(id))).go();
+      await (_db.delete(_db.knowledgeChunks)
+            ..where((t) => t.documentId.equals(id)))
+          .go();
       await (_db.delete(_db.documents)..where((t) => t.id.equals(id))).go();
     } catch (e, stackTrace) {
       _log.severe('Error al eliminar documento', e, stackTrace);
@@ -185,16 +265,21 @@ class DatabaseService {
 
   // ─── Messages ──────────────────────────────────────────
   Future<List<ChatMessage>> getMessages(String conversationId) async {
-    final entries = await _db.conversationsDao.getMessagesForConversation(conversationId);
+    final entries =
+        await _db.conversationsDao.getMessagesForConversation(conversationId);
     return entries.map(ChatMessage.fromDriftEntry).toList();
   }
 
   Future<void> saveMessage(ChatMessage msg) async {
     await _db.conversationsDao.insertMessage(msg.toDriftEntry());
-    
+
     // Actualizar contador y fecha de la conversación
-    final countExp = _db.messages.id.count(filter: _db.messages.conversationId.equals(msg.conversationId));
-    final count = await (_db.selectOnly(_db.messages)..addColumns([countExp])).map((row) => row.read(countExp)).getSingle() ?? 0;
+    final countExp = _db.messages.id
+        .count(filter: _db.messages.conversationId.equals(msg.conversationId));
+    final count = await (_db.selectOnly(_db.messages)..addColumns([countExp]))
+            .map((row) => row.read(countExp))
+            .getSingle() ??
+        0;
 
     await _db.conversationsDao.updateConversation(drift.ConversationsCompanion(
       id: Value(msg.conversationId),
@@ -217,7 +302,8 @@ class DatabaseService {
   }
 
   // ─── Knowledge / RAG ───────────────────────────────────
-  Future<List<KnowledgeChunk>> searchRelevantChunks(String query, {int topK = 3, String? category}) async {
+  Future<List<KnowledgeChunk>> searchRelevantChunks(String query,
+      {int topK = 3, String? category}) async {
     final queryEmb = generateEmbedding(query);
 
     // 1. Búsqueda ultrarrápida con FTS5 para obtener los IDs de los candidatos.
@@ -228,7 +314,8 @@ class DatabaseService {
     if (candidateIds.isEmpty) return [];
 
     // 2. Cargar solo los chunks candidatos, aplicando el filtro de categoría.
-    final queryBuilder = _db.select(_db.knowledgeChunks)..where((t) => t.id.isIn(candidateIds));
+    final queryBuilder = _db.select(_db.knowledgeChunks)
+      ..where((t) => t.id.isIn(candidateIds));
     if (category != null && category != 'general') {
       queryBuilder.where((t) => t.categoria.equals(category));
     }
@@ -236,13 +323,15 @@ class DatabaseService {
 
     final chunks = entries.map(KnowledgeChunk.fromDriftEntry).toList();
 
-    final scored = chunks.map((c) => MapEntry(c, cosineSimilarity(queryEmb, c.embedding)))
+    final scored = chunks
+        .map((c) => MapEntry(c, cosineSimilarity(queryEmb, c.embedding)))
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return scored
         .take(topK)
-        .where((e) => e.value > 0.15) // Mayor exigencia para evitar ruido de la guía base
+        .where((e) =>
+            e.value > 0.15) // Mayor exigencia para evitar ruido de la guía base
         .map((e) => e.key)
         .toList();
   }
@@ -254,13 +343,15 @@ class DatabaseService {
   /// aquellos que tienen una alta probabilidad de ser relevantes según la
   /// búsqueda de texto completo. El `RagService` luego puede realizar el
   /// re-ranking semántico (cosine similarity) en esta lista mucho más pequeña.
-  Future<List<KnowledgeChunk>> searchCandidateChunksFTS(String query, {int limit = 25, String? category}) async {
+  Future<List<KnowledgeChunk>> searchCandidateChunksFTS(String query,
+      {int limit = 25, String? category}) async {
     // NOTA: searchFts no soporta 'limit'. El filtrado se hace en Dart.
     var candidateIds = await _db.knowledgeDao.searchFts(query);
     candidateIds = candidateIds.take(limit).toList();
     if (candidateIds.isEmpty) return [];
 
-    final queryBuilder = _db.select(_db.knowledgeChunks)..where((t) => t.id.isIn(candidateIds));
+    final queryBuilder = _db.select(_db.knowledgeChunks)
+      ..where((t) => t.id.isIn(candidateIds));
     if (category != null && category != 'general') {
       queryBuilder.where((t) => t.categoria.equals(category));
     }
@@ -274,7 +365,8 @@ class DatabaseService {
   }
 
   /// Crea un nuevo registro de documento en la base de datos (v1.3).
-  Future<KnowledgeDocument> createDocument(String name, {String path = ''}) async {
+  Future<KnowledgeDocument> createDocument(String name,
+      {String path = ''}) async {
     final id = const Uuid().v4();
     final now = DateTime.now();
     final entry = drift.DocumentEntry(
@@ -293,12 +385,19 @@ class DatabaseService {
   /// Esto permite al AppState generar embeddings uno a uno con ONNX.
   Future<void> saveChunk(KnowledgeChunk chunk) async {
     await _db.into(_db.knowledgeChunks).insert(chunk.toDriftCompanion());
-    
+
     // Actualizamos el contador de fragmentos en la tabla de documentos
-    final countExp = _db.knowledgeChunks.id.count(filter: _db.knowledgeChunks.documentId.equals(chunk.documentId));
-    final count = await (_db.selectOnly(_db.knowledgeChunks)..addColumns([countExp])).map((row) => row.read(countExp)).getSingle() ?? 0;
-    
-    await (_db.update(_db.documents)..where((t) => t.id.equals(chunk.documentId))).write(drift.DocumentsCompanion(
+    final countExp = _db.knowledgeChunks.id
+        .count(filter: _db.knowledgeChunks.documentId.equals(chunk.documentId));
+    final count = await (_db.selectOnly(_db.knowledgeChunks)
+              ..addColumns([countExp]))
+            .map((row) => row.read(countExp))
+            .getSingle() ??
+        0;
+
+    await (_db.update(_db.documents)
+          ..where((t) => t.id.equals(chunk.documentId)))
+        .write(drift.DocumentsCompanion(
       chunkCount: Value(count),
     ));
   }
@@ -312,9 +411,10 @@ class DatabaseService {
   }
 
   /// Actualiza el embedding de un chunk específico
-  Future<void> updateChunkEmbedding(String chunkId, List<double> embedding) async {
-    await (_db.update(_db.knowledgeChunks)..where((t) => t.id.equals(chunkId))).write(
-      drift.KnowledgeChunksCompanion(embedding: Value(jsonEncode(embedding)))
-    );
+  Future<void> updateChunkEmbedding(
+      String chunkId, List<double> embedding) async {
+    await (_db.update(_db.knowledgeChunks)..where((t) => t.id.equals(chunkId)))
+        .write(drift.KnowledgeChunksCompanion(
+            embedding: Value(jsonEncode(embedding))));
   }
 }

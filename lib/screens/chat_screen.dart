@@ -163,14 +163,17 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     // Si la última respuesta usó RAG, muestra un icono.
-    final aiMessages = state.activeMessages.where((m) => m.role == MessageRole.assistant).toList();
+    final aiMessages = state.activeMessages
+        .where((m) => m.role == MessageRole.assistant)
+        .toList();
     if (aiMessages.isEmpty) return const SizedBox.shrink();
 
     final lastAiMessage = aiMessages.last;
     if (lastAiMessage.sources?.isNotEmpty ?? false) {
       return const Padding(
         padding: EdgeInsets.only(right: 8.0),
-        child: Icon(Icons.library_books_rounded, color: AppColors.teal, size: 20),
+        child:
+            Icon(Icons.library_books_rounded, color: AppColors.teal, size: 20),
       );
     }
 

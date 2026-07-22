@@ -15,7 +15,16 @@ import 'model_downloader.dart';
 
 // TAREA 4a: Registro de modelos
 enum ModelId { general, diagnostico, tratamiento, protocolo }
-enum ModelState { notDownloaded, downloading, downloaded, loading, ready, unloading, error }
+
+enum ModelState {
+  notDownloaded,
+  downloading,
+  downloaded,
+  loading,
+  ready,
+  unloading,
+  error
+}
 
 class ModelConfig {
   final ModelId id;
@@ -74,7 +83,8 @@ class ModelManager extends ChangeNotifier {
       fileName: 'general.gguf',
       url:
           'https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf',
-      sha256: null, // TODO(config): fijar el SHA-256 real para verificar integridad.
+      sha256:
+          null, // TODO(config): fijar el SHA-256 real para verificar integridad.
       displayName: 'Motor General (TinyLlama 1.1B)',
       estimatedSizeMb: 640,
       isRequired: true,
@@ -149,8 +159,10 @@ class ModelManager extends ChangeNotifier {
     try {
       if (getState(generalModelId) == ModelState.downloaded) {
         await loadModel(generalModelId);
-      } else if (getState(generalModelId) == ModelState.notDownloaded && generalConfig.isRequired) {
-        _log.info('Motor general no encontrado. Iniciando descarga automática.');
+      } else if (getState(generalModelId) == ModelState.notDownloaded &&
+          generalConfig.isRequired) {
+        _log.info(
+            'Motor general no encontrado. Iniciando descarga automática.');
         await downloadModel(generalModelId);
         // Solo intentar cargar si la descarga fue exitosa.
         if (getState(generalModelId) == ModelState.downloaded) {
@@ -158,7 +170,8 @@ class ModelManager extends ChangeNotifier {
         }
       }
     } catch (e, stackTrace) {
-      _log.severe('Fallo crítico durante la inicialización del modelo general.', e, stackTrace);
+      _log.severe('Fallo crítico durante la inicialización del modelo general.',
+          e, stackTrace);
       // El estado ya debería estar en 'error' por el fallo en download/load.
     }
 
@@ -199,7 +212,8 @@ class ModelManager extends ChangeNotifier {
     Directory? dir;
     // EN MODO DEBUG, USA UNA CARPETA PÚBLICA PARA FACILITAR LAS PRUEBAS
     if (kDebugMode) {
-      _log.warning('MODO DEBUG: Usando almacenamiento externo para modelos. NO USAR EN PRODUCCIÓN.');
+      _log.warning(
+          'MODO DEBUG: Usando almacenamiento externo para modelos. NO USAR EN PRODUCCIÓN.');
       // SOLUCIÓN ROBUSTA Y MULTIPLATAFORMA:
       // getExternalStorageDirectory() es más fiable que getDownloadsDirectory() en móviles.
       // En iOS, apunta a un directorio accesible a través de la app "Archivos".
@@ -211,7 +225,8 @@ class ModelManager extends ChangeNotifier {
     }
 
     if (dir != null) {
-      final modelsPath = p.join(dir.path, 'VierordtModels'); // Nombre de carpeta claro
+      final modelsPath =
+          p.join(dir.path, 'VierordtModels'); // Nombre de carpeta claro
       await Directory(modelsPath).create(recursive: true);
       return modelsPath;
     }
@@ -230,7 +245,8 @@ class ModelManager extends ChangeNotifier {
       // Validación robusta contra crashes nativos por archivos incompletos.
       // Comparamos el tamaño real con un umbral razonable del tamaño esperado.
       // Usamos el 95% para dar un margen a posibles variaciones de compresión.
-      final expectedSizeInBytes = (models[id]!.estimatedSizeMb * 1024 * 1024) * 0.95;
+      final expectedSizeInBytes =
+          (models[id]!.estimatedSizeMb * 1024 * 1024) * 0.95;
       final actualSizeInBytes = await file.length();
       return actualSizeInBytes > expectedSizeInBytes;
     }
@@ -238,7 +254,8 @@ class ModelManager extends ChangeNotifier {
   }
 
   // TAREA 4d: Descarga de modelos (reanudable + verificación de checksum).
-  Future<void> downloadModel(ModelId id, {void Function(double progress)? onProgress}) async {
+  Future<void> downloadModel(ModelId id,
+      {void Function(double progress)? onProgress}) async {
     if (getState(id) == ModelState.downloading) return;
 
     final config = models[id]!;
@@ -283,7 +300,8 @@ class ModelManager extends ChangeNotifier {
         _setState(id, ModelState.error, error: _friendlyDownloadError(e));
       }
     } catch (e, stackTrace) {
-      _log.severe('Error inesperado al descargar ${config.displayName}', e, stackTrace);
+      _log.severe(
+          'Error inesperado al descargar ${config.displayName}', e, stackTrace);
       if (getState(id) == ModelState.downloading) {
         _setState(id, ModelState.error, error: e.toString());
       }
@@ -334,13 +352,14 @@ class ModelManager extends ChangeNotifier {
   // TAREA 4e: Carga en memoria
   Future<void> loadModel(ModelId id) async {
     if (getState(id) != ModelState.downloaded) {
-      throw StateError('El modelo ${id.name} no está descargado. Estado actual: ${getState(id)}');
+      throw StateError(
+          'El modelo ${id.name} no está descargado. Estado actual: ${getState(id)}');
     }
     _setState(id, ModelState.loading);
     try {
       final path = await getModelPath(id);
       _log.info('Cargando ${models[id]!.displayName} en memoria...');
-      
+
       final context = await Fllama.instance()?.initContext(
         path,
         nCtx: 4096,
@@ -357,8 +376,9 @@ class ModelManager extends ChangeNotifier {
     } catch (e, stackTrace) {
       // This is the most likely point of a native crash if the model file is corrupt.
       // We provide a more specific error message to the user.
-      const errorMessage = 'Fallo al cargar el modelo. El archivo puede estar corrupto o incompleto. '
-                           'Por favor, elimínelo y descárguelo de nuevo.';
+      const errorMessage =
+          'Fallo al cargar el modelo. El archivo puede estar corrupto o incompleto. '
+          'Por favor, elimínelo y descárguelo de nuevo.';
       _log.severe('Error al cargar ${id.name}: $errorMessage', e, stackTrace);
       _setState(id, ModelState.error, error: errorMessage);
       rethrow;
@@ -376,7 +396,8 @@ class ModelManager extends ChangeNotifier {
     try {
       final context = _contexts[id];
       if (context != null) {
-        await Fllama.instance()?.releaseContext((context['contextId'] as num).toDouble());
+        await Fllama.instance()
+            ?.releaseContext((context['contextId'] as num).toDouble());
       }
       _contexts.remove(id);
       _setState(id, ModelState.downloaded);
@@ -399,10 +420,13 @@ class ModelManager extends ChangeNotifier {
         _log.info('Esperando a que ${id.name} termine de cargar...');
         return Future.any([
           _waitForState(id, ModelState.ready, const Duration(seconds: 30)),
-          Future.delayed(const Duration(seconds: 30)).then((_) => throw TimeoutException('Timeout esperando la carga del modelo ${id.name}'))
+          Future.delayed(const Duration(seconds: 30)).then((_) =>
+              throw TimeoutException(
+                  'Timeout esperando la carga del modelo ${id.name}'))
         ]).then((_) => _contexts[id]);
       default:
-        throw StateError('El modelo ${id.name} no está disponible para obtener contexto. Estado: ${getState(id)}');
+        throw StateError(
+            'El modelo ${id.name} no está disponible para obtener contexto. Estado: ${getState(id)}');
     }
   }
 
@@ -412,7 +436,8 @@ class ModelManager extends ChangeNotifier {
     _lastUsed[id] = DateTime.now();
   }
 
-  Stream<String> generateStream({required dynamic contextId, required String prompt}) {
+  Stream<String> generateStream(
+      {required dynamic contextId, required String prompt}) {
     if (contextId == null) {
       return Stream.value('[ModelManager] Error: Contexto no válido.');
     }
@@ -420,7 +445,8 @@ class ModelManager extends ChangeNotifier {
     final double contextIdDouble = (contextId as num).toDouble();
 
     final modelIdEntry = _contexts.entries.firstWhere(
-      (entry) => (entry.value['contextId'] as num).toDouble() == contextIdDouble,
+      (entry) =>
+          (entry.value['contextId'] as num).toDouble() == contextIdDouble,
       orElse: () => const MapEntry(ModelId.general, null),
     );
     final modelId = modelIdEntry.key; // Puede ser null si no se encuentra
@@ -447,7 +473,8 @@ class ModelManager extends ChangeNotifier {
         if (responseText != null && responseText.isNotEmpty) {
           controller.add(responseText); // Emitimos la respuesta completa.
         } else {
-          controller.addError(Exception('Respuesta inesperada o nula del motor nativo.'));
+          controller.addError(
+              Exception('Respuesta inesperada o nula del motor nativo.'));
         }
         controller.close();
       }).catchError((e, stackTrace) {
@@ -479,7 +506,9 @@ class ModelManager extends ChangeNotifier {
       final unloadThreshold = now.subtract(const Duration(minutes: 10));
 
       for (final id in ModelId.values) {
-        if (models[id]!.isRequired || getState(id) != ModelState.ready || _isGenerating[id] == true) {
+        if (models[id]!.isRequired ||
+            getState(id) != ModelState.ready ||
+            _isGenerating[id] == true) {
           continue;
         }
         final lastUsedTime = _lastUsed[id];
@@ -503,7 +532,8 @@ class ModelManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _waitForState(ModelId id, ModelState targetState, Duration timeout) async {
+  Future<void> _waitForState(
+      ModelId id, ModelState targetState, Duration timeout) async {
     final completer = Completer<void>();
     Timer? timer;
 
@@ -514,12 +544,13 @@ class ModelManager extends ChangeNotifier {
         removeListener(listener);
       }
     }
-    
+
     addListener(listener);
     timer = Timer(timeout, () {
       if (!completer.isCompleted) {
         removeListener(listener);
-        completer.completeError(TimeoutException('Timeout esperando estado $targetState para ${id.name}'));
+        completer.completeError(TimeoutException(
+            'Timeout esperando estado $targetState para ${id.name}'));
       }
     });
 

@@ -67,14 +67,15 @@ class OnnxEmbedder {
   /// Throws si no está inicializado.
   Future<List<double>> encode(String text) async {
     if (!_initialized || _session == null) {
-      throw StateError('OnnxEmbedder no inicializado. Llama a create() primero.');
+      throw StateError(
+          'OnnxEmbedder no inicializado. Llama a create() primero.');
     }
 
     // 1. Tokenizar
     final encoded = _tokenizer.encode(text);
-    final inputIds      = encoded['input_ids']!;
+    final inputIds = encoded['input_ids']!;
     final attentionMask = encoded['attention_mask']!;
-    final tokenTypeIds  = encoded['token_type_ids']!;
+    final tokenTypeIds = encoded['token_type_ids']!;
 
     final seqLen = inputIds.length; // == maxLength (128)
 
@@ -94,7 +95,7 @@ class OnnxEmbedder {
 
     // 3. Inferencia
     final feeds = {
-      'input_ids':      inputIdsTensor,
+      'input_ids': inputIdsTensor,
       'attention_mask': attMaskTensor,
       'token_type_ids': tokenTypeTensor,
     };
