@@ -151,9 +151,6 @@ class RagService {
         .map((e) => e.key)
         .toList();
 
-    assert(results.isNotEmpty,
-        '[RAG] Advertencia: ningún chunk superó el umbral. '
-        'Considera reducir el umbral o revisar los embeddings.');
     if (results.isEmpty) {
       _log.warning('[RAG] Ningún chunk superó el umbral de similitud (0.25). '
                    'La consulta puede ser demasiado genérica o el umbral muy alto.');
