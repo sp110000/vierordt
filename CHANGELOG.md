@@ -1,0 +1,35 @@
+# Changelog
+
+Todos los cambios notables de este proyecto se documentan en este archivo.
+
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
+
+## [Sin publicar]
+
+### Corregido
+- **RAG:** eliminado el `assert` de control de flujo en `RagService._retrieveOnnx`
+  que provocaba `AssertionError` en builds debug/profile cuando ningún chunk
+  superaba el umbral de similitud (hallazgo **F3**). Se conserva el aviso por log.
+
+### Eliminado
+- Código muerto: `lib/screens/home_screen.dart` y `lib/widgets/simple_markdown.dart`
+  (sin referencias) — hallazgo **F11**.
+- Métodos sin uso: `RagService.buildContext`, `DatabaseService.getTotalChunks`,
+  `DatabaseService.insertDocumentWithChunks`, `KnowledgeDao.insertChunk`,
+  `OnnxTokenizer.vocabSize` / `maxLength` — hallazgo **F11**.
+- `<receiver>` de `flutter_downloader` en `AndroidManifest.xml`: configuración
+  fantasma (el paquete no está en `pubspec.yaml`) — hallazgo **F10**.
+- Dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer` — **F11**.
+
+### Cambiado
+- `flutter_launcher_icons` y `flutter_native_splash` movidas a `dev_dependencies`
+  (herramientas de build, no de runtime).
+
+### Notas
+- Estos cambios se realizaron en un entorno sin toolchain de Flutter/Dart, por lo
+  que **están pendientes de verificación local** con `flutter pub get`,
+  `flutter analyze` y `flutter test` antes de fusionar.
+- Pendientes (requieren toolchain o regeneración de assets): **F1** (FTS5 `rowid`,
+  requiere `build_runner`), **F6/F17** (tokenizer SentencePiece, requiere
+  re-exportar assets), **F2** (URL de descarga del modelo). Ver `docs/09-known-issues.md`.

@@ -4,6 +4,19 @@
 > **Confirmado por lectura** · **Muy probable (requiere ejecución)** · **Hipótesis** · **Falso positivo**.
 > La app Flutter no se ejecutó en este análisis; los ítems que dependen de runtime están marcados.
 
+## Estado de correcciones (rama de trabajo)
+
+> Aplicadas en la rama del PR #1, **pendientes de verificación local** (`flutter analyze` / `flutter test`) por trabajarse en un entorno sin toolchain.
+
+| ID | Estado | Commit |
+|----|--------|--------|
+| F3 | ✅ Corregido (assert eliminado) | `fac9773` |
+| F10 | ✅ Corregido (receiver eliminado del manifest) | `c715ea7` |
+| F11 | ✅ Corregido (2 archivos + 5 métodos + 2 deps eliminados) | `c715ea7`, `9eecdc4`, `83040e6` |
+| F1 | ⏳ Bloqueado (requiere `build_runner`) | — |
+| F6 / F17 | ⏳ Bloqueado (requiere re-exportar assets del tokenizer) | — |
+| F2 | ⏳ Pendiente de decisión (URL de descarga real) | — |
+
 ## Índice por prioridad
 
 | ID | Problema | Categoría | Prioridad | Confianza |
