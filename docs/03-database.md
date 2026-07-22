@@ -8,7 +8,7 @@
 - **Backend:** SQLite nativo (`NativeDatabase`, `sqlite3_flutter_libs`).
 - **Búsqueda de texto completo:** FTS5.
 - **Fichero:** `vierordt_v2.db` en `getApplicationDocumentsDirectory()` (`database.dart:79-85`).
-- **Versión de esquema:** `schemaVersion = 1` (`database.dart:36`).
+- **Versión de esquema:** `schemaVersion = 2` (`onCreate` + `onUpgrade`).
 
 ## Tablas
 
@@ -82,19 +82,25 @@ erDiagram
 
 ## Índices y FTS5
 
-Definidos en `database.dart` dentro de `MigrationStrategy.onCreate`:
+Definidos en `database.dart` (`_createKnowledgeFts`, invocado desde `onCreate` y `onUpgrade`):
 
-- Tabla virtual `knowledge_chunks_fts` con `content` y `tokenize="porter unicode61"` (`database.dart:47-51`).
-- **Triggers de sincronización**:
-  - `knowledge_chunks_ai` (AFTER INSERT) → inserta en el índice FTS.
-  - `knowledge_chunks_ad` (AFTER DELETE) → elimina del índice FTS.
-  - `knowledge_chunks_au` (AFTER UPDATE) → elimina + reinserta.
+- Tabla virtual `knowledge_chunks_fts` con `content` y `tokenize="porter unicode61"`.
+- **Triggers de sincronización** (usan el `rowid` **entero** de `knowledge_chunks`):
+  - `knowledge_chunks_ai` (AFTER INSERT) → `INSERT ... VALUES (new.rowid, new.content)`.
+  - `knowledge_chunks_ad` (AFTER DELETE) → `DELETE FROM ... WHERE rowid = old.rowid`.
+  - `knowledge_chunks_au` (AFTER UPDATE) → `DELETE` + `INSERT` por `rowid`.
 
-> ⚠️ Los triggers insertan `new.id` (UUID de texto) en el `rowid` de FTS5 (entero). Ver defecto **F1** en `docs/09-known-issues.md`.
+> ✅ **Corregido (F1):** antes se insertaba `new.id` (UUID de texto) en el `rowid` de
+> FTS5 (entero), lo que provocaba `datatype mismatch`. Ahora se indexa por el
+> `rowid` entero de `knowledge_chunks`. Ver `docs/09-known-issues.md`.
 
-La búsqueda por palabras clave se hace vía `KnowledgeDao.searchFts` (`daos.dart:50-57`):
+La búsqueda por palabras clave se hace vía `KnowledgeDao.searchFts`, que mapea el
+`rowid` de FTS de vuelta al `id` (UUID) con un `JOIN`:
 ```sql
-SELECT rowid FROM knowledge_chunks_fts WHERE content MATCH ? ORDER BY rank
+SELECT kc.id AS id
+FROM knowledge_chunks_fts
+JOIN knowledge_chunks kc ON kc.rowid = knowledge_chunks_fts.rowid
+WHERE knowledge_chunks_fts MATCH ? ORDER BY knowledge_chunks_fts.rank
 ```
 El query se transforma uniendo palabras con `AND`.
 
@@ -106,9 +112,12 @@ El query se transforma uniendo palabras con `AND`.
 
 ## Migraciones
 
-- `schemaVersion = 1`; `MigrationStrategy` solo define `onCreate` (no hay `onUpgrade`).
-- La estrategia de "migración" aplicada fue **renombrar el fichero** a `vierordt_v2.db` para forzar una base nueva (`database.dart:82-84`).
-- Cualquier cambio de esquema futuro requerirá incrementar `schemaVersion` e implementar `onUpgrade`.
+- `schemaVersion = 2`. `MigrationStrategy` define `onCreate` (crea tablas + FTS) y
+  `onUpgrade` (v1→v2: recrea el índice FTS con el `rowid` entero y lo reconstruye
+  desde `knowledge_chunks`).
+- El fichero de base de datos es `vierordt_v2.db`.
+- Cualquier cambio de esquema futuro exige incrementar `schemaVersion` y añadir el
+  bloque `onUpgrade` correspondiente.
 
 ## Semilla de conocimiento
 

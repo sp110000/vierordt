@@ -10,7 +10,9 @@
 | `RagService` | Singleton (`.instance`) | `rag_service.dart` |
 | `OnnxEmbedder` | Singleton (`.instance` / `create()`) | `onnx_embedder.dart` |
 | `OnnxTokenizer` | Singleton (`.instance` / `create()`) | `onnx_tokenizer.dart` |
+| `UnigramTokenizer` | Clase Dart puro (sin Flutter) | `unigram_tokenizer.dart` |
 | `ModelManager` | Singleton + `ChangeNotifier` | `model_manager.dart` |
+| `ModelDownloader` | Descarga reanudable + checksum | `model_downloader.dart` |
 | `LLMEngine` | Clase con miembros `static` | `llm_engine.dart` |
 | `PDFProcessor` | Clase con miembros `static` | `pdf_processor.dart` |
 
@@ -27,9 +29,16 @@ Fachada sobre Drift. Métodos principales:
 ### `RagService`
 - `init` (carga ONNX), `retrieve` (híbrido + RRF), `_retrieveOnnx`, `encodeText`, `migrateEmbeddings`, `buildContext`, `getSources`, `engineLabel`, `isOnnxActive`.
 
-### `OnnxEmbedder` / `OnnxTokenizer`
+### `OnnxEmbedder` / `OnnxTokenizer` / `UnigramTokenizer`
 - `OnnxEmbedder.encode(text)` → 384-dim (mean pooling + L2).
-- `OnnxTokenizer.encode(text)` → `input_ids`, `attention_mask`, `token_type_ids` (WordPiece).
+- `OnnxTokenizer.create()` carga `tokenizer_spm.json` y delega en `UnigramTokenizer`.
+- `UnigramTokenizer.encode(text)` → `input_ids`, `attention_mask`, `token_type_ids`
+  con tokenización **SentencePiece/Unigram** (NFKC + Viterbi).
+
+### `ModelDownloader`
+- `download(...)` descarga reanudable (HTTP Range) + verificación SHA-256 +
+  escritura atómica (`.part` → destino). Errores tipificados (`DownloadException`).
+  Usado por `ModelManager.downloadModel`. Ver `docs/05-llm-system.md`.
 
 ### `ModelManager`
 - Descarga/carga/unload de GGUF; auto-unload; `generateStream`. Ver `docs/05-llm-system.md`.

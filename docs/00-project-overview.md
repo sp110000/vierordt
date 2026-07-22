@@ -31,7 +31,7 @@
 | Gestión de estado | `provider` (ChangeNotifier) | `pubspec.yaml:14` |
 | Base de datos | `drift` sobre SQLite + FTS5 | `lib/services/database/database.dart` |
 | LLM on-device | `fllama` (llama.cpp / GGUF) | `pubspec.yaml:20` |
-| Embeddings | `onnxruntime` (MiniLM 384-dim) + tokenizer WordPiece en Dart | `lib/services/onnx_embedder.dart`, `onnx_tokenizer.dart` |
+| Embeddings | `onnxruntime` (MiniLM 384-dim) + tokenizer **SentencePiece/Unigram** en Dart | `lib/services/onnx_embedder.dart`, `unigram_tokenizer.dart` |
 | PDF / OCR | `syncfusion_flutter_pdf`, `pdf_render`, `google_mlkit_text_recognition` | `lib/services/pdf_processor.dart` |
 | Internacionalización | `intl` (fechas en español) | `lib/main.dart:18` |
 
@@ -75,8 +75,15 @@ Recorrido de un mensaje (`lib/app_state.dart:174` `sendMessage`):
 | `flutter_markdown` | ^0.7.3 | Render de respuestas (`message_bubble.dart`) |
 | `uuid` | ^4.3.0 | IDs de entidades |
 | `path` / `path_provider` | ^1.9.0 / ^2.1.0 | Rutas de almacenamiento |
-| `http` | ^1.2.1 | Descarga de modelos GGUF |
+| `http` | ^1.2.1 | Descarga de modelos GGUF (`model_downloader.dart`) |
+| `crypto` | ^3.0.0 | Checksum SHA-256 de modelos descargados (`model_downloader.dart`) |
+| `unorm_dart` | ^0.3.0 | Normalización NFKC del tokenizer (`unigram_tokenizer.dart`) |
 | `intl` | ^0.19.0 | Formato de fechas |
 | `logging` | ^1.2.0 | Logging estructurado |
 
-Dependencias declaradas **sin uso detectado en `lib/`**: `shared_preferences`, `syncfusion_flutter_pdfviewer` (ver `docs/09-known-issues.md`).
+Dev-dependencies destacables: `drift_dev` + `build_runner` (codegen Drift),
+`flutter_lints`, `test` (tests de lógica pura con `dart test`),
+`flutter_launcher_icons` / `flutter_native_splash` (generación de assets).
+
+> Las dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer`
+> fueron **eliminadas** en la Fase 1 (ver `CHANGELOG.md`).

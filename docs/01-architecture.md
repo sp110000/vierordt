@@ -19,7 +19,7 @@ No es Clean Architecture estricta (no hay capa de casos de uso ni interfaces de 
 |------|-------------|-----------------|
 | Presentación | `screens/*`, `widgets/*`, `app_colors.dart` | Render, entrada de usuario, navegación |
 | Estado | `AppState` | Orquesta el flujo, expone estado observable, notifica a la UI |
-| Dominio / Servicios | `RagService`, `LLMEngine`, `ModelManager`, `PDFProcessor`, `OnnxEmbedder`, `OnnxTokenizer` | Lógica RAG, IA, procesamiento PDF |
+| Dominio / Servicios | `RagService`, `LLMEngine`, `ModelManager`, `ModelDownloader`, `PDFProcessor`, `OnnxEmbedder`, `OnnxTokenizer`, `UnigramTokenizer` | Lógica RAG, IA, procesamiento PDF, descargas |
 | Persistencia | `DatabaseService`, `services/database/*` | CRUD, FTS5, embeddings TF-IDF, similitud coseno |
 | Modelos | `models/*` | Entidades de dominio + mapeo a/desde Drift |
 
@@ -34,8 +34,10 @@ No es Clean Architecture estricta (no hay capa de casos de uso ni interfaces de 
 | `services/database/database.dart` | `AppDatabase`, creación FTS5 + triggers, apertura de conexión |
 | `services/rag_service.dart` | Recuperación híbrida (ONNX + FTS), Reciprocal Rank Fusion, `encodeText`, `migrateEmbeddings` |
 | `services/onnx_embedder.dart` | Inferencia ONNX → vector 384-dim (mean pooling + L2) |
-| `services/onnx_tokenizer.dart` | Tokenización WordPiece en Dart puro |
-| `services/model_manager.dart` | Ciclo de vida de modelos GGUF: descarga, carga, unload, auto-unload, generación |
+| `services/onnx_tokenizer.dart` | Carga el asset SPM y delega en `UnigramTokenizer` |
+| `services/unigram_tokenizer.dart` | Tokenización SentencePiece/Unigram en Dart puro (NFKC + Viterbi) |
+| `services/model_manager.dart` | Ciclo de vida de modelos GGUF: estado, carga, unload, auto-unload, generación |
+| `services/model_downloader.dart` | Descarga reanudable (HTTP Range) + checksum SHA-256 + escritura atómica |
 | `services/llm_engine.dart` | *System prompt*, selección de modelo por intención, construcción de prompt, fallback heurístico |
 | `services/pdf_processor.dart` | Extracción PDF, OCR, limpieza, chunking recursivo, categorización |
 | `models/*` | `Conversation`, `ChatMessage`, `KnowledgeChunk`, `KnowledgeDocument`, `ProcessingResult` |

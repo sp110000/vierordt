@@ -36,3 +36,44 @@ La versión actual implementa una arquitectura **multi-motor** que permite utili
 │   (Drift + FTS5 + SQLite)    │  │ (Fallback si todo falla)  │   │ (llama.cpp via `fllama`) │
 └──────────────────────────────┘  └───────────────────────────┘   └──────────────────────────┘
 ```
+
+## Componentes destacados
+
+- **RAG híbrido**: recuperación semántica (embeddings ONNX MiniLM, 384-dim) + FTS5,
+  fusionados con *Reciprocal Rank Fusion*.
+- **Tokenizer SentencePiece/Unigram** (`UnigramTokenizer`): normalización NFKC +
+  segmentación por Viterbi con los *scores* del modelo. Validado idéntico a la
+  referencia de SentencePiece.
+- **Descarga de modelos GGUF** (`ModelDownloader`): reanudable (HTTP Range),
+  verificación de checksum SHA-256, URLs configurables por modelo.
+- **100% offline**: sin telemetría; la única red es la descarga de modelos.
+
+## Estado
+
+Fase 1 de estabilización cerrada (bugs críticos F1/F2/F6 corregidos y verificados;
+`flutter analyze` sin issues). Ver `CHANGELOG.md` y `docs/09-known-issues.md`.
+
+## Documentación
+
+La documentación técnica vive en [`docs/`](docs/README.md): arquitectura, base de
+datos, pipeline RAG, sistema LLM, servicios, estado, navegación, problemas
+conocidos, roadmap y reglas de desarrollo. Guía para Claude Code en `CLAUDE.md`.
+
+## Desarrollo
+
+```bash
+flutter pub get                                          # dependencias
+dart run build_runner build --delete-conflicting-outputs # regenerar Drift (*.g.dart)
+dart format .                                            # formato
+flutter analyze                                          # análisis estático
+dart test test/unigram_tokenizer_test.dart               # tests de lógica pura
+flutter test                                             # tests de widget (requiere sqlite3 nativo)
+git lfs pull                                             # materializar modelos .onnx y librerías .so
+```
+
+Regeneración de assets del modelo/tokenizer (opcional, en PC con Python):
+
+```bash
+pip install transformers torch sentencepiece onnx onnxruntime
+python scripts/export_minilm_to_onnx.py
+```

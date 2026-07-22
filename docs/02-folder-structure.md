@@ -36,21 +36,21 @@ lib/
 │  ├─ chat_screen.dart           Conversación, input, streaming, badges
 │  ├─ knowledge_screen.dart      Biblioteca de PDFs, añadir/eliminar
 │  ├─ settings_screen.dart       Estado del motor, arquitectura, info
-│  ├─ model_management_screen.dart  Descarga/carga/unload de modelos GGUF
-│  └─ home_screen.dart           ⚠️ NO USADO (el propio archivo lo indica, línea 20-22)
+│  └─ model_management_screen.dart  Descarga/carga/unload de modelos GGUF
 │
 ├─ widgets/
 │  ├─ message_bubble.dart        Burbuja de mensaje (usa flutter_markdown)
-│  ├─ streaming_dots.dart        Animación "escribiendo…"
-│  └─ simple_markdown.dart       ⚠️ NO USADO (sin referencias en lib/)
+│  └─ streaming_dots.dart        Animación "escribiendo…"
 │
 └─ services/
    ├─ database_exports.dart      Barrel file (re-exporta database/, tables/, daos/)
    ├─ database_service.dart      Fachada Drift + TF-IDF + coseno + semilla
    ├─ rag_service.dart           Pipeline RAG (ONNX + FTS + RRF)
    ├─ onnx_embedder.dart         Wrapper onnxruntime (384-dim)
-   ├─ onnx_tokenizer.dart        Tokenizer WordPiece en Dart
+   ├─ onnx_tokenizer.dart        Carga el asset SPM y delega en UnigramTokenizer
+   ├─ unigram_tokenizer.dart     Tokenizer SentencePiece/Unigram (NFKC + Viterbi)
    ├─ model_manager.dart         Ciclo de vida de modelos GGUF (fllama)
+   ├─ model_downloader.dart      Descarga reanudable + checksum SHA-256
    ├─ llm_engine.dart            Prompt de sistema + selección de motor + heurístico
    ├─ pdf_processor.dart         ETL de PDFs (extracción, OCR, chunking)
    └─ database/
@@ -67,19 +67,24 @@ lib/
 |---------|--------------|
 | `main.dart` | `FutureProvider<DatabaseService>` inicializa la DB; `ChangeNotifierProvider(AppState()..init())`; `MainScreen` con `IndexedStack` + `BottomNavigationBar` de 3 pestañas |
 | `app_state.dart` | 397 líneas; toda la orquestación de chat/RAG/LLM/persistencia; `StreamSubscription` para cancelar generación |
-| `services/database/database.dart` | Creación de FTS5 `knowledge_chunks_fts` + 3 triggers; `schemaVersion = 1`; fichero `vierordt_v2.db` |
+| `services/database/database.dart` | Creación de FTS5 `knowledge_chunks_fts` + 3 triggers; `schemaVersion = 2` (`onCreate` + `onUpgrade`); fichero `vierordt_v2.db` |
 | `services/rag_service.dart` | Búsqueda híbrida + RRF (`k = 60`); umbral coseno `0.25`; `migrateEmbeddings` (no invocado en `lib/`) |
-| `services/model_manager.dart` | 492 líneas; `enum ModelId`, `enum ModelState`; descarga HTTP en streaming; auto-unload cada 5 min |
+| `services/model_manager.dart` | `enum ModelId`, `enum ModelState`; delega la descarga en `ModelDownloader`; auto-unload cada 5 min |
 | `services/pdf_processor.dart` | Chunking recursivo (`chunkSize 1024`, `overlap 200`); OCR condicional; detección de tablas y secciones |
-| `assets/models/tokenizer_config.json` | Config del tokenizer: `vocab_size 250002`, tokens `<s>/</s>/<pad>/<unk>`, `max_length 128` |
+| `assets/models/tokenizer_spm.json` | Tokenizer SentencePiece/Unigram: `[pieza, id HF, score]` + ids especiales |
 
 ## Assets
 
-| Asset | Descripción | Fuente |
+| Asset | Descripción | Bundle |
 |-------|-------------|--------|
-| `assets/models/minilm.onnx` | Modelo de embeddings (Git LFS, ~470 MB reales) | `.gitattributes`, `pubspec.yaml:67` |
-| `assets/models/tokenizer_vocab.json` | Vocabulario (250.002 tokens, ~5,9 MB) | `pubspec.yaml:68` |
-| `assets/models/tokenizer_config.json` | Configuración del tokenizer | `pubspec.yaml:69` |
+| `assets/models/minilm.onnx` | Modelo de embeddings (Git LFS, ~470 MB reales) | ✅ |
+| `assets/models/tokenizer_spm.json` | Tokenizer SentencePiece/Unigram (~8,4 MB) | ✅ |
+| `assets/models/tokenizer_vocab.json` | Vocabulario HF (250.002 tokens, ~5,9 MB) — **intermedio** del script de exportación | ❌ |
+| `assets/models/tokenizer_config.json` | Metadatos — **intermedio** del script de exportación | ❌ |
+
+Solo `minilm.onnx` y `tokenizer_spm.json` se incluyen en el bundle (`pubspec.yaml`);
+`tokenizer_vocab.json` y `tokenizer_config.json` quedan como intermedios que
+produce `scripts/export_minilm_to_onnx.py` (no se cargan en runtime).
 
 ## Nativos (Android)
 

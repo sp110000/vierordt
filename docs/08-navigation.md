@@ -17,7 +17,6 @@
 | `SettingsScreen` | `settings_screen.dart` | Estado del motor / info | Pestaña 2 |
 | `ChatScreen` | `chat_screen.dart` | Conversación + input | `push` desde ConversationsScreen (`onOpenChat`) |
 | `ModelManagementScreen` | `model_management_screen.dart` | Gestión de modelos GGUF | `push` desde SettingsScreen |
-| `HomeScreen` | `home_screen.dart` | ⚠️ **No usado** (código muerto, ver `docs/09-known-issues.md`) | — |
 
 ## Pestañas del BottomNavigationBar (`main.dart:142-167`)
 

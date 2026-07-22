@@ -63,6 +63,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer` — **F11**.
 
 ### Cambiado
+- Proyecto formateado con `dart format .`; `flutter analyze` sin issues.
 - `ModelManager` delega la descarga en `ModelDownloader` (SRP); `ModelConfig`
   usa `url` + `sha256` en lugar de `remoteFileName` + una URL base fija.
 - `flutter_launcher_icons` y `flutter_native_splash` movidas a `dev_dependencies`

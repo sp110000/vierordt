@@ -4,7 +4,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
 
 ## Qué es este proyecto
 
-- App Flutter offline: chat clínico con RAG local (Drift/SQLite + FTS5), embeddings ONNX (MiniLM) y LLM on-device GGUF vía `fllama`.
+- App Flutter offline: chat clínico con RAG local (Drift/SQLite + FTS5), embeddings ONNX (MiniLM, tokenizer **SentencePiece/Unigram**) y LLM on-device GGUF vía `fllama`.
 - Documentación técnica completa en `docs/` (léela antes de cambios no triviales):
   - `docs/00-project-overview.md` · visión general y dependencias
   - `docs/01-architecture.md` · arquitectura, módulos, patrones
@@ -40,7 +40,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
   ```bash
   dart run build_runner build --delete-conflicting-outputs
   ```
-- Cualquier cambio de esquema exige incrementar `schemaVersion` y añadir `onUpgrade` (hoy solo hay `onCreate`).
+- Cualquier cambio de esquema exige incrementar `schemaVersion` y añadir un bloque `onUpgrade` (esquema actual: **v2**; ya existen `onCreate` + `onUpgrade` en `database.dart`).
 
 ### Convenciones (ver `docs/11-development-rules.md`)
 - Comentarios y UI en **español**; `Logger` por clase (no `print`).
@@ -55,20 +55,30 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
   ```bash
   flutter analyze
   ```
-- Añade o actualiza pruebas para lógica pura (tokenizer, chunking, RRF, máquina de estados de modelos). Los tests están en `test/`.
+- Añade o actualiza pruebas para lógica pura (tokenizer, chunking, RRF, descargas). Los tests están en `test/`. La lógica sin Flutter corre con `dart test` (p. ej. `unigram_tokenizer_test.dart`, `model_downloader_test.dart`); `flutter test` (widgets/DB) requiere que el backend nativo de `sqlite3` se pueda construir.
 - No introduzcas `assert` para controlar flujo de runtime (ver `docs/09` F3).
 
-### Antes de dar algo por corregido
-- Los defectos F1 (FTS5 `rowid`), F2 (URL de modelo) y F9 (streaming) **requieren ejecución** para confirmarse. No afirmes que están resueltos sin una verificación real (test o ejecución); si no puedes ejecutar, indícalo.
+### Estado de las correcciones (Fase 1 cerrada)
+- Resueltos y verificados: **F1** (FTS5 `rowid` — verificado a nivel SQL), **F2** (descarga reanudable + checksum — tests en verde), **F3**, **F6/F17** (tokenizer SentencePiece/Unigram — paridad 140/140 con la referencia), **F10**, **F11**. El proyecto pasa `flutter analyze` con **0 issues**.
+- Pendiente de ejecución: **F9** (el "streaming" nativo de `fllama` es one-shot). No afirmes que está resuelto sin una verificación real; si no puedes ejecutar, indícalo.
+- Fuente de verdad del estado: `CHANGELOG.md` y la tabla en `docs/09-known-issues.md`.
 
 ## Comandos útiles
 
 ```bash
-flutter pub get                                   # dependencias
-dart run build_runner build --delete-conflicting-outputs  # regenerar Drift
-flutter analyze                                   # lints/estático
-flutter test                                      # pruebas
-git lfs pull                                      # materializar modelos .onnx y .so
+flutter pub get                                          # dependencias
+dart run build_runner build --delete-conflicting-outputs # regenerar Drift (*.g.dart)
+dart format .                                            # formato consistente
+flutter analyze                                          # lints/estático (objetivo: 0 issues)
+dart test test/unigram_tokenizer_test.dart               # tests de lógica pura (sin Flutter)
+flutter test                                             # tests de widget (requiere backend nativo sqlite3)
+git lfs pull                                             # materializar modelos .onnx y librerías .so
+```
+
+Regenerar assets del tokenizer/modelo (opcional, en PC con Python):
+```bash
+pip install transformers torch sentencepiece onnx onnxruntime
+python scripts/export_minilm_to_onnx.py   # genera assets/models/{minilm.onnx,tokenizer_spm.json,...}
 ```
 
 ## Git

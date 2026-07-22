@@ -28,6 +28,22 @@ dart run build_runner build --delete-conflicting-outputs
 
 Los archivos `*.g.dart` (`database.g.dart`, `daos.g.dart`) **no se editan a mano**.
 
+## Formato y pruebas
+
+```bash
+dart format .                                # formato consistente (ejecutar antes de commitear)
+flutter analyze                              # objetivo: "No issues found!"
+dart test test/unigram_tokenizer_test.dart   # lógica pura sin Flutter
+dart test test/model_downloader_test.dart    # ídem
+flutter test                                 # tests de widget/DB (requiere backend nativo sqlite3)
+```
+
+- La **lógica pura** (sin dependencias de Flutter) debe ir en clases testeables con
+  `dart test` — p. ej. `UnigramTokenizer` y `ModelDownloader`. Es la vía preferida
+  para nueva lógica de negocio: no depende del *build* de assets nativos.
+- Los tests de widget/DB usan `flutter_test` y requieren que el backend nativo de
+  `sqlite3` se pueda construir en el entorno.
+
 ## Principios SOLID aplicados al proyecto
 
 - **SRP** — un archivo, una responsabilidad. `AppState` y `ModelManager` ya están sobredimensionados; **no añadir** más responsabilidades ahí. Extraer lógica nueva a un servicio propio.
@@ -116,9 +132,13 @@ Reglas:
 
 ## Añadir un nuevo modelo GGUF
 
-1. Añadir la entrada en `ModelManager.models` (`model_manager.dart:47`) con `fileName`, `remoteFileName`, `displayName`, `estimatedSizeMb`.
-2. Si aplica a un *intent*, mapearlo en `LLMEngine._intentToModelId` (`llm_engine.dart:110`).
-3. Verificar que `_baseUrl + remoteFileName` sea una URL válida (ver F2).
+1. Añadir/editar la entrada en `ModelManager` (`_defaultModels`) con `fileName`,
+   **`url`** (URL completa de descarga), **`sha256`** (checksum, recomendado en
+   producción), `displayName`, `estimatedSizeMb` e `isRequired`.
+2. Alternativamente, sin recompilar: `ModelManager.instance.configureModels({...})`.
+3. Si aplica a un *intent*, mapearlo en `LLMEngine._intentToModelId`.
+4. La descarga (reanudable + checksum) la gestiona `ModelDownloader`
+   automáticamente. Fija `sha256` para activar la verificación de integridad.
 
 ## Manejo de datos sensibles
 
