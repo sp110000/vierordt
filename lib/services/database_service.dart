@@ -1,7 +1,6 @@
 // lib/services/database_service.dart
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'package:uuid/uuid.dart';
 import 'package:logging/logging.dart';
 import 'package:drift/drift.dart';
@@ -11,6 +10,7 @@ import '../models/conversation.dart';
 import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
 import 'intent_classifier.dart';
+import 'tfidf_embedder.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
@@ -89,76 +89,13 @@ class DatabaseService {
   }
 
   /// TF-IDF embedding sobre términos médicos clave.
-  static List<double> generateEmbedding(String text) {
-    final medTerms = [
-      'trauma',
-      'sepsis',
-      'shock',
-      'infarto',
-      'hipertensión',
-      'deshidratación',
-      'malaria',
-      'dengue',
-      'parto',
-      'antibiótico',
-      'convulsión',
-      'neumonía',
-      'herida',
-      'diarrea',
-      'serpiente',
-      'fiebre',
-      'dolor',
-      'sangrado',
-      'pediatría',
-      'emergencia',
-      'diagnóstico',
-      'tratamiento',
-      'dosis',
-      'medicamento',
-      'síntoma',
-      'signo',
-      'manejo',
-      'protocolo',
-      'hospitalización',
-      'urgente',
-      'mg',
-      'ml',
-      'presión',
-      'arterial',
-      'oxígeno',
-      'hidratación',
-      'IV',
-      'IM',
-      'glucosa',
-      'temperatura',
-      'corazón',
-      'pulmón',
-      'riñón',
-      'hígado',
-      'cerebro',
-      'niño',
-    ];
-    final lower = text.toLowerCase();
-    final emb = medTerms.map((term) {
-      final count = RegExp(term).allMatches(lower).length;
-      return count.toDouble();
-    }).toList();
-    final norm = sqrt(emb.fold(0.0, (s, v) => s + v * v));
-    if (norm == 0) return emb;
-    return emb.map((v) => v / norm).toList();
-  }
+  /// Embedding TF-IDF de respaldo. Delega en `TfidfEmbedder` (Dart puro).
+  static List<double> generateEmbedding(String text) =>
+      TfidfEmbedder.embed(text);
 
-  static double cosineSimilarity(List<double> a, List<double> b) {
-    if (a.length != b.length) return 0;
-    double dot = 0, normA = 0, normB = 0;
-    for (int i = 0; i < a.length; i++) {
-      dot += a[i] * b[i];
-      normA += a[i] * a[i];
-      normB += b[i] * b[i];
-    }
-    final denom = sqrt(normA) * sqrt(normB);
-    return denom == 0 ? 0 : dot / denom;
-  }
+  /// Similitud de coseno. Delega en `VectorMath` (Dart puro).
+  static double cosineSimilarity(List<double> a, List<double> b) =>
+      VectorMath.cosineSimilarity(a, b);
 
   // ─── Conversations ─────────────────────────────────────
   Future<List<Conversation>> getConversations() async {

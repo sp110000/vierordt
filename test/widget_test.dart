@@ -1,11 +1,11 @@
 // test/widget_test.dart
-// Batería de tests profesional para Vierordt v1.2 (Offline)
+// Batería de tests de widget para Vierordt (Offline).
 //
-// Requiere en pubspec.yaml:
-//   dev_dependencies:
-//     flutter_test:
-//       sdk: flutter
-//     sqflite_common_ffi: ^2.3.2
+// Requiere que el backend nativo de `sqlite3` (vía drift/NativeDatabase) esté
+// disponible en el entorno de ejecución (normal en escritorio/CI con red).
+// Para lógica pura sin ese requisito, ver los tests ejecutables con `dart test`:
+// intent_classifier_test, unigram_tokenizer_test, model_downloader_test,
+// tfidf_embedder_test.
 //
 // Ejecutar: flutter test test/widget_test.dart
 
@@ -14,13 +14,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:vierordt/main.dart';
 import 'package:vierordt/services/database_service.dart';
+import 'package:vierordt/services/rag_service.dart';
 import 'package:vierordt/app_state.dart';
 import 'package:vierordt/widgets/message_bubble.dart';
 
 void main() {
   setUpAll(() async {
-    // La inicialización de la base de datos ahora se maneja en `main()`
-    // y Drift se encarga de la implementación FFI automáticamente en tests.
+    // Inicializa la base de datos (Drift/NativeDatabase). Requiere el binario
+    // nativo de sqlite3 disponible en el entorno de test.
     await DatabaseService.instance.initialize();
   });
 
@@ -110,8 +111,12 @@ void main() {
     final state = AppState();
     await state.init();
 
-    // Al iniciar sin modelo nativo (testMode = true) -> modo offline
-    expect(state.engineLabel, 'RAG con Búsqueda Semántica');
+    // En testMode no hay modelo nativo GGUF; la etiqueta depende de si el motor
+    // semántico ONNX pudo cargarse en este entorno.
+    final expected = RagService.instance.isOnnxActive
+        ? 'RAG con Búsqueda Semántica'
+        : 'Modo Offline Básico';
+    expect(state.engineLabel, expected);
   });
 
   // ── V6: Pantalla de gestión de modelos se carga ────────────
