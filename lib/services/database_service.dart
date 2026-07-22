@@ -273,12 +273,6 @@ class DatabaseService {
     return entries.map(KnowledgeDocument.fromDriftEntry).toList();
   }
 
-  Future<int> getTotalChunks() async {
-    final countExp = _db.knowledgeChunks.id.count();
-    final result = await (_db.selectOnly(_db.knowledgeChunks)..addColumns([countExp])).map((row) => row.read(countExp)).getSingle() ?? 0;
-    return result;
-  }
-
   /// Crea un nuevo registro de documento en la base de datos (v1.3).
   Future<KnowledgeDocument> createDocument(String name, {String path = ''}) async {
     final id = const Uuid().v4();
@@ -307,24 +301,6 @@ class DatabaseService {
     await (_db.update(_db.documents)..where((t) => t.id.equals(chunk.documentId))).write(drift.DocumentsCompanion(
       chunkCount: Value(count),
     ));
-  }
-
-  /// Inserta un documento y sus chunks en la base de datos
-  Future<void> insertDocumentWithChunks({
-    required String name,
-    required String path,
-    required List<KnowledgeChunk> chunks,
-    required int sizeKb,
-  }) async {
-    const uuid = Uuid();
-    final docId = uuid.v4();
-    final now = DateTime.now();
-
-    await _db.knowledgeDao.insertDocument(drift.DocumentEntry(id: docId, name: name, path: path, chunkCount: chunks.length, addedAt: now, sizeKb: sizeKb));
-
-    for (int i = 0; i < chunks.length; i++) {
-      await _db.into(_db.knowledgeChunks).insert(chunks[i].copyWith(documentId: docId).toDriftCompanion());
-    }
   }
 
   // ── NUEVOS MÉTODOS PARA ONNX ──────────────────────────────

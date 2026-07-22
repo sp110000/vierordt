@@ -200,22 +200,6 @@ class RagService {
     }
   }
 
-  // ─── Context builder ────────────────────────────────────────
-
-  /// Construye el bloque de contexto RAG para el prompt del LLM.
-  String buildContext(List<KnowledgeChunk> chunks) {
-    if (chunks.isEmpty) return '';
-
-    final buffer = StringBuffer();
-    buffer.writeln('### Información de Referencia Médica:');
-    for (int i = 0; i < chunks.length; i++) {
-      buffer.writeln('- ${chunks[i].content}');
-    }
-    buffer.writeln('\n---');
-    buffer.writeln();
-    return buffer.toString();
-  }
-
   /// Extrae los nombres de documentos fuente de los chunks recuperados.
   List<String> getSources(List<KnowledgeChunk> chunks) {
     return chunks.map((c) => c.documentName).toSet().toList();

@@ -170,6 +170,4 @@ class OnnxTokenizer {
     return isBad ? [_unkId] : subTokens;
   }
 
-  int get vocabSize => _vocab.length;
-  int get maxLength => _maxLength;
 }

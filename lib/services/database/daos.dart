@@ -36,7 +36,6 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase> with _$KnowledgeDaoMixi
 
   Future<List<DocumentEntry>> getAllDocuments() => (select(documents)..orderBy([(t) => OrderingTerm(expression: t.addedAt, mode: OrderingMode.desc)])).get();
   Future<void> insertDocument(DocumentEntry entry) => into(documents).insert(entry);
-  Future<void> insertChunk(KnowledgeChunkEntry entry) => into(knowledgeChunks).insert(entry);
   Future<List<KnowledgeChunkEntry>> getAllChunks({String? category}) {
     final query = select(knowledgeChunks);
     if (category != null && category != 'general') {
