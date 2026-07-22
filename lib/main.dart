@@ -161,7 +161,7 @@ class _MainScreenState extends State<MainScreen> {
         onTap: _onItemTapped,
         backgroundColor: theme.colorScheme.surface,
         selectedItemColor: theme.colorScheme.primary,
-        unselectedItemColor: theme.colorScheme.onSurface.withOpacity(0.7),
+        unselectedItemColor: theme.colorScheme.onSurface.withValues(alpha: 0.7),
         type: BottomNavigationBarType.fixed,
         showUnselectedLabels: false,
         showSelectedLabels: false,

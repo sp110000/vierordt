@@ -77,7 +77,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return PopScope(
       canPop: true,
-      onPopInvoked: (didPop) async {
+      onPopInvokedWithResult: (didPop, result) async {
         if (didPop) await state.resetGeneration();
       },
       child: Scaffold(

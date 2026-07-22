@@ -129,7 +129,7 @@ class MessageBubble extends StatelessWidget {
         width: 30,
         height: 30,
         decoration: BoxDecoration(
-          color: AppColors.userBubble.withOpacity(0.5),
+          color: AppColors.userBubble.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(8),
         ),
         child: const Icon(Icons.person_rounded, size: 16, color: Colors.white),

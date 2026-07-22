@@ -38,6 +38,9 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Cambiado
 - `flutter_launcher_icons` y `flutter_native_splash` movidas a `dev_dependencies`
   (herramientas de build, no de runtime).
+- Limpieza de avisos del analizador: `withOpacity` → `withValues(alpha:)`,
+  `onPopInvoked` → `onPopInvokedWithResult`, llaves en `if` y tipo no-nulable
+  en `PDFProcessor`. `flutter analyze`: **No issues found!** (0 errores / 0 avisos).
 
 ### Notas
 - Estos cambios se realizaron en un entorno sin toolchain de Flutter/Dart, por lo

@@ -121,7 +121,9 @@ class OnnxTokenizer {
     if ((cp >= 33 && cp <= 47) ||
         (cp >= 58 && cp <= 64) ||
         (cp >= 91 && cp <= 96) ||
-        (cp >= 123 && cp <= 126)) return true;
+        (cp >= 123 && cp <= 126)) {
+      return true;
+    }
     // Unicode punctuation categories (simplificado)
     return false;
   }

@@ -104,10 +104,7 @@ class PDFProcessor {
       final page = await renderDoc.getPage(pageNumber);
 
       // 2. Rasterizar la página a una imagen usando el método de pdf_render
-      final pdf_render.PdfPageImage? pageImage = await page.render();
-      if (pageImage == null) {
-        return '';
-      }
+      final pdf_render.PdfPageImage pageImage = await page.render();
       final pixels = pageImage.pixels;
 
       // 3. Preparar la imagen para ML Kit
