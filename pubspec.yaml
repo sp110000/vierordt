@@ -16,6 +16,7 @@ dependencies:
   logging: ^1.2.0
   http: ^1.2.1
   crypto: ^3.0.0 # Verificación de checksum SHA-256 de modelos descargados
+  unorm_dart: ^0.3.0 # Normalización Unicode NFKC para el tokenizer SentencePiece
   # Motor IA nativo (llama.cpp / GGUF)
   flutter_markdown: ^0.7.3
   fllama: ^0.0.1
@@ -66,5 +67,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/models/minilm.onnx
-    - assets/models/tokenizer_vocab.json
-    - assets/models/tokenizer_config.json
+    - assets/models/tokenizer_spm.json

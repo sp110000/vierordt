@@ -8,6 +8,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
+- **Tokenizer SentencePiece/Unigram (F6):** nuevo `UnigramTokenizer` (Dart puro)
+  y asset `tokenizer_spm.json`. Tests en `test/unigram_tokenizer_test.dart`.
 - **Gestión de modelos GGUF (F2):** nuevo servicio `ModelDownloader` con
   descarga **reanudable** (HTTP Range), **verificación de checksum SHA-256**
   opcional, progreso, cancelación cooperativa y escritura atómica
@@ -17,6 +19,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **Tokenizer / RAG semántico (F6, F17):** el tokenizer implementaba WordPiece
+  BERT (prefijo `##`) sobre un vocabulario que en realidad es SentencePiece/
+  Unigram (prefijo `▁`), produciendo ~60–67 % de `[UNK]` y embeddings
+  degradados. Se implementa un tokenizer **SentencePiece/Unigram** correcto en
+  Dart (`UnigramTokenizer`: normalización NFKC + segmentación por Viterbi con
+  los *scores* del modelo) y un asset nuevo `assets/models/tokenizer_spm.json`
+  (pieza → id HF → score) generado desde `sentencepiece.bpe.model`. El
+  `tokenizer_config.json` marcaba erróneamente `do_lower_case: true`; el modelo
+  es *cased* y ya no se fuerza minúsculas. Validado **idéntico** a la referencia
+  de SentencePiece (140/140 frases, incluidos casos NFKC como `º`→`o`, `½`→`1⁄2`).
 - **Descarga de modelos (F2):** la URL del motor general apuntaba a un fichero
   inexistente (nombre de TinyLlama en el repositorio de Phi-3). Ahora cada
   modelo lleva su `url` y `sha256` **configurables** (`ModelConfig` +

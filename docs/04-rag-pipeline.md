@@ -17,7 +17,8 @@ Si ONNX no está disponible, el sistema cae de forma transparente a la ruta léx
 |-----------|-----|---------|
 | `RagService` | Orquesta recuperación híbrida, RRF, encode, migración | `rag_service.dart` |
 | `OnnxEmbedder` | Texto → vector 384-dim (mean pooling + L2) | `onnx_embedder.dart` |
-| `OnnxTokenizer` | Tokenización WordPiece en Dart | `onnx_tokenizer.dart` |
+| `OnnxTokenizer` | Carga el asset y delega en el tokenizer | `onnx_tokenizer.dart` |
+| `UnigramTokenizer` | Tokenización **SentencePiece/Unigram** en Dart (Viterbi + NFKC) | `unigram_tokenizer.dart` |
 | `DatabaseService` | FTS5, TF-IDF (46-dim), coseno | `database_service.dart` |
 
 ## Embeddings
@@ -36,7 +37,13 @@ Si ONNX no está disponible, el sistema cae de forma transparente a la ruta léx
 - `DatabaseService.generateEmbedding` (`database_service.dart:94-112`): cuenta apariciones de **46 términos médicos** y normaliza L2.
 - Dimensión: `46`.
 
-> ⚠️ El tokenizer implementa WordPiece BERT (`##`) mientras el vocab es SentencePiece (`▁`). Ver defecto **F6** en `docs/09-known-issues.md`.
+El tokenizer es **SentencePiece/Unigram** (correcto para XLM-RoBERTa): normaliza
+NFKC, añade el prefijo `▁` y segmenta por **Viterbi** maximizando la suma de
+*scores* (log-probs) de las piezas del modelo. Los datos provienen de
+`assets/models/tokenizer_spm.json` (pieza → id HF → score), generado desde
+`sentencepiece.bpe.model`. Verificado **idéntico** a `sp.EncodeAsPieces`
+(ver `test/unigram_tokenizer_test.dart`). Antes se usaba WordPiece BERT (`##`),
+incompatible con el vocab; corregido en **F6** (ver `docs/09-known-issues.md`).
 
 ## Recuperación híbrida
 

@@ -11,9 +11,14 @@ Uso:
     python export_minilm_to_onnx.py
 
 Salida:
-    assets/models/minilm.onnx         → modelo ONNX (≈90 MB)
-    assets/models/tokenizer_vocab.json → vocab WordPiece para Dart
+    assets/models/minilm.onnx          → modelo ONNX
+    assets/models/tokenizer_spm.json   → tokenizer SentencePiece/Unigram (pieza, id HF, score)
+    assets/models/tokenizer_vocab.json → vocab HF (pieza -> id), intermedio
     assets/models/tokenizer_config.json→ metadatos del tokenizer
+
+NOTA: el modelo usa SentencePiece/Unigram (NO WordPiece). El asset
+tokenizer_spm.json incluye el score (log-prob) de cada pieza para reproducir
+la segmentación por Viterbi en Dart (ver lib/services/unigram_tokenizer.dart).
 """
 
 import json
@@ -26,6 +31,7 @@ from transformers import AutoTokenizer, AutoModel
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 OUTPUT_DIR = "../assets/models"
 ONNX_PATH  = os.path.join(OUTPUT_DIR, "minilm.onnx")
+SPM_PATH   = os.path.join(OUTPUT_DIR, "tokenizer_spm.json")
 VOCAB_PATH = os.path.join(OUTPUT_DIR, "tokenizer_vocab.json")
 CONFIG_PATH = os.path.join(OUTPUT_DIR, "tokenizer_config.json")
 
@@ -68,9 +74,9 @@ torch.onnx.export(
 )
 print(f"    → ONNX guardado en: {ONNX_PATH}")
 
-# ─── Exportar vocabulario WordPiece ─────────────────────────
-print("[4/4] Exportando vocabulario del tokenizer...")
-vocab = tokenizer.get_vocab()           # {token: id}
+# ─── Exportar vocabulario (piezas SentencePiece -> id HF) ────
+print("[4/5] Exportando vocabulario del tokenizer...")
+vocab = tokenizer.get_vocab()           # {pieza: id}
 vocab_sorted = dict(sorted(vocab.items(), key=lambda x: x[1]))
 
 with open(VOCAB_PATH, "w", encoding="utf-8") as f:
@@ -96,6 +102,39 @@ with open(CONFIG_PATH, "w") as f:
 
 print(f"    → Vocab ({len(vocab)} tokens) en: {VOCAB_PATH}")
 print(f"    → Config en: {CONFIG_PATH}")
+
+# ─── Exportar tokenizer SentencePiece/Unigram (piezas + scores) ─────
+# El modelo es Unigram: cada pieza tiene un score (log-prob) necesario para
+# la segmentación por Viterbi. Se mapea cada pieza a su id HF vía `vocab`.
+print("[5/5] Exportando tokenizer SentencePiece (Unigram)...")
+from transformers import AutoTokenizer as _AutoTok
+_slow = _AutoTok.from_pretrained(MODEL_NAME, use_fast=False)
+_sp = _slow.sp_model  # sentencepiece.SentencePieceProcessor
+_pieces = []
+for _i in range(_sp.GetPieceSize()):
+    if _sp.IsControl(_i) or _sp.IsUnknown(_i):
+        continue
+    _piece = _sp.IdToPiece(_i)
+    _hid = vocab.get(_piece)
+    if _hid is None:
+        continue
+    _pieces.append([_piece, _hid, round(_sp.GetScore(_i), 4)])
+
+spm_asset = {
+    "model_type": "unigram",
+    "add_dummy_prefix": True,
+    "lowercase": False,
+    "unk_id": vocab["<unk>"],
+    "bos_id": vocab["<s>"],
+    "eos_id": vocab["</s>"],
+    "pad_id": vocab["<pad>"],
+    "unk_score": round(min(x[2] for x in _pieces) - 10.0, 4),
+    "max_length": 128,
+    "pieces": _pieces,
+}
+with open(SPM_PATH, "w", encoding="utf-8") as f:
+    json.dump(spm_asset, f, ensure_ascii=False)
+print(f"    → SPM ({len(_pieces)} piezas) en: {SPM_PATH}")
 
 # ─── Verificación rápida ─────────────────────────────────────
 print("\n[OK] Verificando ONNX con onnxruntime...")
