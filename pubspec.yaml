@@ -35,14 +35,14 @@ dependencies:
   uuid: ^4.3.0
 
   # Importación de PDFs / TXTs
-  file_picker: ^8.3.7
-  syncfusion_flutter_pdf: ^26.1.35
+  file_picker: ^11.0.0
+  syncfusion_flutter_pdf: ^34.0.0
 
   # Internacionalización (fechas en español)
-  intl: ^0.19.0
+  intl: ^0.20.0
 
   # Reconocimiento óptico de caracteres (OCR)
-  google_mlkit_text_recognition: ^0.11.0
+  google_mlkit_text_recognition: ^0.16.0
   # Rasterización de páginas PDF para OCR (sustituye a pdf_render, abandonado).
   pdfx: ^2.6.0
 

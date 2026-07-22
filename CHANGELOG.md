@@ -77,6 +77,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer` — **F11**.
 
 ### Cambiado
+- **Dependencias · modernización para `flutter pub upgrade` (Flutter 3.38.10 / Dart 3.10.9):**
+  subidos los majors capados a su última versión compatible: `file_picker`
+  `^8.3.7`→`^11.0.0` (11.0.2), `syncfusion_flutter_pdf` `^26.1.35`→`^34.0.0`
+  (34.1.32), `intl` `^0.19.0`→`^0.20.0` (0.20.3), `google_mlkit_text_recognition`
+  `^0.11.0`→`^0.16.0`. Único cambio de API necesario: `file_picker` 11 pasó a
+  métodos estáticos (`FilePicker.platform.pickFiles` → `FilePicker.pickFiles`),
+  ajustado en `app_state.dart`. `sqlite3_flutter_libs` NO se sube (su 0.6.0 está
+  marcada *eol*). Verificado con `flutter analyze` (0 errores/avisos en código a
+  mano). Nota: tras `flutter pub upgrade`, si cambia `drift`, ejecutar
+  `dart run build_runner build --delete-conflicting-outputs`.
 - **Build Android · `path_provider` → `^2.1.5`:** el fallo
   `:path_provider_android:compileDebugJavaWithJavac` (`cannot find symbol
   PluginRegistry.Registrar`) lo causaba `path_provider_android 2.2.4`, que aún
