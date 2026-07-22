@@ -10,10 +10,11 @@
 
 | ID | Estado | Commit |
 |----|--------|--------|
+| F1 | ✅ Corregido y **verificado a nivel SQL** (rowid entero + JOIN + migración v2) | (esta rama) |
 | F3 | ✅ Corregido (assert eliminado) | `fac9773` |
 | F10 | ✅ Corregido (receiver eliminado del manifest) | `c715ea7` |
 | F11 | ✅ Corregido (2 archivos + 5 métodos + 2 deps eliminados) | `c715ea7`, `9eecdc4`, `83040e6` |
-| F1 | ⏳ Bloqueado (requiere `build_runner`) | — |
+| — | ✅ Compila en Flutter stable (Drift regenerado + `CardThemeData`) | `cc3d0b3` |
 | F6 / F17 | ⏳ Bloqueado (requiere re-exportar assets del tokenizer) | — |
 | F2 | ⏳ Pendiente de decisión (URL de descarga real) | — |
 

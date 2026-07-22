@@ -8,6 +8,19 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Corregido
+- **Base de datos (F1):** reparado el índice FTS5. Los triggers insertaban el
+  `id` (UUID textual) de `knowledge_chunks` en el `rowid` (entero) de la tabla
+  FTS5, lo que provoca `datatype mismatch` en SQLite e impedía insertar cualquier
+  fragmento (semilla y PDFs). Ahora el índice usa el `rowid` **entero** de
+  `knowledge_chunks`, los triggers de borrado/actualización usan `DELETE`
+  estándar y `searchFts` mapea el `rowid` de vuelta al `id` con un `JOIN`.
+  Añadida migración `schemaVersion` 2 (`onUpgrade`) que reconstruye el índice en
+  instalaciones existentes. Verificado a nivel de motor SQLite: el esquema
+  antiguo falla con `datatype mismatch`; el nuevo indexa, busca, borra y
+  actualiza correctamente.
+- **Build:** el proyecto no compilaba con un `pub get` limpio; regenerado el
+  código Drift (`database.g.dart`/`daos.g.dart`) y corregido `CardTheme` →
+  `CardThemeData`. `flutter analyze`: de 305 errores a 0.
 - **RAG:** eliminado el `assert` de control de flujo en `RagService._retrieveOnnx`
   que provocaba `AssertionError` en builds debug/profile cuando ningún chunk
   superaba el umbral de similitud (hallazgo **F3**). Se conserva el aviso por log.

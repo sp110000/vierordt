@@ -45,14 +45,26 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase> with _$KnowledgeDaoMixi
   }
 
   /// Realiza una búsqueda de texto completo usando el índice FTS5.
-  /// Retorna los IDs de los chunks más relevantes.
+  /// Retorna los IDs (UUID) de los chunks más relevantes, ordenados por rank.
+  ///
+  /// La tabla FTS indexa por el `rowid` ENTERO de knowledge_chunks, por lo que
+  /// se hace un JOIN para recuperar el `id` textual que consume el resto de la app.
   Future<List<String>> searchFts(String query) async {
     // Construimos una consulta FTS5 segura.
     // El query se formatea para que busque todas las palabras (AND).
     final formattedQuery = query.split(' ').where((s) => s.isNotEmpty).join(' AND ');
+    if (formattedQuery.isEmpty) return [];
 
-    final result = await customSelect('SELECT rowid FROM knowledge_chunks_fts WHERE content MATCH ? ORDER BY rank', variables: [Variable.withString(formattedQuery)]).get();
-    return result.map((row) => row.read<String>('rowid')).toList();
+    final result = await customSelect(
+      'SELECT kc.id AS id '
+      'FROM knowledge_chunks_fts '
+      'JOIN knowledge_chunks kc ON kc.rowid = knowledge_chunks_fts.rowid '
+      'WHERE knowledge_chunks_fts MATCH ? '
+      'ORDER BY knowledge_chunks_fts.rank',
+      variables: [Variable.withString(formattedQuery)],
+      readsFrom: {knowledgeChunks},
+    ).get();
+    return result.map((row) => row.read<String>('id')).toList();
   }
 }
 
