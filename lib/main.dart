@@ -53,7 +53,7 @@ class VierordtApp extends StatelessWidget {
         foregroundColor: Color(0xFFE8F5F3),
         elevation: 0,
       ),
-      cardTheme: const CardTheme(
+      cardTheme: const CardThemeData(
         color: Color(0xFF152226),
         elevation: 0,
       ),
