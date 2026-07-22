@@ -77,6 +77,15 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer` — **F11**.
 
 ### Cambiado
+- **Build Android · `path_provider` → `^2.1.5`:** el fallo
+  `:path_provider_android:compileDebugJavaWithJavac` (`cannot find symbol
+  PluginRegistry.Registrar`) lo causaba `path_provider_android 2.2.4`, que aún
+  referencia la API v1 del *Android embedding* (`registerWith(Registrar)`),
+  removida del engine de Flutter moderno. La restricción laxa `path_provider:
+  ^2.1.0` permitía `path_provider 2.1.4` (suelo `path_provider_android ^2.2.0`,
+  incluye la 2.2.4). Subida a `^2.1.5`, que exige `path_provider_android ^2.2.5`
+  (la 2.2.5 ya eliminó ese `registerWith`). Verificado: resuelve
+  `path_provider_android` ≥ 2.2.5 (2.3.1 en el toolchain de referencia).
 - **Build Android · migración `pdf_render` → `pdfx`:** `pdf_render` (abandonado)
   no compila con Kotlin 2.0.21 (`:pdf_render:compileDebugKotlin`). Migrado a
   `pdfx` (usa el `PdfRenderer` nativo de Android). El OCR rasteriza la página a

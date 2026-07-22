@@ -29,7 +29,9 @@ dependencies:
 
 
   # Almacenamiento
-  path_provider: ^2.1.0
+  # >=2.1.5 exige path_provider_android >=2.2.5, que elimina la API v1
+  # `PluginRegistry.Registrar` (removida del engine de Flutter moderno).
+  path_provider: ^2.1.5
   uuid: ^4.3.0
 
   # Importación de PDFs / TXTs
