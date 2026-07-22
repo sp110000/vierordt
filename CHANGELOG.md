@@ -78,15 +78,25 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Cambiado
 - **Dependencias · modernización para `flutter pub upgrade` (Flutter 3.38.10 / Dart 3.10.9):**
-  subidos los majors capados a su última versión compatible: `file_picker`
-  `^8.3.7`→`^11.0.0` (11.0.2), `syncfusion_flutter_pdf` `^26.1.35`→`^34.0.0`
-  (34.1.32), `intl` `^0.19.0`→`^0.20.0` (0.20.3), `google_mlkit_text_recognition`
-  `^0.11.0`→`^0.16.0`. Único cambio de API necesario: `file_picker` 11 pasó a
-  métodos estáticos (`FilePicker.platform.pickFiles` → `FilePicker.pickFiles`),
-  ajustado en `app_state.dart`. `sqlite3_flutter_libs` NO se sube (su 0.6.0 está
-  marcada *eol*). Verificado con `flutter analyze` (0 errores/avisos en código a
-  mano). Nota: tras `flutter pub upgrade`, si cambia `drift`, ejecutar
+  subidos los majors capados a su última versión compatible con Dart 3.10.9:
+  `file_picker` `^8.3.7`→`^11.0.0` (11.0.2), `syncfusion_flutter_pdf`
+  `^26.1.35`→`^33.2.0` (33.2.15), `intl` `^0.19.0`→`^0.20.0` (0.20.3),
+  `google_mlkit_text_recognition` `^0.11.0`→`^0.16.0`. Único cambio de API
+  necesario: `file_picker` 11 pasó a métodos estáticos
+  (`FilePicker.platform.pickFiles` → `FilePicker.pickFiles`), ajustado en
+  `app_state.dart`. `sqlite3_flutter_libs` NO se sube (su 0.6.0 está marcada
+  *eol*). Verificado con `flutter analyze` (0 errores/avisos en código a mano).
+  Nota: tras `flutter pub upgrade`, si cambia `drift`, ejecutar
   `dart run build_runner build --delete-conflicting-outputs`.
+- **Dependencias · tope de compatibilidad con Dart 3.10.9:** `syncfusion_flutter_pdf`
+  se **fija a la serie `^33.2.0`** porque la 34.x se reserva para Dart ≥3.11
+  (Flutter 3.38.10 usa Dart 3.10.9). El resto del grafo ya resuelve en 3.10.9: la
+  cadena de *codegen*/tests cuyas últimas versiones exigen Dart 3.11
+  (`build_runner` 2.15.2, `analyzer` 14.1.0, `build` 4.0.8, `test` 1.31.2) es
+  excluida automáticamente por `pub`, que selecciona las últimas compatibles
+  (`build_runner` 2.15.1, `analyzer` 13.0.0, `build` 4.0.7, `test` 1.31.1); no
+  requiere topes manuales. La API de extracción de texto de `syncfusion` no cambia
+  entre 33.2 y 34, por lo que no hubo cambios en `pdf_processor.dart`.
 - **Build Android · `path_provider` → `^2.1.5`:** el fallo
   `:path_provider_android:compileDebugJavaWithJavac` (`cannot find symbol
   PluginRegistry.Registrar`) lo causaba `path_provider_android 2.2.4`, que aún

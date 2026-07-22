@@ -68,7 +68,7 @@ Recorrido de un mensaje (`lib/app_state.dart:174` `sendMessage`):
 | `sqlite3_flutter_libs` | ^0.5.0 | Backend SQLite nativo |
 | `fllama` | ^0.0.1 | LLM GGUF on-device (`model_manager.dart`) |
 | `onnxruntime` | ^1.4.1 | Inferencia de embeddings (`onnx_embedder.dart`) |
-| `syncfusion_flutter_pdf` | ^34.0.0 | Extracción de texto de PDF (`pdf_processor.dart`) |
+| `syncfusion_flutter_pdf` | ^33.2.0 | Extracción de texto de PDF (`pdf_processor.dart`); 34.x exige Dart ≥3.11 |
 | `pdfx` | ^2.6.0 | Rasterización de páginas para OCR (sustituye a `pdf_render`, abandonado) |
 | `google_mlkit_text_recognition` | ^0.16.0 | OCR de páginas escaneadas |
 | `file_picker` | ^11.0.0 | Selección de PDFs |
