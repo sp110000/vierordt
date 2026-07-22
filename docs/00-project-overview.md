@@ -32,7 +32,7 @@
 | Base de datos | `drift` sobre SQLite + FTS5 | `lib/services/database/database.dart` |
 | LLM on-device | `fllama` (llama.cpp / GGUF) | `pubspec.yaml:20` |
 | Embeddings | `onnxruntime` (MiniLM 384-dim) + tokenizer **SentencePiece/Unigram** en Dart | `lib/services/onnx_embedder.dart`, `unigram_tokenizer.dart` |
-| PDF / OCR | `syncfusion_flutter_pdf`, `pdf_render`, `google_mlkit_text_recognition` | `lib/services/pdf_processor.dart` |
+| PDF / OCR | `syncfusion_flutter_pdf`, `pdfx`, `google_mlkit_text_recognition` | `lib/services/pdf_processor.dart` |
 | Internacionalización | `intl` (fechas en español) | `lib/main.dart:18` |
 
 ## Flujo general
@@ -69,7 +69,7 @@ Recorrido de un mensaje (`lib/app_state.dart:174` `sendMessage`):
 | `fllama` | ^0.0.1 | LLM GGUF on-device (`model_manager.dart`) |
 | `onnxruntime` | ^1.4.1 | Inferencia de embeddings (`onnx_embedder.dart`) |
 | `syncfusion_flutter_pdf` | ^26.1.35 | Extracción de texto de PDF (`pdf_processor.dart`) |
-| `pdf_render` | ^1.4.9 | Rasterización de páginas para OCR |
+| `pdfx` | ^2.6.0 | Rasterización de páginas para OCR (sustituye a `pdf_render`, abandonado) |
 | `google_mlkit_text_recognition` | ^0.11.0 | OCR de páginas escaneadas |
 | `file_picker` | ^8.0.0 | Selección de PDFs |
 | `flutter_markdown` | ^0.7.3 | Render de respuestas (`message_bubble.dart`) |

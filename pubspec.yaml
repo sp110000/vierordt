@@ -41,7 +41,8 @@ dependencies:
 
   # Reconocimiento óptico de caracteres (OCR)
   google_mlkit_text_recognition: ^0.11.0
-  pdf_render: ^1.4.9
+  # Rasterización de páginas PDF para OCR (sustituye a pdf_render, abandonado).
+  pdfx: ^2.6.0
 
 dev_dependencies:
   flutter_test:

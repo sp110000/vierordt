@@ -77,6 +77,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer` — **F11**.
 
 ### Cambiado
+- **Build Android · migración `pdf_render` → `pdfx`:** `pdf_render` (abandonado)
+  no compila con Kotlin 2.0.21 (`:pdf_render:compileDebugKotlin`). Migrado a
+  `pdfx` (usa el `PdfRenderer` nativo de Android). El OCR rasteriza la página a
+  PNG y la pasa a ML Kit con `InputImage.fromFilePath` (fiable en Android; la ruta
+  anterior de bytes crudos `bgra8888` no es válida en Android). Sin cambios en la
+  lógica de chunking.
 - **Clasificación de intención unificada (Fase 2):** nueva clase `IntentClassifier`
   (fuente única) sustituye a la lógica de palabras clave duplicada en `AppState`,
   `PDFProcessor` y `DatabaseService`. Garantiza la misma taxonomía para la

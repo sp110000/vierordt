@@ -50,7 +50,7 @@ Fachada sobre Drift. Métodos principales:
 
 ### `PDFProcessor`
 - `processFile(file, fileName)` → `ProcessingResult` (chunks).
-- Sub-pasos: extracción (`syncfusion_flutter_pdf`), OCR condicional (`pdf_render` + ML Kit), detección de tablas/secciones, limpieza con RegExp, chunking recursivo (`_createChunks` / `_recursiveSplit`), categorización (`_inferCategory`).
+- Sub-pasos: extracción (`syncfusion_flutter_pdf`), OCR condicional (`pdfx` rasteriza a PNG + ML Kit vía `InputImage.fromFilePath`), detección de tablas/secciones, limpieza con RegExp, chunking recursivo (`_createChunks` / `_recursiveSplit`), categorización (`IntentClassifier`).
 
 ## Dependencias entre servicios
 

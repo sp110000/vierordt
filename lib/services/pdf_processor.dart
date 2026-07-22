@@ -1,12 +1,11 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:vierordt/models/processing_result.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
 import '../models/knowledge_chunk.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:pdf_render/pdf_render.dart' as pdf_render;
+import 'package:pdfx/pdfx.dart' as pdfx;
 import 'intent_classifier.dart';
 
 /// Procesador avanzado de PDFs médicos para RAG.
@@ -28,7 +27,7 @@ class PDFProcessor {
     _log.info('Iniciando procesamiento del archivo: $fileName');
     final List<KnowledgeChunk> chunks = [];
     PdfDocument? document;
-    pdf_render.PdfDocument? renderDoc; // Documento para pdf_render
+    pdfx.PdfDocument? renderDoc; // Documento para pdfx (rasterización OCR)
 
     String currentSection =
         'unknown'; // Variable para rastrear la sección actual
@@ -37,8 +36,8 @@ class PDFProcessor {
       final PdfTextExtractor extractor = PdfTextExtractor(document);
       int globalChunkIndex = 0;
 
-      // Abrir el documento también con pdf_render para poder rasterizar
-      renderDoc = await pdf_render.PdfDocument.openFile(file.path);
+      // Abrir el documento también con pdfx para poder rasterizar
+      renderDoc = await pdfx.PdfDocument.openFile(file.path);
 
       for (int i = 0; i < document.pages.count; i++) {
         // Extraemos texto con layout para intentar preservar columnas
@@ -108,36 +107,39 @@ class PDFProcessor {
               'Error al procesar el PDF. El archivo podría estar dañado, protegido con contraseña o en un formato no compatible.');
     } finally {
       document?.dispose();
-      renderDoc?.dispose();
+      await renderDoc?.close();
     }
   }
 
   /// Ejecuta OCR en una página de PDF.
+  ///
+  /// Rasteriza la página a PNG con pdfx y la pasa a ML Kit mediante
+  /// `InputImage.fromFilePath` (fiable en Android; la ruta de bytes crudos
+  /// `bgra8888` no es válida en Android).
   static Future<String> _runOcrOnPage(
-      pdf_render.PdfDocument renderDoc, int pageNumber) async {
+      pdfx.PdfDocument renderDoc, int pageNumber) async {
     final textRecognizer = TextRecognizer();
+    pdfx.PdfPage? page;
+    Directory? tmpDir;
     try {
-      // 1. Abrir la página específica usando pdf_render
-      final page = await renderDoc.getPage(pageNumber);
+      // 1. Abrir la página (la primera es la 1).
+      page = await renderDoc.getPage(pageNumber);
 
-      // 2. Rasterizar la página a una imagen usando el método de pdf_render
-      final pdf_render.PdfPageImage pageImage = await page.render();
-      final pixels = pageImage.pixels;
-
-      // 3. Preparar la imagen para ML Kit
-      final inputImage = InputImage.fromBytes(
-        bytes: pixels,
-        metadata: InputImageMetadata(
-          size:
-              ui.Size(pageImage.width.toDouble(), pageImage.height.toDouble()),
-          rotation: InputImageRotation.rotation0deg,
-          // El formato de píxeles de ui.Image es RGBA_8888, que es compatible.
-          format: InputImageFormat.bgra8888, // Formato esperado por ML Kit
-          bytesPerRow: pageImage.width * 4,
-        ),
+      // 2. Rasterizar la página a PNG (fondo blanco para mejor OCR).
+      final pageImage = await page.render(
+        width: page.width,
+        height: page.height,
+        format: pdfx.PdfPageImageFormat.png,
+        backgroundColor: '#FFFFFF',
       );
+      if (pageImage == null) return '';
 
-      // 4. Procesar la imagen para reconocer el texto
+      // 3. Escribir a un fichero temporal y reconocer el texto.
+      tmpDir = await Directory.systemTemp.createTemp('vierordt_ocr');
+      final imgFile = File('${tmpDir.path}/page_$pageNumber.png');
+      await imgFile.writeAsBytes(pageImage.bytes);
+
+      final inputImage = InputImage.fromFilePath(imgFile.path);
       final RecognizedText recognizedText =
           await textRecognizer.processImage(inputImage);
 
@@ -147,8 +149,14 @@ class PDFProcessor {
           'Error durante el proceso de OCR en una página.', e, stackTrace);
       return '';
     } finally {
-      // Es crucial liberar los recursos del reconocedor para evitar fugas de memoria.
+      // Liberar recursos: página, reconocedor y ficheros temporales.
+      await page?.close();
       textRecognizer.close();
+      if (tmpDir != null && await tmpDir.exists()) {
+        try {
+          await tmpDir.delete(recursive: true);
+        } catch (_) {/* ignorar */}
+      }
     }
   }
 
