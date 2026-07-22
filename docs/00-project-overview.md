@@ -68,17 +68,17 @@ Recorrido de un mensaje (`lib/app_state.dart:174` `sendMessage`):
 | `sqlite3_flutter_libs` | ^0.5.0 | Backend SQLite nativo |
 | `fllama` | ^0.0.1 | LLM GGUF on-device (`model_manager.dart`) |
 | `onnxruntime` | ^1.4.1 | Inferencia de embeddings (`onnx_embedder.dart`) |
-| `syncfusion_flutter_pdf` | ^26.1.35 | Extracción de texto de PDF (`pdf_processor.dart`) |
+| `syncfusion_flutter_pdf` | ^34.0.0 | Extracción de texto de PDF (`pdf_processor.dart`) |
 | `pdfx` | ^2.6.0 | Rasterización de páginas para OCR (sustituye a `pdf_render`, abandonado) |
-| `google_mlkit_text_recognition` | ^0.11.0 | OCR de páginas escaneadas |
-| `file_picker` | ^8.0.0 | Selección de PDFs |
+| `google_mlkit_text_recognition` | ^0.16.0 | OCR de páginas escaneadas |
+| `file_picker` | ^11.0.0 | Selección de PDFs |
 | `flutter_markdown` | ^0.7.3 | Render de respuestas (`message_bubble.dart`) |
 | `uuid` | ^4.3.0 | IDs de entidades |
-| `path` / `path_provider` | ^1.9.0 / ^2.1.0 | Rutas de almacenamiento |
+| `path` / `path_provider` | ^1.9.0 / ^2.1.5 | Rutas de almacenamiento |
 | `http` | ^1.2.1 | Descarga de modelos GGUF (`model_downloader.dart`) |
 | `crypto` | ^3.0.0 | Checksum SHA-256 de modelos descargados (`model_downloader.dart`) |
 | `unorm_dart` | ^0.3.0 | Normalización NFKC del tokenizer (`unigram_tokenizer.dart`) |
-| `intl` | ^0.19.0 | Formato de fechas |
+| `intl` | ^0.20.0 | Formato de fechas |
 | `logging` | ^1.2.0 | Logging estructurado |
 
 Dev-dependencies destacables: `drift_dev` + `build_runner` (codegen Drift),
