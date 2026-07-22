@@ -6,6 +6,8 @@ import 'package:logging/logging.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import 'models/conversation.dart';
 import 'models/message.dart';
 import 'models/knowledge_chunk.dart';
@@ -58,6 +60,15 @@ class AppState extends ChangeNotifier {
     // Inicializar RAG Service (carga modelo ONNX si está disponible)
     await RagService.instance.init();
 
+    // F5/F14: si el motor semántico ONNX está activo, re-indexar en segundo
+    // plano los fragmentos con embeddings legacy (TF-IDF 46-dim) a 384-dim.
+    // Es idempotente: los chunks ya migrados (384-dim) se omiten. Se ejecuta sin
+    // bloquear el arranque; mientras tanto, los chunks legacy simplemente puntúan
+    // 0 en la rama semántica (comportamiento seguro ya existente).
+    if (RagService.instance.isOnnxActive) {
+      unawaited(_migrateEmbeddingsInBackground());
+    }
+
     if (!AppState.testMode) {
       _log.info('Inicializando ModelManager...');
       await ModelManager.instance.initialize();
@@ -68,6 +79,17 @@ class AppState extends ChangeNotifier {
       nativeModelAvailable = false;
     }
     notifyListeners();
+  }
+
+  /// Re-indexa en segundo plano los embeddings legacy (TF-IDF) a ONNX (384-dim).
+  /// Idempotente y tolerante a fallos: si algo va mal, se mantiene el modo legacy.
+  Future<void> _migrateEmbeddingsInBackground() async {
+    try {
+      await RagService.instance.migrateEmbeddings();
+      _log.info('Re-indexado de embeddings a ONNX completado.');
+    } catch (e, stackTrace) {
+      _log.warning('No se pudo re-indexar embeddings a ONNX.', e, stackTrace);
+    }
   }
 
   /// Carga todas las conversaciones históricas desde SQLite.
@@ -88,6 +110,7 @@ class AppState extends ChangeNotifier {
     VoidCallback? onFinish,
     Function(String error)? onError,
   }) async {
+    File? storedFile;
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -100,25 +123,34 @@ class AppState extends ChangeNotifier {
       }
 
       onStart?.call();
-      final file = File(result.files.single.path!);
+      final picked = File(result.files.single.path!);
       final fileName = result.files.single.name;
 
-      // 1. Crear el registro del documento en la DB
-      final doc = await DatabaseService.instance.createDocument(fileName);
+      // 1. Copiar el PDF a almacenamiento propio de la app (persistente).
+      //    file_picker entrega un fichero en caché que puede desaparecer.
+      final dir = await _documentsStorageDir();
+      storedFile = await picked.copy(p.join(dir, '${const Uuid().v4()}.pdf'));
+      final sizeKb = (await storedFile.length() / 1024).round();
 
-      // 2. Extraer fragmentos usando el nuevo PDFProcessor (v1.3)
-      final processingResult = await PDFProcessor.processFile(file, fileName);
+      // 2. Extraer fragmentos del PDF ya almacenado.
+      final processingResult =
+          await PDFProcessor.processFile(storedFile, fileName);
 
-      // Manejar el caso en que el procesamiento del PDF falle
+      // Si el procesamiento falla, limpiar el fichero copiado y salir
+      // (no se crea un documento huérfano).
       if (processingResult.hasError) {
         _log.severe('Fallo al procesar PDF: ${processingResult.errorMessage}');
+        await _safeDeleteFile(storedFile);
         onError?.call(processingResult.errorMessage ??
             'Error desconocido al procesar el PDF.');
-        // Aquí podrías mostrar un SnackBar o alerta al usuario.
-        return; // Detener el proceso si no se extrajeron chunks.
+        return;
       }
 
-      // 3. Generar embeddings e indexar cada fragmento
+      // 3. Registrar el documento con su ruta y tamaño reales.
+      final doc = await DatabaseService.instance
+          .createDocument(fileName, path: storedFile.path, sizeKb: sizeKb);
+
+      // 4. Generar embeddings e indexar cada fragmento.
       for (var chunk in processingResult.chunks) {
         final embedding = await RagService.instance.encodeText(chunk.content);
         await DatabaseService.instance.saveChunk(chunk.copyWith(
@@ -131,10 +163,27 @@ class AppState extends ChangeNotifier {
     } catch (e, stackTrace) {
       final errorMsg = 'Error en carga de documento: $e';
       _log.severe(errorMsg, e, stackTrace);
+      await _safeDeleteFile(storedFile);
       onError?.call(errorMsg);
     } finally {
       onFinish?.call();
     }
+  }
+
+  /// Directorio propio de la app para los PDFs importados (crea si no existe).
+  Future<String> _documentsStorageDir() async {
+    final base = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(base.path, 'VierordtDocs'));
+    await dir.create(recursive: true);
+    return dir.path;
+  }
+
+  /// Borra un fichero de forma segura (ignora errores).
+  Future<void> _safeDeleteFile(File? file) async {
+    if (file == null) return;
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (_) {/* ignorar */}
   }
 
   /// Crea una nueva consulta médica y la inserta al inicio de la lista.
@@ -191,21 +240,21 @@ class AppState extends ChangeNotifier {
         content: text,
         timestamp: DateTime.now(),
       );
-      await DatabaseService.instance.saveMessage(userMsg);
+      final userMsgCount = await DatabaseService.instance.saveMessage(userMsg);
       activeMessages.add(userMsg);
-      notifyListeners();
 
-      // Auto‑título
+      // F8: sincronizar el contador en memoria con el valor real de la BD.
       final conv =
           conversations.firstWhere((c) => c.id == activeConversationId);
-      if (conv.messageCount == 0 || conv.title == 'Nueva consulta') {
+      conv.messageCount = userMsgCount;
+      notifyListeners();
+
+      // Auto‑título en el primer mensaje de la conversación.
+      if (conv.title == 'Nueva consulta') {
         final title = text.length > 45 ? '${text.substring(0, 45)}...' : text;
         await DatabaseService.instance
             .updateConversationTitle(activeConversationId!, title);
         conv.title = title;
-        // Actualizamos el contador en memoria para que la UI refleje el cambio inmediatamente.
-        conv.messageCount +=
-            2; // Se añade el mensaje del usuario y la respuesta de la IA.
         notifyListeners();
       }
 
@@ -288,7 +337,9 @@ class AppState extends ChangeNotifier {
             if (idx != -1) {
               final finalMsg = activeMessages[idx].copyWith(isStreaming: false);
               activeMessages[idx] = finalMsg;
-              await DatabaseService.instance.saveMessage(finalMsg);
+              // F8: sincronizar el contador con la BD.
+              conv.messageCount =
+                  await DatabaseService.instance.saveMessage(finalMsg);
               notifyListeners();
 
               // Registrar auditoría médica

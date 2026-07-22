@@ -231,7 +231,9 @@ class DatabaseService {
     return entries.map(ChatMessage.fromDriftEntry).toList();
   }
 
-  Future<void> saveMessage(ChatMessage msg) async {
+  /// Guarda un mensaje y devuelve el número real de mensajes de la conversación
+  /// (fuente única para mantener sincronizado el contador en memoria).
+  Future<int> saveMessage(ChatMessage msg) async {
     await _db.conversationsDao.insertMessage(msg.toDriftEntry());
 
     // Actualizar contador y fecha de la conversación
@@ -247,6 +249,7 @@ class DatabaseService {
       updatedAt: Value(DateTime.now()),
       messageCount: Value(count),
     ));
+    return count;
   }
 
   /// Guarda un registro detallado para auditoría clínica.
@@ -327,7 +330,7 @@ class DatabaseService {
 
   /// Crea un nuevo registro de documento en la base de datos (v1.3).
   Future<KnowledgeDocument> createDocument(String name,
-      {String path = ''}) async {
+      {String path = '', int sizeKb = 0}) async {
     final id = const Uuid().v4();
     final now = DateTime.now();
     final entry = drift.DocumentEntry(
@@ -336,7 +339,7 @@ class DatabaseService {
       path: path,
       chunkCount: 0,
       addedAt: now,
-      sizeKb: 0,
+      sizeKb: sizeKb,
     );
     await _db.knowledgeDao.insertDocument(entry);
     return KnowledgeDocument.fromDriftEntry(entry);
