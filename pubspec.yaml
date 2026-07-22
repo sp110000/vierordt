@@ -33,7 +33,7 @@ dependencies:
   uuid: ^4.3.0
 
   # Importación de PDFs / TXTs
-  file_picker: ^8.0.0
+  file_picker: ^8.3.7
   syncfusion_flutter_pdf: ^26.1.35
 
   # Internacionalización (fechas en español)

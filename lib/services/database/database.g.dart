@@ -1903,166 +1903,22 @@ typedef $$ConversationsTableUpdateCompanionBuilder = ConversationsCompanion
   Value<int> rowid,
 });
 
-final class $$ConversationsTableReferences extends BaseReferences<_$AppDatabase,
-    $ConversationsTable, ConversationEntry> {
-  $$ConversationsTableReferences(
-      super.$_db, super.$_table, super.$_typedResult);
-
-  static MultiTypedResultKey<$MessagesTable, List<MessageEntry>>
-      _messagesRefsTable(_$AppDatabase db) =>
-          MultiTypedResultKey.fromTable(db.messages,
-              aliasName: 'conversations__id__messages__conversation_id');
-
-  $$MessagesTableProcessedTableManager get messagesRefs {
-    final manager = $$MessagesTableTableManager($_db, $_db.messages).filter(
-        (f) => f.conversationId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_messagesRefsTable($_db));
-    return ProcessedTableManager(
-        manager.$state.copyWith(prefetchedData: cache));
-  }
-}
-
-class $$ConversationsTableFilterComposer
-    extends Composer<_$AppDatabase, $ConversationsTable> {
-  $$ConversationsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get title => $composableBuilder(
-      column: $table.title, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-      column: $table.createdAt, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<int> get messageCount => $composableBuilder(
-      column: $table.messageCount, builder: (column) => ColumnFilters(column));
-
-  Expression<bool> messagesRefs(
-      Expression<bool> Function($$MessagesTableFilterComposer f) f) {
-    final $$MessagesTableFilterComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.id,
-        referencedTable: $db.messages,
-        getReferencedColumn: (t) => t.conversationId,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$MessagesTableFilterComposer(
-              $db: $db,
-              $table: $db.messages,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return f(composer);
-  }
-}
-
-class $$ConversationsTableOrderingComposer
-    extends Composer<_$AppDatabase, $ConversationsTable> {
-  $$ConversationsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get title => $composableBuilder(
-      column: $table.title, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
-      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
-      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<int> get messageCount => $composableBuilder(
-      column: $table.messageCount,
-      builder: (column) => ColumnOrderings(column));
-}
-
-class $$ConversationsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $ConversationsTable> {
-  $$ConversationsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get title =>
-      $composableBuilder(column: $table.title, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get createdAt =>
-      $composableBuilder(column: $table.createdAt, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get updatedAt =>
-      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-
-  GeneratedColumn<int> get messageCount => $composableBuilder(
-      column: $table.messageCount, builder: (column) => column);
-
-  Expression<T> messagesRefs<T extends Object>(
-      Expression<T> Function($$MessagesTableAnnotationComposer a) f) {
-    final $$MessagesTableAnnotationComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.id,
-        referencedTable: $db.messages,
-        getReferencedColumn: (t) => t.conversationId,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$MessagesTableAnnotationComposer(
-              $db: $db,
-              $table: $db.messages,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return f(composer);
-  }
-}
-
 class $$ConversationsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $ConversationsTable,
     ConversationEntry,
     $$ConversationsTableFilterComposer,
     $$ConversationsTableOrderingComposer,
-    $$ConversationsTableAnnotationComposer,
     $$ConversationsTableCreateCompanionBuilder,
-    $$ConversationsTableUpdateCompanionBuilder,
-    (ConversationEntry, $$ConversationsTableReferences),
-    ConversationEntry,
-    PrefetchHooks Function({bool messagesRefs})> {
+    $$ConversationsTableUpdateCompanionBuilder> {
   $$ConversationsTableTableManager(_$AppDatabase db, $ConversationsTable table)
       : super(TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () =>
-              $$ConversationsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$ConversationsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$ConversationsTableAnnotationComposer($db: db, $table: table),
+          filteringComposer:
+              $$ConversationsTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$ConversationsTableOrderingComposer(ComposerState(db, table)),
           updateCompanionCallback: ({
             Value<String> id = const Value.absent(),
             Value<String> title = const Value.absent(),
@@ -2095,51 +1951,80 @@ class $$ConversationsTableTableManager extends RootTableManager<
             messageCount: messageCount,
             rowid: rowid,
           ),
-          withReferenceMapper: (p0) => p0
-              .map((e) => (
-                    e.readTable(table),
-                    $$ConversationsTableReferences(db, table, e)
-                  ))
-              .toList(),
-          prefetchHooksCallback: ({messagesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (messagesRefs) db.messages],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (messagesRefs)
-                    await $_getPrefetchedData<ConversationEntry,
-                            $ConversationsTable, MessageEntry>(
-                        currentTable: table,
-                        referencedTable: $$ConversationsTableReferences
-                            ._messagesRefsTable(db),
-                        managerFromTypedResult: (p0) =>
-                            $$ConversationsTableReferences(db, table, p0)
-                                .messagesRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.conversationId == item.id),
-                        typedResults: items)
-                ];
-              },
-            );
-          },
         ));
 }
 
-typedef $$ConversationsTableProcessedTableManager = ProcessedTableManager<
-    _$AppDatabase,
-    $ConversationsTable,
-    ConversationEntry,
-    $$ConversationsTableFilterComposer,
-    $$ConversationsTableOrderingComposer,
-    $$ConversationsTableAnnotationComposer,
-    $$ConversationsTableCreateCompanionBuilder,
-    $$ConversationsTableUpdateCompanionBuilder,
-    (ConversationEntry, $$ConversationsTableReferences),
-    ConversationEntry,
-    PrefetchHooks Function({bool messagesRefs})>;
+class $$ConversationsTableFilterComposer
+    extends FilterComposer<_$AppDatabase, $ConversationsTable> {
+  $$ConversationsTableFilterComposer(super.$state);
+  ColumnFilters<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get title => $state.composableBuilder(
+      column: $state.table.title,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get createdAt => $state.composableBuilder(
+      column: $state.table.createdAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get messageCount => $state.composableBuilder(
+      column: $state.table.messageCount,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ComposableFilter messagesRefs(
+      ComposableFilter Function($$MessagesTableFilterComposer f) f) {
+    final $$MessagesTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $state.db.messages,
+        getReferencedColumn: (t) => t.conversationId,
+        builder: (joinBuilder, parentComposers) =>
+            $$MessagesTableFilterComposer(ComposerState(
+                $state.db, $state.db.messages, joinBuilder, parentComposers)));
+    return f(composer);
+  }
+}
+
+class $$ConversationsTableOrderingComposer
+    extends OrderingComposer<_$AppDatabase, $ConversationsTable> {
+  $$ConversationsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get title => $state.composableBuilder(
+      column: $state.table.title,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get createdAt => $state.composableBuilder(
+      column: $state.table.createdAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get messageCount => $state.composableBuilder(
+      column: $state.table.messageCount,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
 typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   required String id,
   required String conversationId,
@@ -2159,239 +2044,22 @@ typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<int> rowid,
 });
 
-final class $$MessagesTableReferences
-    extends BaseReferences<_$AppDatabase, $MessagesTable, MessageEntry> {
-  $$MessagesTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $ConversationsTable _conversationIdTable(_$AppDatabase db) =>
-      db.conversations
-          .createAlias('messages__conversation_id__conversations__id');
-
-  $$ConversationsTableProcessedTableManager get conversationId {
-    final $_column = $_itemColumn<String>('conversation_id')!;
-
-    final manager = $$ConversationsTableTableManager($_db, $_db.conversations)
-        .filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_conversationIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-        manager.$state.copyWith(prefetchedData: [item]));
-  }
-
-  static MultiTypedResultKey<$AuditLogsTable, List<AuditLogEntry>>
-      _auditLogsRefsTable(_$AppDatabase db) =>
-          MultiTypedResultKey.fromTable(db.auditLogs,
-              aliasName: 'messages__id__audit_logs__message_id');
-
-  $$AuditLogsTableProcessedTableManager get auditLogsRefs {
-    final manager = $$AuditLogsTableTableManager($_db, $_db.auditLogs)
-        .filter((f) => f.messageId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_auditLogsRefsTable($_db));
-    return ProcessedTableManager(
-        manager.$state.copyWith(prefetchedData: cache));
-  }
-}
-
-class $$MessagesTableFilterComposer
-    extends Composer<_$AppDatabase, $MessagesTable> {
-  $$MessagesTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get role => $composableBuilder(
-      column: $table.role, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get content => $composableBuilder(
-      column: $table.content, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<DateTime> get timestamp => $composableBuilder(
-      column: $table.timestamp, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get sources => $composableBuilder(
-      column: $table.sources, builder: (column) => ColumnFilters(column));
-
-  $$ConversationsTableFilterComposer get conversationId {
-    final $$ConversationsTableFilterComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.conversationId,
-        referencedTable: $db.conversations,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$ConversationsTableFilterComposer(
-              $db: $db,
-              $table: $db.conversations,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-
-  Expression<bool> auditLogsRefs(
-      Expression<bool> Function($$AuditLogsTableFilterComposer f) f) {
-    final $$AuditLogsTableFilterComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.id,
-        referencedTable: $db.auditLogs,
-        getReferencedColumn: (t) => t.messageId,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$AuditLogsTableFilterComposer(
-              $db: $db,
-              $table: $db.auditLogs,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return f(composer);
-  }
-}
-
-class $$MessagesTableOrderingComposer
-    extends Composer<_$AppDatabase, $MessagesTable> {
-  $$MessagesTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get role => $composableBuilder(
-      column: $table.role, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get content => $composableBuilder(
-      column: $table.content, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<DateTime> get timestamp => $composableBuilder(
-      column: $table.timestamp, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get sources => $composableBuilder(
-      column: $table.sources, builder: (column) => ColumnOrderings(column));
-
-  $$ConversationsTableOrderingComposer get conversationId {
-    final $$ConversationsTableOrderingComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.conversationId,
-        referencedTable: $db.conversations,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$ConversationsTableOrderingComposer(
-              $db: $db,
-              $table: $db.conversations,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-}
-
-class $$MessagesTableAnnotationComposer
-    extends Composer<_$AppDatabase, $MessagesTable> {
-  $$MessagesTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get role =>
-      $composableBuilder(column: $table.role, builder: (column) => column);
-
-  GeneratedColumn<String> get content =>
-      $composableBuilder(column: $table.content, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get timestamp =>
-      $composableBuilder(column: $table.timestamp, builder: (column) => column);
-
-  GeneratedColumn<String> get sources =>
-      $composableBuilder(column: $table.sources, builder: (column) => column);
-
-  $$ConversationsTableAnnotationComposer get conversationId {
-    final $$ConversationsTableAnnotationComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.conversationId,
-        referencedTable: $db.conversations,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$ConversationsTableAnnotationComposer(
-              $db: $db,
-              $table: $db.conversations,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-
-  Expression<T> auditLogsRefs<T extends Object>(
-      Expression<T> Function($$AuditLogsTableAnnotationComposer a) f) {
-    final $$AuditLogsTableAnnotationComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.id,
-        referencedTable: $db.auditLogs,
-        getReferencedColumn: (t) => t.messageId,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$AuditLogsTableAnnotationComposer(
-              $db: $db,
-              $table: $db.auditLogs,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return f(composer);
-  }
-}
-
 class $$MessagesTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MessagesTable,
     MessageEntry,
     $$MessagesTableFilterComposer,
     $$MessagesTableOrderingComposer,
-    $$MessagesTableAnnotationComposer,
     $$MessagesTableCreateCompanionBuilder,
-    $$MessagesTableUpdateCompanionBuilder,
-    (MessageEntry, $$MessagesTableReferences),
-    MessageEntry,
-    PrefetchHooks Function({bool conversationId, bool auditLogsRefs})> {
+    $$MessagesTableUpdateCompanionBuilder> {
   $$MessagesTableTableManager(_$AppDatabase db, $MessagesTable table)
       : super(TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () =>
-              $$MessagesTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$MessagesTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$MessagesTableAnnotationComposer($db: db, $table: table),
+          filteringComposer:
+              $$MessagesTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$MessagesTableOrderingComposer(ComposerState(db, table)),
           updateCompanionCallback: ({
             Value<String> id = const Value.absent(),
             Value<String> conversationId = const Value.absent(),
@@ -2428,75 +2096,105 @@ class $$MessagesTableTableManager extends RootTableManager<
             sources: sources,
             rowid: rowid,
           ),
-          withReferenceMapper: (p0) => p0
-              .map((e) =>
-                  (e.readTable(table), $$MessagesTableReferences(db, table, e)))
-              .toList(),
-          prefetchHooksCallback: (
-              {conversationId = false, auditLogsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (auditLogsRefs) db.auditLogs],
-              addJoins: <
-                  T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic>>(state) {
-                if (conversationId) {
-                  state = state.withJoin(
-                    currentTable: table,
-                    currentColumn: table.conversationId,
-                    referencedTable:
-                        $$MessagesTableReferences._conversationIdTable(db),
-                    referencedColumn:
-                        $$MessagesTableReferences._conversationIdTable(db).id,
-                  ) as T;
-                }
-
-                return state;
-              },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (auditLogsRefs)
-                    await $_getPrefetchedData<MessageEntry, $MessagesTable,
-                            AuditLogEntry>(
-                        currentTable: table,
-                        referencedTable:
-                            $$MessagesTableReferences._auditLogsRefsTable(db),
-                        managerFromTypedResult: (p0) =>
-                            $$MessagesTableReferences(db, table, p0)
-                                .auditLogsRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.messageId == item.id),
-                        typedResults: items)
-                ];
-              },
-            );
-          },
         ));
 }
 
-typedef $$MessagesTableProcessedTableManager = ProcessedTableManager<
-    _$AppDatabase,
-    $MessagesTable,
-    MessageEntry,
-    $$MessagesTableFilterComposer,
-    $$MessagesTableOrderingComposer,
-    $$MessagesTableAnnotationComposer,
-    $$MessagesTableCreateCompanionBuilder,
-    $$MessagesTableUpdateCompanionBuilder,
-    (MessageEntry, $$MessagesTableReferences),
-    MessageEntry,
-    PrefetchHooks Function({bool conversationId, bool auditLogsRefs})>;
+class $$MessagesTableFilterComposer
+    extends FilterComposer<_$AppDatabase, $MessagesTable> {
+  $$MessagesTableFilterComposer(super.$state);
+  ColumnFilters<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get role => $state.composableBuilder(
+      column: $state.table.role,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get content => $state.composableBuilder(
+      column: $state.table.content,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get timestamp => $state.composableBuilder(
+      column: $state.table.timestamp,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get sources => $state.composableBuilder(
+      column: $state.table.sources,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  $$ConversationsTableFilterComposer get conversationId {
+    final $$ConversationsTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.conversationId,
+        referencedTable: $state.db.conversations,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder, parentComposers) =>
+            $$ConversationsTableFilterComposer(ComposerState($state.db,
+                $state.db.conversations, joinBuilder, parentComposers)));
+    return composer;
+  }
+
+  ComposableFilter auditLogsRefs(
+      ComposableFilter Function($$AuditLogsTableFilterComposer f) f) {
+    final $$AuditLogsTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $state.db.auditLogs,
+        getReferencedColumn: (t) => t.messageId,
+        builder: (joinBuilder, parentComposers) =>
+            $$AuditLogsTableFilterComposer(ComposerState(
+                $state.db, $state.db.auditLogs, joinBuilder, parentComposers)));
+    return f(composer);
+  }
+}
+
+class $$MessagesTableOrderingComposer
+    extends OrderingComposer<_$AppDatabase, $MessagesTable> {
+  $$MessagesTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get role => $state.composableBuilder(
+      column: $state.table.role,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get content => $state.composableBuilder(
+      column: $state.table.content,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get timestamp => $state.composableBuilder(
+      column: $state.table.timestamp,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get sources => $state.composableBuilder(
+      column: $state.table.sources,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  $$ConversationsTableOrderingComposer get conversationId {
+    final $$ConversationsTableOrderingComposer composer =
+        $state.composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.conversationId,
+            referencedTable: $state.db.conversations,
+            getReferencedColumn: (t) => t.id,
+            builder: (joinBuilder, parentComposers) =>
+                $$ConversationsTableOrderingComposer(ComposerState($state.db,
+                    $state.db.conversations, joinBuilder, parentComposers)));
+    return composer;
+  }
+}
+
 typedef $$DocumentsTableCreateCompanionBuilder = DocumentsCompanion Function({
   required String id,
   required String name,
@@ -2516,175 +2214,22 @@ typedef $$DocumentsTableUpdateCompanionBuilder = DocumentsCompanion Function({
   Value<int> rowid,
 });
 
-final class $$DocumentsTableReferences
-    extends BaseReferences<_$AppDatabase, $DocumentsTable, DocumentEntry> {
-  $$DocumentsTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static MultiTypedResultKey<$KnowledgeChunksTable, List<KnowledgeChunkEntry>>
-      _knowledgeChunksRefsTable(_$AppDatabase db) =>
-          MultiTypedResultKey.fromTable(db.knowledgeChunks,
-              aliasName: 'documents__id__knowledge_chunks__document_id');
-
-  $$KnowledgeChunksTableProcessedTableManager get knowledgeChunksRefs {
-    final manager = $$KnowledgeChunksTableTableManager(
-            $_db, $_db.knowledgeChunks)
-        .filter((f) => f.documentId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache =
-        $_typedResult.readTableOrNull(_knowledgeChunksRefsTable($_db));
-    return ProcessedTableManager(
-        manager.$state.copyWith(prefetchedData: cache));
-  }
-}
-
-class $$DocumentsTableFilterComposer
-    extends Composer<_$AppDatabase, $DocumentsTable> {
-  $$DocumentsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get name => $composableBuilder(
-      column: $table.name, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get path => $composableBuilder(
-      column: $table.path, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<int> get chunkCount => $composableBuilder(
-      column: $table.chunkCount, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<DateTime> get addedAt => $composableBuilder(
-      column: $table.addedAt, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<int> get sizeKb => $composableBuilder(
-      column: $table.sizeKb, builder: (column) => ColumnFilters(column));
-
-  Expression<bool> knowledgeChunksRefs(
-      Expression<bool> Function($$KnowledgeChunksTableFilterComposer f) f) {
-    final $$KnowledgeChunksTableFilterComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.id,
-        referencedTable: $db.knowledgeChunks,
-        getReferencedColumn: (t) => t.documentId,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$KnowledgeChunksTableFilterComposer(
-              $db: $db,
-              $table: $db.knowledgeChunks,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return f(composer);
-  }
-}
-
-class $$DocumentsTableOrderingComposer
-    extends Composer<_$AppDatabase, $DocumentsTable> {
-  $$DocumentsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get name => $composableBuilder(
-      column: $table.name, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get path => $composableBuilder(
-      column: $table.path, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<int> get chunkCount => $composableBuilder(
-      column: $table.chunkCount, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
-      column: $table.addedAt, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<int> get sizeKb => $composableBuilder(
-      column: $table.sizeKb, builder: (column) => ColumnOrderings(column));
-}
-
-class $$DocumentsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $DocumentsTable> {
-  $$DocumentsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get name =>
-      $composableBuilder(column: $table.name, builder: (column) => column);
-
-  GeneratedColumn<String> get path =>
-      $composableBuilder(column: $table.path, builder: (column) => column);
-
-  GeneratedColumn<int> get chunkCount => $composableBuilder(
-      column: $table.chunkCount, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get addedAt =>
-      $composableBuilder(column: $table.addedAt, builder: (column) => column);
-
-  GeneratedColumn<int> get sizeKb =>
-      $composableBuilder(column: $table.sizeKb, builder: (column) => column);
-
-  Expression<T> knowledgeChunksRefs<T extends Object>(
-      Expression<T> Function($$KnowledgeChunksTableAnnotationComposer a) f) {
-    final $$KnowledgeChunksTableAnnotationComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.id,
-        referencedTable: $db.knowledgeChunks,
-        getReferencedColumn: (t) => t.documentId,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$KnowledgeChunksTableAnnotationComposer(
-              $db: $db,
-              $table: $db.knowledgeChunks,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return f(composer);
-  }
-}
-
 class $$DocumentsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $DocumentsTable,
     DocumentEntry,
     $$DocumentsTableFilterComposer,
     $$DocumentsTableOrderingComposer,
-    $$DocumentsTableAnnotationComposer,
     $$DocumentsTableCreateCompanionBuilder,
-    $$DocumentsTableUpdateCompanionBuilder,
-    (DocumentEntry, $$DocumentsTableReferences),
-    DocumentEntry,
-    PrefetchHooks Function({bool knowledgeChunksRefs})> {
+    $$DocumentsTableUpdateCompanionBuilder> {
   $$DocumentsTableTableManager(_$AppDatabase db, $DocumentsTable table)
       : super(TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () =>
-              $$DocumentsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$DocumentsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$DocumentsTableAnnotationComposer($db: db, $table: table),
+          filteringComposer:
+              $$DocumentsTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$DocumentsTableOrderingComposer(ComposerState(db, table)),
           updateCompanionCallback: ({
             Value<String> id = const Value.absent(),
             Value<String> name = const Value.absent(),
@@ -2721,53 +2266,91 @@ class $$DocumentsTableTableManager extends RootTableManager<
             sizeKb: sizeKb,
             rowid: rowid,
           ),
-          withReferenceMapper: (p0) => p0
-              .map((e) => (
-                    e.readTable(table),
-                    $$DocumentsTableReferences(db, table, e)
-                  ))
-              .toList(),
-          prefetchHooksCallback: ({knowledgeChunksRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (knowledgeChunksRefs) db.knowledgeChunks
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (knowledgeChunksRefs)
-                    await $_getPrefetchedData<DocumentEntry, $DocumentsTable,
-                            KnowledgeChunkEntry>(
-                        currentTable: table,
-                        referencedTable: $$DocumentsTableReferences
-                            ._knowledgeChunksRefsTable(db),
-                        managerFromTypedResult: (p0) =>
-                            $$DocumentsTableReferences(db, table, p0)
-                                .knowledgeChunksRefs,
-                        referencedItemsForCurrentItem:
-                            (item, referencedItems) => referencedItems
-                                .where((e) => e.documentId == item.id),
-                        typedResults: items)
-                ];
-              },
-            );
-          },
         ));
 }
 
-typedef $$DocumentsTableProcessedTableManager = ProcessedTableManager<
-    _$AppDatabase,
-    $DocumentsTable,
-    DocumentEntry,
-    $$DocumentsTableFilterComposer,
-    $$DocumentsTableOrderingComposer,
-    $$DocumentsTableAnnotationComposer,
-    $$DocumentsTableCreateCompanionBuilder,
-    $$DocumentsTableUpdateCompanionBuilder,
-    (DocumentEntry, $$DocumentsTableReferences),
-    DocumentEntry,
-    PrefetchHooks Function({bool knowledgeChunksRefs})>;
+class $$DocumentsTableFilterComposer
+    extends FilterComposer<_$AppDatabase, $DocumentsTable> {
+  $$DocumentsTableFilterComposer(super.$state);
+  ColumnFilters<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get name => $state.composableBuilder(
+      column: $state.table.name,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get path => $state.composableBuilder(
+      column: $state.table.path,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get chunkCount => $state.composableBuilder(
+      column: $state.table.chunkCount,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get addedAt => $state.composableBuilder(
+      column: $state.table.addedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get sizeKb => $state.composableBuilder(
+      column: $state.table.sizeKb,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ComposableFilter knowledgeChunksRefs(
+      ComposableFilter Function($$KnowledgeChunksTableFilterComposer f) f) {
+    final $$KnowledgeChunksTableFilterComposer composer =
+        $state.composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $state.db.knowledgeChunks,
+            getReferencedColumn: (t) => t.documentId,
+            builder: (joinBuilder, parentComposers) =>
+                $$KnowledgeChunksTableFilterComposer(ComposerState($state.db,
+                    $state.db.knowledgeChunks, joinBuilder, parentComposers)));
+    return f(composer);
+  }
+}
+
+class $$DocumentsTableOrderingComposer
+    extends OrderingComposer<_$AppDatabase, $DocumentsTable> {
+  $$DocumentsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get name => $state.composableBuilder(
+      column: $state.table.name,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get path => $state.composableBuilder(
+      column: $state.table.path,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get chunkCount => $state.composableBuilder(
+      column: $state.table.chunkCount,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get addedAt => $state.composableBuilder(
+      column: $state.table.addedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get sizeKb => $state.composableBuilder(
+      column: $state.table.sizeKb,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
 typedef $$KnowledgeChunksTableCreateCompanionBuilder = KnowledgeChunksCompanion
     Function({
   required String id,
@@ -2793,203 +2376,23 @@ typedef $$KnowledgeChunksTableUpdateCompanionBuilder = KnowledgeChunksCompanion
   Value<int> rowid,
 });
 
-final class $$KnowledgeChunksTableReferences extends BaseReferences<
-    _$AppDatabase, $KnowledgeChunksTable, KnowledgeChunkEntry> {
-  $$KnowledgeChunksTableReferences(
-      super.$_db, super.$_table, super.$_typedResult);
-
-  static $DocumentsTable _documentIdTable(_$AppDatabase db) =>
-      db.documents.createAlias('knowledge_chunks__document_id__documents__id');
-
-  $$DocumentsTableProcessedTableManager get documentId {
-    final $_column = $_itemColumn<String>('document_id')!;
-
-    final manager = $$DocumentsTableTableManager($_db, $_db.documents)
-        .filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_documentIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-        manager.$state.copyWith(prefetchedData: [item]));
-  }
-}
-
-class $$KnowledgeChunksTableFilterComposer
-    extends Composer<_$AppDatabase, $KnowledgeChunksTable> {
-  $$KnowledgeChunksTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get documentName => $composableBuilder(
-      column: $table.documentName, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get content => $composableBuilder(
-      column: $table.content, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<int> get chunkIndex => $composableBuilder(
-      column: $table.chunkIndex, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get embedding => $composableBuilder(
-      column: $table.embedding, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get categoria => $composableBuilder(
-      column: $table.categoria, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get metadata => $composableBuilder(
-      column: $table.metadata, builder: (column) => ColumnFilters(column));
-
-  $$DocumentsTableFilterComposer get documentId {
-    final $$DocumentsTableFilterComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.documentId,
-        referencedTable: $db.documents,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$DocumentsTableFilterComposer(
-              $db: $db,
-              $table: $db.documents,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-}
-
-class $$KnowledgeChunksTableOrderingComposer
-    extends Composer<_$AppDatabase, $KnowledgeChunksTable> {
-  $$KnowledgeChunksTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get documentName => $composableBuilder(
-      column: $table.documentName,
-      builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get content => $composableBuilder(
-      column: $table.content, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<int> get chunkIndex => $composableBuilder(
-      column: $table.chunkIndex, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get embedding => $composableBuilder(
-      column: $table.embedding, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get categoria => $composableBuilder(
-      column: $table.categoria, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get metadata => $composableBuilder(
-      column: $table.metadata, builder: (column) => ColumnOrderings(column));
-
-  $$DocumentsTableOrderingComposer get documentId {
-    final $$DocumentsTableOrderingComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.documentId,
-        referencedTable: $db.documents,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$DocumentsTableOrderingComposer(
-              $db: $db,
-              $table: $db.documents,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-}
-
-class $$KnowledgeChunksTableAnnotationComposer
-    extends Composer<_$AppDatabase, $KnowledgeChunksTable> {
-  $$KnowledgeChunksTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get documentName => $composableBuilder(
-      column: $table.documentName, builder: (column) => column);
-
-  GeneratedColumn<String> get content =>
-      $composableBuilder(column: $table.content, builder: (column) => column);
-
-  GeneratedColumn<int> get chunkIndex => $composableBuilder(
-      column: $table.chunkIndex, builder: (column) => column);
-
-  GeneratedColumn<String> get embedding =>
-      $composableBuilder(column: $table.embedding, builder: (column) => column);
-
-  GeneratedColumn<String> get categoria =>
-      $composableBuilder(column: $table.categoria, builder: (column) => column);
-
-  GeneratedColumn<String> get metadata =>
-      $composableBuilder(column: $table.metadata, builder: (column) => column);
-
-  $$DocumentsTableAnnotationComposer get documentId {
-    final $$DocumentsTableAnnotationComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.documentId,
-        referencedTable: $db.documents,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$DocumentsTableAnnotationComposer(
-              $db: $db,
-              $table: $db.documents,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-}
-
 class $$KnowledgeChunksTableTableManager extends RootTableManager<
     _$AppDatabase,
     $KnowledgeChunksTable,
     KnowledgeChunkEntry,
     $$KnowledgeChunksTableFilterComposer,
     $$KnowledgeChunksTableOrderingComposer,
-    $$KnowledgeChunksTableAnnotationComposer,
     $$KnowledgeChunksTableCreateCompanionBuilder,
-    $$KnowledgeChunksTableUpdateCompanionBuilder,
-    (KnowledgeChunkEntry, $$KnowledgeChunksTableReferences),
-    KnowledgeChunkEntry,
-    PrefetchHooks Function({bool documentId})> {
+    $$KnowledgeChunksTableUpdateCompanionBuilder> {
   $$KnowledgeChunksTableTableManager(
       _$AppDatabase db, $KnowledgeChunksTable table)
       : super(TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () =>
-              $$KnowledgeChunksTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$KnowledgeChunksTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$KnowledgeChunksTableAnnotationComposer($db: db, $table: table),
+          filteringComposer:
+              $$KnowledgeChunksTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$KnowledgeChunksTableOrderingComposer(ComposerState(db, table)),
           updateCompanionCallback: ({
             Value<String> id = const Value.absent(),
             Value<String> documentId = const Value.absent(),
@@ -3034,63 +2437,111 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             metadata: metadata,
             rowid: rowid,
           ),
-          withReferenceMapper: (p0) => p0
-              .map((e) => (
-                    e.readTable(table),
-                    $$KnowledgeChunksTableReferences(db, table, e)
-                  ))
-              .toList(),
-          prefetchHooksCallback: ({documentId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins: <
-                  T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic>>(state) {
-                if (documentId) {
-                  state = state.withJoin(
-                    currentTable: table,
-                    currentColumn: table.documentId,
-                    referencedTable:
-                        $$KnowledgeChunksTableReferences._documentIdTable(db),
-                    referencedColumn: $$KnowledgeChunksTableReferences
-                        ._documentIdTable(db)
-                        .id,
-                  ) as T;
-                }
-
-                return state;
-              },
-              getPrefetchedDataCallback: (items) async {
-                return [];
-              },
-            );
-          },
         ));
 }
 
-typedef $$KnowledgeChunksTableProcessedTableManager = ProcessedTableManager<
-    _$AppDatabase,
-    $KnowledgeChunksTable,
-    KnowledgeChunkEntry,
-    $$KnowledgeChunksTableFilterComposer,
-    $$KnowledgeChunksTableOrderingComposer,
-    $$KnowledgeChunksTableAnnotationComposer,
-    $$KnowledgeChunksTableCreateCompanionBuilder,
-    $$KnowledgeChunksTableUpdateCompanionBuilder,
-    (KnowledgeChunkEntry, $$KnowledgeChunksTableReferences),
-    KnowledgeChunkEntry,
-    PrefetchHooks Function({bool documentId})>;
+class $$KnowledgeChunksTableFilterComposer
+    extends FilterComposer<_$AppDatabase, $KnowledgeChunksTable> {
+  $$KnowledgeChunksTableFilterComposer(super.$state);
+  ColumnFilters<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get documentName => $state.composableBuilder(
+      column: $state.table.documentName,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get content => $state.composableBuilder(
+      column: $state.table.content,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get chunkIndex => $state.composableBuilder(
+      column: $state.table.chunkIndex,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get embedding => $state.composableBuilder(
+      column: $state.table.embedding,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get categoria => $state.composableBuilder(
+      column: $state.table.categoria,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get metadata => $state.composableBuilder(
+      column: $state.table.metadata,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  $$DocumentsTableFilterComposer get documentId {
+    final $$DocumentsTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.documentId,
+        referencedTable: $state.db.documents,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder, parentComposers) =>
+            $$DocumentsTableFilterComposer(ComposerState(
+                $state.db, $state.db.documents, joinBuilder, parentComposers)));
+    return composer;
+  }
+}
+
+class $$KnowledgeChunksTableOrderingComposer
+    extends OrderingComposer<_$AppDatabase, $KnowledgeChunksTable> {
+  $$KnowledgeChunksTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get documentName => $state.composableBuilder(
+      column: $state.table.documentName,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get content => $state.composableBuilder(
+      column: $state.table.content,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get chunkIndex => $state.composableBuilder(
+      column: $state.table.chunkIndex,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get embedding => $state.composableBuilder(
+      column: $state.table.embedding,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get categoria => $state.composableBuilder(
+      column: $state.table.categoria,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get metadata => $state.composableBuilder(
+      column: $state.table.metadata,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  $$DocumentsTableOrderingComposer get documentId {
+    final $$DocumentsTableOrderingComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.documentId,
+        referencedTable: $state.db.documents,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder, parentComposers) =>
+            $$DocumentsTableOrderingComposer(ComposerState(
+                $state.db, $state.db.documents, joinBuilder, parentComposers)));
+    return composer;
+  }
+}
+
 typedef $$AuditLogsTableCreateCompanionBuilder = AuditLogsCompanion Function({
   required String id,
   required String messageId,
@@ -3112,192 +2563,22 @@ typedef $$AuditLogsTableUpdateCompanionBuilder = AuditLogsCompanion Function({
   Value<int> rowid,
 });
 
-final class $$AuditLogsTableReferences
-    extends BaseReferences<_$AppDatabase, $AuditLogsTable, AuditLogEntry> {
-  $$AuditLogsTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $MessagesTable _messageIdTable(_$AppDatabase db) =>
-      db.messages.createAlias('audit_logs__message_id__messages__id');
-
-  $$MessagesTableProcessedTableManager get messageId {
-    final $_column = $_itemColumn<String>('message_id')!;
-
-    final manager = $$MessagesTableTableManager($_db, $_db.messages)
-        .filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_messageIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-        manager.$state.copyWith(prefetchedData: [item]));
-  }
-}
-
-class $$AuditLogsTableFilterComposer
-    extends Composer<_$AppDatabase, $AuditLogsTable> {
-  $$AuditLogsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get userQuery => $composableBuilder(
-      column: $table.userQuery, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get aiResponse => $composableBuilder(
-      column: $table.aiResponse, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get modelUsed => $composableBuilder(
-      column: $table.modelUsed, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get ragChunksIds => $composableBuilder(
-      column: $table.ragChunksIds, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<DateTime> get timestamp => $composableBuilder(
-      column: $table.timestamp, builder: (column) => ColumnFilters(column));
-
-  $$MessagesTableFilterComposer get messageId {
-    final $$MessagesTableFilterComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.messageId,
-        referencedTable: $db.messages,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$MessagesTableFilterComposer(
-              $db: $db,
-              $table: $db.messages,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-}
-
-class $$AuditLogsTableOrderingComposer
-    extends Composer<_$AppDatabase, $AuditLogsTable> {
-  $$AuditLogsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-      column: $table.id, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get userQuery => $composableBuilder(
-      column: $table.userQuery, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get aiResponse => $composableBuilder(
-      column: $table.aiResponse, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get modelUsed => $composableBuilder(
-      column: $table.modelUsed, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get ragChunksIds => $composableBuilder(
-      column: $table.ragChunksIds,
-      builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<DateTime> get timestamp => $composableBuilder(
-      column: $table.timestamp, builder: (column) => ColumnOrderings(column));
-
-  $$MessagesTableOrderingComposer get messageId {
-    final $$MessagesTableOrderingComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.messageId,
-        referencedTable: $db.messages,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$MessagesTableOrderingComposer(
-              $db: $db,
-              $table: $db.messages,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-}
-
-class $$AuditLogsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $AuditLogsTable> {
-  $$AuditLogsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get userQuery =>
-      $composableBuilder(column: $table.userQuery, builder: (column) => column);
-
-  GeneratedColumn<String> get aiResponse => $composableBuilder(
-      column: $table.aiResponse, builder: (column) => column);
-
-  GeneratedColumn<String> get modelUsed =>
-      $composableBuilder(column: $table.modelUsed, builder: (column) => column);
-
-  GeneratedColumn<String> get ragChunksIds => $composableBuilder(
-      column: $table.ragChunksIds, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get timestamp =>
-      $composableBuilder(column: $table.timestamp, builder: (column) => column);
-
-  $$MessagesTableAnnotationComposer get messageId {
-    final $$MessagesTableAnnotationComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.messageId,
-        referencedTable: $db.messages,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$MessagesTableAnnotationComposer(
-              $db: $db,
-              $table: $db.messages,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
-}
-
 class $$AuditLogsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $AuditLogsTable,
     AuditLogEntry,
     $$AuditLogsTableFilterComposer,
     $$AuditLogsTableOrderingComposer,
-    $$AuditLogsTableAnnotationComposer,
     $$AuditLogsTableCreateCompanionBuilder,
-    $$AuditLogsTableUpdateCompanionBuilder,
-    (AuditLogEntry, $$AuditLogsTableReferences),
-    AuditLogEntry,
-    PrefetchHooks Function({bool messageId})> {
+    $$AuditLogsTableUpdateCompanionBuilder> {
   $$AuditLogsTableTableManager(_$AppDatabase db, $AuditLogsTable table)
       : super(TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer: () =>
-              $$AuditLogsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$AuditLogsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$AuditLogsTableAnnotationComposer($db: db, $table: table),
+          filteringComposer:
+              $$AuditLogsTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$AuditLogsTableOrderingComposer(ComposerState(db, table)),
           updateCompanionCallback: ({
             Value<String> id = const Value.absent(),
             Value<String> messageId = const Value.absent(),
@@ -3338,62 +2619,100 @@ class $$AuditLogsTableTableManager extends RootTableManager<
             timestamp: timestamp,
             rowid: rowid,
           ),
-          withReferenceMapper: (p0) => p0
-              .map((e) => (
-                    e.readTable(table),
-                    $$AuditLogsTableReferences(db, table, e)
-                  ))
-              .toList(),
-          prefetchHooksCallback: ({messageId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins: <
-                  T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic>>(state) {
-                if (messageId) {
-                  state = state.withJoin(
-                    currentTable: table,
-                    currentColumn: table.messageId,
-                    referencedTable:
-                        $$AuditLogsTableReferences._messageIdTable(db),
-                    referencedColumn:
-                        $$AuditLogsTableReferences._messageIdTable(db).id,
-                  ) as T;
-                }
-
-                return state;
-              },
-              getPrefetchedDataCallback: (items) async {
-                return [];
-              },
-            );
-          },
         ));
 }
 
-typedef $$AuditLogsTableProcessedTableManager = ProcessedTableManager<
-    _$AppDatabase,
-    $AuditLogsTable,
-    AuditLogEntry,
-    $$AuditLogsTableFilterComposer,
-    $$AuditLogsTableOrderingComposer,
-    $$AuditLogsTableAnnotationComposer,
-    $$AuditLogsTableCreateCompanionBuilder,
-    $$AuditLogsTableUpdateCompanionBuilder,
-    (AuditLogEntry, $$AuditLogsTableReferences),
-    AuditLogEntry,
-    PrefetchHooks Function({bool messageId})>;
+class $$AuditLogsTableFilterComposer
+    extends FilterComposer<_$AppDatabase, $AuditLogsTable> {
+  $$AuditLogsTableFilterComposer(super.$state);
+  ColumnFilters<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get userQuery => $state.composableBuilder(
+      column: $state.table.userQuery,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get aiResponse => $state.composableBuilder(
+      column: $state.table.aiResponse,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get modelUsed => $state.composableBuilder(
+      column: $state.table.modelUsed,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get ragChunksIds => $state.composableBuilder(
+      column: $state.table.ragChunksIds,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get timestamp => $state.composableBuilder(
+      column: $state.table.timestamp,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  $$MessagesTableFilterComposer get messageId {
+    final $$MessagesTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.messageId,
+        referencedTable: $state.db.messages,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder, parentComposers) =>
+            $$MessagesTableFilterComposer(ComposerState(
+                $state.db, $state.db.messages, joinBuilder, parentComposers)));
+    return composer;
+  }
+}
+
+class $$AuditLogsTableOrderingComposer
+    extends OrderingComposer<_$AppDatabase, $AuditLogsTable> {
+  $$AuditLogsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get userQuery => $state.composableBuilder(
+      column: $state.table.userQuery,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get aiResponse => $state.composableBuilder(
+      column: $state.table.aiResponse,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get modelUsed => $state.composableBuilder(
+      column: $state.table.modelUsed,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get ragChunksIds => $state.composableBuilder(
+      column: $state.table.ragChunksIds,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get timestamp => $state.composableBuilder(
+      column: $state.table.timestamp,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  $$MessagesTableOrderingComposer get messageId {
+    final $$MessagesTableOrderingComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.messageId,
+        referencedTable: $state.db.messages,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder, parentComposers) =>
+            $$MessagesTableOrderingComposer(ComposerState(
+                $state.db, $state.db.messages, joinBuilder, parentComposers)));
+    return composer;
+  }
+}
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
