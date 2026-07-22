@@ -8,6 +8,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
+- **Fase 2 · testabilidad:** módulo puro `tfidf_embedder.dart` (`TfidfEmbedder`
+  + `VectorMath`) al que delega `DatabaseService`; nuevos tests ejecutables con
+  `dart test`: `intent_classifier_test`, `tfidf_embedder_test` (además de los de
+  tokenizer y downloader).
 - **Tokenizer SentencePiece/Unigram (F6):** nuevo `UnigramTokenizer` (Dart puro)
   y asset `tokenizer_spm.json`. Tests en `test/unigram_tokenizer_test.dart`.
 - **Gestión de modelos GGUF (F2):** nuevo servicio `ModelDownloader` con
@@ -19,6 +23,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **RAG semántico (F5, F14):** al activar ONNX, `AppState` re-indexa en segundo
+  plano los fragmentos con embeddings legacy (46-dim TF-IDF) a 384-dim
+  (`migrateEmbeddings`, idempotente). Antes la semilla puntuaba 0 en la rama
+  semántica y la migración nunca se invocaba.
+- **Importación de PDFs (F7):** el PDF ahora se copia a almacenamiento propio
+  (`VierordtDocs/`), se guardan su ruta y tamaño reales, y se limpia el fichero
+  si el procesado falla (sin documentos huérfanos). `createDocument` acepta `sizeKb`.
+- **Contador de mensajes (F8):** `saveMessage` devuelve el conteo real y
+  `AppState` sincroniza `messageCount` con la BD (elimina el `+= 2` optimista
+  que se desincronizaba a partir del segundo mensaje).
 - **Tokenizer / RAG semántico (F6, F17):** el tokenizer implementaba WordPiece
   BERT (prefijo `##`) sobre un vocabulario que en realidad es SentencePiece/
   Unigram (prefijo `▁`), produciendo ~60–67 % de `[UNK]` y embeddings

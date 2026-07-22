@@ -13,6 +13,10 @@
 | F1 | ✅ Corregido y **verificado a nivel SQL** (rowid entero + JOIN + migración v2) | (esta rama) |
 | F2 | ✅ Corregido (descarga reanudable + checksum + URLs configurables; **tests en verde**) | (esta rama) |
 | F6 / F17 | ✅ Corregido (tokenizer SentencePiece/Unigram real; **validado idéntico a la referencia**, 140/140) | (esta rama) |
+| F5 / F14 | ✅ Corregido (re-indexado ONNX en segundo plano al activar el motor semántico) | (Fase 2) |
+| F7 | ✅ Corregido (PDF copiado a almacenamiento propio + ruta/tamaño persistidos) | (Fase 2) |
+| F8 | ✅ Corregido (contador sincronizado con la BD vía `saveMessage`) | (Fase 2) |
+| Duplicación intención | ✅ Corregido (unificado en `IntentClassifier`) | (Fase 2) |
 | F3 | ✅ Corregido (assert eliminado) | `fac9773` |
 | F10 | ✅ Corregido (receiver eliminado del manifest) | `c715ea7` |
 | F11 | ✅ Corregido (2 archivos + 5 métodos + 2 deps eliminados) | `c715ea7`, `9eecdc4`, `83040e6` |

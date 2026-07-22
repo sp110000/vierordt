@@ -4,15 +4,18 @@
 
 ## Estado (tras Fase 1 de estabilización)
 
-**✅ Completado y verificado:** F1 (FTS5 `rowid`), F2 (descarga reanudable +
-checksum + URLs configurables), F3 (`assert`), F6/F17 (tokenizer SentencePiece/
-Unigram), F10 (receiver fantasma), F11 (código muerto + deps sin uso), corrección
-del build en Flutter stable y limpieza de avisos (`flutter analyze` → 0 issues).
+**✅ Completado y verificado:**
+- Fase 1: F1 (FTS5 `rowid`), F2 (descarga reanudable + checksum + URLs
+  configurables), F3 (`assert`), F6/F17 (tokenizer SentencePiece/Unigram), F10,
+  F11, build en Flutter stable y limpieza de avisos.
+- Fase 2: unificación de `IntentClassifier`, F5+F14 (re-indexado ONNX), F7
+  (persistencia de PDFs), F8 (contador), extracción de TF-IDF/coseno a módulo
+  puro testeable. `flutter analyze` → 0 issues.
 
-**⏳ Pendiente (candidatos a Fase 2 en adelante):** F4 (`IV`/`IM`), F5+F14
-(re-indexado de embeddings), F7 (`path` de PDFs), F8 (contador), F9 (streaming
-real), F12 (binarios `llama-*`), F15 (cifrado de auditoría), unificar
-`IntentClassifier`, versionado incoherente, refactors de `AppState`/`ModelManager`.
+**⏳ Pendiente (Fase 3 en adelante):** F4 (`IV`/`IM`), F9 (streaming real),
+F12 (binarios `llama-*`), F15 (cifrado de auditoría), versionado incoherente,
+refactors de `AppState`/`ModelManager` (DI), isolates para embeddings/inferencia,
+saneo ejecutable de `widget_test.dart`.
 
 ## Prioridad global
 
@@ -42,8 +45,8 @@ flowchart LR
 |--------|-----------|
 | ⏳ Purgar ejecutables `llama-*` de `jniLibs`, dejar solo `.so` requeridos | F12 |
 | ✅ Corregir URL/nombre del modelo general (descarga reanudable + checksum) | F2 |
-| ⏳ Persistir el `path` real de los PDFs y copiarlos a almacenamiento propio | F7 |
-| Unificar la clasificación de intención en un único `IntentClassifier` | duplicación (`app_state.dart`, `pdf_processor.dart`, `database_service.dart`) |
+| ✅ Persistir el `path` real de los PDFs y copiarlos a almacenamiento propio | F7 |
+| ✅ Unificar la clasificación de intención en un único `IntentClassifier` | (Fase 2) |
 
 ## Mejoras medianas (1–3 días)
 
@@ -51,7 +54,7 @@ flowchart LR
 |--------|-----------|
 | ✅ Resolver el bug FTS5 `rowid`/UUID (verificado a nivel SQL) | F1 |
 | ✅ Tokenizer SentencePiece/Unigram correcto (paridad 140/140) | F6 |
-| ⏳ Invocar `migrateEmbeddings` al activar ONNX y re-indexar la semilla a 384-dim | F5, F14 |
+| ✅ Invocar `migrateEmbeddings` al activar ONNX y re-indexar la semilla a 384-dim | F5, F14 |
 | ⏳ Mover embeddings/inferencia a isolates (`compute`) | Rendimiento |
 | ✅ Verificación por checksum (SHA-256) de los modelos descargados | F2 |
 | ⏳ Evaluar cifrado de la base de auditoría | F15 |
