@@ -24,7 +24,7 @@ if (flutterVersionName == null) {
 
 android {
     namespace "com.example.vierordt_software_1"
-    compileSdk 35
+    compileSdk 36
     // Especifica una versión estable de las Build Tools para evitar incompatibilidades.
     buildToolsVersion "34.0.0"
     // Se especifica una versión estable y común del NDK para evitar problemas
@@ -48,7 +48,7 @@ android {
         applicationId "com.example.vierordt_software_1"
         minSdkVersion 24
         // Se alinea con compileSdk para asegurar consistencia y compatibilidad de herramientas.
-        targetSdkVersion 35
+        targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
         ndk {
