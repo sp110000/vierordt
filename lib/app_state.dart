@@ -14,6 +14,7 @@ import 'services/model_manager.dart'; // Importar el nuevo gestor
 import 'services/llm_engine.dart';
 import 'services/rag_service.dart';
 import 'services/pdf_processor.dart';
+import 'services/intent_classifier.dart';
 
 /// Gestor de estado global de la aplicación.
 ///
@@ -162,35 +163,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// TAREA 2: Clasifica la intención del usuario basada en palabras clave.
-  String _classifyIntent(String query) {
-    final q = query.toLowerCase();
-    // Reglas más específicas primero
-    if ([
-      'dosis',
-      'tratamiento',
-      'medicamento',
-      'antibiótico',
-      'fármaco',
-      'prescribir'
-    ].any(q.contains)) {
-      return 'tratamiento';
-    }
-    if (['protocolo', 'guía', 'manejo', 'procedimiento', 'algoritmo']
-        .any(q.contains)) {
-      return 'protocolo';
-    }
-    if ([
-      'diagnóstico',
-      'diferencial',
-      'qué puede tener',
-      'síntomas',
-      'etiología'
-    ].any(q.contains)) {
-      return 'diagnostico';
-    }
-    // Fallback
-    return 'general';
-  }
+  // La clasificación de intención vive en `IntentClassifier` (fuente única).
+  // Se accede vía `IntentClassifier.classify(text)` en `sendMessage`.
 
   /// Proceso principal de envío de mensaje e interacción con la IA.
   ///
@@ -237,7 +211,7 @@ class AppState extends ChangeNotifier {
 
       // TAREA 6: Orquestación
       // 1. Clasificar intención
-      currentIntent = _classifyIntent(text);
+      currentIntent = IntentClassifier.classify(text);
       notifyListeners(); // Notificar a la UI sobre el cambio de intención (para el badge)
 
       // 2. RAG filtrado por categoría/intención

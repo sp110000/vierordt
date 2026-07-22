@@ -11,6 +11,7 @@
 | `OnnxEmbedder` | Singleton (`.instance` / `create()`) | `onnx_embedder.dart` |
 | `OnnxTokenizer` | Singleton (`.instance` / `create()`) | `onnx_tokenizer.dart` |
 | `UnigramTokenizer` | Clase Dart puro (sin Flutter) | `unigram_tokenizer.dart` |
+| `IntentClassifier` | Clasificación de intención/categoría (fuente única, Dart puro) | `intent_classifier.dart` |
 | `ModelManager` | Singleton + `ChangeNotifier` | `model_manager.dart` |
 | `ModelDownloader` | Descarga reanudable + checksum | `model_downloader.dart` |
 | `LLMEngine` | Clase con miembros `static` | `llm_engine.dart` |

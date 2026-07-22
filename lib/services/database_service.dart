@@ -10,6 +10,7 @@ import 'database_exports.dart' as drift;
 import '../models/conversation.dart';
 import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
+import 'intent_classifier.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
@@ -68,50 +69,10 @@ class DatabaseService {
       'FIEBRE EN PEDIATRÍA: <3 meses: hospitalización y estudio completo siempre. 3-36 meses sin foco: evaluar riesgo alto/bajo con criterios Rochester. Antipiréticos: paracetamol 15mg/kg c/6h o ibuprofeno 10mg/kg c/8h (>6m). Señales alarma: petequias/púrpura (meningococcemia), rigidez nucal, fontanela abombada, decaimiento extremo, fiebre >5 días sin foco.',
     ];
 
-    String inferCategory(String text) {
-      final t = text.toLowerCase();
-      if ([
-        'dosis',
-        'tratamiento',
-        'medicamento',
-        'antibiótico',
-        'fármaco',
-        'prescribir',
-        'amoxicilina',
-        'cloroquina',
-        'artemeter',
-        'sulfato de magnesio'
-      ].any(t.contains)) {
-        return 'tratamiento';
-      }
-      if ([
-        'diagnóstico',
-        'diferencial',
-        'síntomas',
-        'etiología',
-        'criterios',
-        'signos de alarma'
-      ].any(t.contains)) {
-        return 'diagnostico';
-      }
-      if ([
-        'protocolo',
-        'guía',
-        'manejo',
-        'procedimiento',
-        'algoritmo',
-        'abcde',
-        'bundle'
-      ].any(t.contains)) {
-        return 'protocolo';
-      }
-      return 'general';
-    }
-
     for (int i = 0; i < medicalChunks.length; i++) {
       final chunkId = uuid.v4();
       final emb = generateEmbedding(medicalChunks[i]);
-      final category = inferCategory(medicalChunks[i]);
+      final category = IntentClassifier.classify(medicalChunks[i]);
       await _db
           .into(_db.knowledgeChunks)
           .insert(drift.KnowledgeChunksCompanion.insert(

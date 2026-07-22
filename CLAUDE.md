@@ -47,7 +47,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
 - Servicios como singletons (`static final instance` + `._()`).
 - Estado observable en `AppState` con `notifyListeners()`.
 - Colores desde `AppColors`; navegación con `Navigator.push(MaterialPageRoute(...))`.
-- No dupliques la clasificación por palabras clave (ya existe en 3 sitios); si trabajas ahí, propón unificarla.
+- La clasificación por palabras clave está unificada en `IntentClassifier` (fuente única); úsala, no crees nuevas copias.
 - Una sola vía de escucha del estado por widget (evita `context.watch` + `ListenableBuilder` sobre el mismo objeto).
 
 ### Calidad

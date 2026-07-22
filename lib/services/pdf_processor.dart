@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../models/knowledge_chunk.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:pdf_render/pdf_render.dart' as pdf_render;
+import 'intent_classifier.dart';
 
 /// Procesador avanzado de PDFs médicos para RAG.
 ///
@@ -75,7 +76,7 @@ class PDFProcessor {
         );
 
         for (final text in splitTexts) {
-          final category = _inferCategory(text);
+          final category = IntentClassifier.classify(text);
           chunks.add(KnowledgeChunk(
             id: const Uuid().v4(),
             documentId: '', // Se asigna al guardar en DB
@@ -149,30 +150,6 @@ class PDFProcessor {
       // Es crucial liberar los recursos del reconocedor para evitar fugas de memoria.
       textRecognizer.close();
     }
-  }
-
-  /// TAREA 8: Infiere la categoría de un chunk basado en palabras clave.
-  static String _inferCategory(String chunkText) {
-    final text = chunkText.toLowerCase();
-    if ([
-      'dosis',
-      'tratamiento',
-      'medicamento',
-      'antibiótico',
-      'fármaco',
-      'prescribir'
-    ].any(text.contains)) {
-      return 'tratamiento';
-    }
-    if (['diagnóstico', 'diferencial', 'síntomas', 'etiología', 'criterios']
-        .any(text.contains)) {
-      return 'diagnostico';
-    }
-    if (['protocolo', 'guía', 'manejo', 'procedimiento', 'algoritmo']
-        .any(text.contains)) {
-      return 'protocolo';
-    }
-    return 'general';
   }
 
   /// Intenta detectar y formatear tablas como Markdown.

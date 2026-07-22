@@ -49,7 +49,7 @@ flutter test                                 # tests de widget/DB (requiere back
 - **SRP** — un archivo, una responsabilidad. `AppState` y `ModelManager` ya están sobredimensionados; **no añadir** más responsabilidades ahí. Extraer lógica nueva a un servicio propio.
 - **OCP** — para un nuevo *intent*/modelo, hoy hay que tocar varios sitios (`enum ModelId`, `_intentToModelId`, listas de palabras clave). Al ampliar, centralizar en un único punto (ver "clasificación de intención").
 - **DIP** — evitar crear nuevas dependencias directas por `.instance` en widgets; preferir pasar el servicio o (a futuro) inyectarlo.
-- **DRY** — la clasificación por palabras clave está duplicada en 3 sitios; **no** crear una cuarta copia: unificarla.
+- **DRY** — la clasificación por palabras clave está unificada en `IntentClassifier` (`intent_classifier.dart`); usa esa fuente única, no crees copias.
 
 ## Buenas prácticas del repositorio
 

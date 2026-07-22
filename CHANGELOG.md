@@ -63,6 +63,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer` — **F11**.
 
 ### Cambiado
+- **Clasificación de intención unificada (Fase 2):** nueva clase `IntentClassifier`
+  (fuente única) sustituye a la lógica de palabras clave duplicada en `AppState`,
+  `PDFProcessor` y `DatabaseService`. Garantiza la misma taxonomía para la
+  intención de la consulta y la categoría de los fragmentos. Tests en
+  `test/intent_classifier_test.dart`.
 - Proyecto formateado con `dart format .`; `flutter analyze` sin issues.
 - `ModelManager` delega la descarga en `ModelDownloader` (SRP); `ModelConfig`
   usa `url` + `sha256` en lugar de `remoteFileName` + una URL base fija.
