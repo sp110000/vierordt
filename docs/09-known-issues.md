@@ -11,6 +11,7 @@
 | ID | Estado | Commit |
 |----|--------|--------|
 | F1 | ✅ Corregido y **verificado a nivel SQL** (rowid entero + JOIN + migración v2) | (esta rama) |
+| F2 | ✅ Corregido (descarga reanudable + checksum + URLs configurables; **tests en verde**) | (esta rama) |
 | F3 | ✅ Corregido (assert eliminado) | `fac9773` |
 | F10 | ✅ Corregido (receiver eliminado del manifest) | `c715ea7` |
 | F11 | ✅ Corregido (2 archivos + 5 métodos + 2 deps eliminados) | `c715ea7`, `9eecdc4`, `83040e6` |

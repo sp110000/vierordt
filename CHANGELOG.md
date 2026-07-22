@@ -7,7 +7,22 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido
+- **Gestión de modelos GGUF (F2):** nuevo servicio `ModelDownloader` con
+  descarga **reanudable** (HTTP Range), **verificación de checksum SHA-256**
+  opcional, progreso, cancelación cooperativa y escritura atómica
+  (`.part` → destino final). Errores tipificados
+  (`network` / `checksum` / `io` / `notConfigured`) con mensajes claros para
+  el usuario. Tests en `test/model_downloader_test.dart` (4 casos, en verde con
+  `dart test`).
+
 ### Corregido
+- **Descarga de modelos (F2):** la URL del motor general apuntaba a un fichero
+  inexistente (nombre de TinyLlama en el repositorio de Phi-3). Ahora cada
+  modelo lleva su `url` y `sha256` **configurables** (`ModelConfig` +
+  `ModelManager.configureModels`); el general apunta a un repo GGUF real y los
+  motores especializados quedan sin URL (error claro "modelo no configurado" en
+  lugar de un 404 silencioso).
 - **Base de datos (F1):** reparado el índice FTS5. Los triggers insertaban el
   `id` (UUID textual) de `knowledge_chunks` en el `rowid` (entero) de la tabla
   FTS5, lo que provoca `datatype mismatch` en SQLite e impedía insertar cualquier
@@ -36,6 +51,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer` — **F11**.
 
 ### Cambiado
+- `ModelManager` delega la descarga en `ModelDownloader` (SRP); `ModelConfig`
+  usa `url` + `sha256` en lugar de `remoteFileName` + una URL base fija.
 - `flutter_launcher_icons` y `flutter_native_splash` movidas a `dev_dependencies`
   (herramientas de build, no de runtime).
 - Limpieza de avisos del analizador: `withOpacity` → `withValues(alpha:)`,

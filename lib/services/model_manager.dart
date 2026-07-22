@@ -4,13 +4,14 @@ import 'dart:async';
 import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 // Placeholder para tu librería de llama.cpp.
 // Asumimos que tiene métodos para inicializar, generar y liberar.
 import 'package:fllama/fllama.dart';
+
+import 'model_downloader.dart';
 
 // TAREA 4a: Registro de modelos
 enum ModelId { general, diagnostico, tratamiento, protocolo }
@@ -19,7 +20,13 @@ enum ModelState { notDownloaded, downloading, downloaded, loading, ready, unload
 class ModelConfig {
   final ModelId id;
   final String fileName;
-  final String remoteFileName;
+
+  /// URL completa de descarga del modelo. Vacía = sin configurar.
+  final String url;
+
+  /// Checksum SHA-256 esperado (hex). null = descarga sin verificación.
+  final String? sha256;
+
   final String displayName;
   final int estimatedSizeMb;
   final bool isRequired;
@@ -27,11 +34,22 @@ class ModelConfig {
   const ModelConfig({
     required this.id,
     required this.fileName,
-    required this.remoteFileName,
+    required this.url,
+    this.sha256,
     required this.displayName,
     required this.estimatedSizeMb,
     this.isRequired = false,
   });
+
+  ModelConfig copyWith({String? url, String? sha256}) => ModelConfig(
+        id: id,
+        fileName: fileName,
+        url: url ?? this.url,
+        sha256: sha256 ?? this.sha256,
+        displayName: displayName,
+        estimatedSizeMb: estimatedSizeMb,
+        isRequired: isRequired,
+      );
 }
 
 // TAREA 4: Gestor de Modelos
@@ -41,47 +59,65 @@ class ModelManager extends ChangeNotifier {
 
   final _log = Logger('ModelManager');
 
-  // --- Configuración y Estado ---
-  static const String _baseUrl = 'https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/'; // URL base configurable
-
-  final Map<ModelId, ModelConfig> models = {
+  // --- Configuración de modelos ---
+  //
+  // Registro por defecto. Las URLs y checksums son CONFIGURABLES:
+  //   - editando este mapa, o
+  //   - en runtime con configureModels() (p. ej. otra región/servidor espejo).
+  //
+  // NOTA DE PRODUCCIÓN: rellena `sha256` con el checksum real de cada modelo
+  // para activar la verificación de integridad. Con `sha256: null` la descarga
+  // funciona pero NO se verifica (se registra un aviso por log).
+  static final Map<ModelId, ModelConfig> _defaultModels = {
     ModelId.general: const ModelConfig(
       id: ModelId.general,
-      // --- CONFIGURACIÓN DE PRUEBA CON TINYLLAMA ---
-      // Ajustado para reconocer el modelo más pequeño usado en desarrollo.
-      fileName: 'general.gguf', 
-      remoteFileName: 'tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf', // Nombre de referencia
-      displayName: 'Motor General (TinyLlama)',
-      estimatedSizeMb: 640, // Tamaño aproximado de TinyLlama Q4 (638MB)
+      fileName: 'general.gguf',
+      url:
+          'https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf',
+      sha256: null, // TODO(config): fijar el SHA-256 real para verificar integridad.
+      displayName: 'Motor General (TinyLlama 1.1B)',
+      estimatedSizeMb: 640,
       isRequired: true,
     ),
+    // Modelos especializados: sin URL por defecto (aún no publicados).
+    // Un intento de descarga produce un error claro "modelo no configurado".
     ModelId.diagnostico: const ModelConfig(
       id: ModelId.diagnostico,
       fileName: 'diagnostico.gguf',
-      remoteFileName: 'diag-model-q4.gguf', // Asumimos que este es el nombre remoto
+      url: '',
       displayName: 'Motor de Diagnóstico',
       estimatedSizeMb: 640,
     ),
     ModelId.tratamiento: const ModelConfig(
       id: ModelId.tratamiento,
       fileName: 'tratamiento.gguf',
-      remoteFileName: 'treat-model-q4.gguf', // Asumimos que este es el nombre remoto
+      url: '',
       displayName: 'Motor de Tratamiento',
       estimatedSizeMb: 800,
     ),
     ModelId.protocolo: const ModelConfig(
       id: ModelId.protocolo,
       fileName: 'protocolo.gguf',
-      remoteFileName: 'protocol-model-q4.gguf', // Asumimos que este es el nombre remoto
+      url: '',
       displayName: 'Motor de Protocolos',
       estimatedSizeMb: 800,
     ),
   };
 
+  /// Configuración activa de modelos (copia mutable del registro por defecto).
+  final Map<ModelId, ModelConfig> models = Map.of(_defaultModels);
+
+  /// Sobreescribe la configuración de uno o varios modelos (URL, checksum...).
+  /// Permite cambiar la fuente de descarga sin recompilar.
+  void configureModels(Map<ModelId, ModelConfig> overrides) {
+    models.addAll(overrides);
+    notifyListeners();
+  }
+
   // TAREA 4b: Estado de cada modelo
   final Map<ModelId, ModelState> _states = {};
   final Map<ModelId, double> _downloadProgress = {};
-  final Map<ModelId, http.Client> _downloadClients = {};
+  final Map<ModelId, ModelDownloader> _downloaders = {};
   final Map<ModelId, String> _errorMessages = {};
 
   // --- Gestión de Memoria ---
@@ -201,99 +237,98 @@ class ModelManager extends ChangeNotifier {
     return false;
   }
 
-  // TAREA 4d: Descarga de modelos
+  // TAREA 4d: Descarga de modelos (reanudable + verificación de checksum).
   Future<void> downloadModel(ModelId id, {void Function(double progress)? onProgress}) async {
     if (getState(id) == ModelState.downloading) return;
+
+    final config = models[id]!;
+    if (config.url.trim().isEmpty) {
+      _setState(id, ModelState.error,
+          error: 'Modelo no configurado: falta la URL de descarga.');
+      return;
+    }
+
     _setState(id, ModelState.downloading);
 
-    final client = http.Client();
-    _downloadClients[id] = client;
-    final config = models[id]!;
-    final url = '$_baseUrl${config.remoteFileName}';
-    final path = await getModelPath(id);
-    
+    final downloader = ModelDownloader();
+    _downloaders[id] = downloader;
+
     try {
-      _log.info('Descargando ${config.displayName} desde $url');
-      final request = http.Request('GET', Uri.parse(url));
-      final response = await client.send(request);
+      final target = File(await getModelPath(id));
+      _log.info('Descargando ${config.displayName} desde ${config.url}');
 
-      if (response.statusCode != 200) {
-        _setState(id, ModelState.error, error: 'Error de red: ${response.statusCode}');
-        return;
-      }
-
-      final totalBytes = response.contentLength ?? -1;
-      var receivedBytes = 0;
-      final file = File(path);
-      final sink = file.openWrite();
-      
-      // Se itera sobre el stream directamente para un mejor control.
-      await for (final chunk in response.stream) {
-        // Si el estado cambió (ej. por cancelación), detenemos la descarga.
-        if (getState(id) != ModelState.downloading) {
-          _log.info('Descarga interrumpida para ${id.name}.');
-          await sink.close();
-          // La limpieza del archivo la gestiona cancelDownload.
-          return;
-        }
-
-        sink.add(chunk);
-        receivedBytes += chunk.length;
-        if (totalBytes != -1) {
-          final progress = receivedBytes / totalBytes;
+      final status = await downloader.download(
+        url: config.url,
+        target: target,
+        expectedSha256: config.sha256,
+        // Cancelación cooperativa: cuando el estado deja de ser "downloading".
+        isCancelled: () => getState(id) != ModelState.downloading,
+        onProgress: (progress, received, total) {
           _downloadProgress[id] = progress;
           onProgress?.call(progress);
           notifyListeners();
-        }
-      }
+        },
+      );
 
-      await sink.close();
-      // Solo marcamos como completado si no fue cancelado
-      if (getState(id) == ModelState.downloading) {
+      if (status == DownloadStatus.completed) {
         _log.info('Descarga de ${config.displayName} completa.');
         _setState(id, ModelState.downloaded);
+      } else {
+        // Cancelada: cancelDownload ya fijó el estado; se conserva el .part.
+        _log.info('Descarga de ${id.name} cancelada (parcial conservado).');
+      }
+    } on DownloadException catch (e) {
+      _log.severe('Fallo al descargar ${config.displayName}: $e');
+      if (getState(id) == ModelState.downloading) {
+        _setState(id, ModelState.error, error: _friendlyDownloadError(e));
       }
     } catch (e, stackTrace) {
-      _log.severe('Error al descargar ${config.displayName}', e, stackTrace);
-      if (getState(id) == ModelState.downloading) { // Evitar sobreescribir estado de cancelación
+      _log.severe('Error inesperado al descargar ${config.displayName}', e, stackTrace);
+      if (getState(id) == ModelState.downloading) {
         _setState(id, ModelState.error, error: e.toString());
       }
     } finally {
-      client.close();
-      _downloadClients.remove(id);
+      downloader.close();
+      _downloaders.remove(id);
       _downloadProgress.remove(id);
     }
   }
 
   Future<void> cancelDownload(ModelId id) async {
     if (getState(id) != ModelState.downloading) return;
-
     _log.info('Cancelando descarga de ${id.name}');
-    
-    // Cierra el cliente HTTP, lo que interrumpe el stream de descarga.
-    _downloadClients[id]?.close();
-    
-    // El estado se cambiará a notDownloaded y se limpiará el archivo parcial.
-    _setState(id, ModelState.notDownloaded);
 
-    final path = await getModelPath(id);
-    final file = File(path);
-    if (await file.exists()) {
-      try {
-        await file.delete();
-        _log.info('Archivo parcial eliminado: $path');
-      } catch (e, stackTrace) {
-        _log.warning('Error al eliminar archivo parcial durante la cancelación', e, stackTrace);
-      }
-    }
+    // Cambiar el estado hace que isCancelled() sea true en el descargador.
+    _setState(id, ModelState.notDownloaded);
+    // Cerrar el cliente aborta el stream si está bloqueado en red.
+    _downloaders[id]?.close();
+    // Se CONSERVA el fichero .part para permitir reanudar la descarga después.
   }
 
   Future<void> deleteModel(ModelId id) async {
-    await cancelDownload(id); // Asegura que se cancele si está descargando.
+    await cancelDownload(id); // Detiene la descarga si está en curso.
     if (getState(id) == ModelState.ready) await unloadModel(id);
     final path = await getModelPath(id);
-    if (await File(path).exists()) await File(path).delete();
-    _setState(id, ModelState.notDownloaded); // Finalmente, actualiza el estado.
+    final file = File(path);
+    if (await file.exists()) await file.delete();
+    // Elimina también cualquier descarga parcial pendiente de reanudar.
+    final partFile = File('$path.part');
+    if (await partFile.exists()) await partFile.delete();
+    _setState(id, ModelState.notDownloaded);
+  }
+
+  /// Traduce una excepción de descarga a un mensaje claro para el usuario.
+  String _friendlyDownloadError(DownloadException e) {
+    switch (e.kind) {
+      case DownloadErrorKind.checksum:
+        return 'La descarga se corrompió (checksum no coincide). Reintenta la descarga.';
+      case DownloadErrorKind.network:
+        return 'Error de red durante la descarga. Verifica tu conexión y reintenta.';
+      case DownloadErrorKind.notConfigured:
+        return 'Modelo no configurado: falta la URL de descarga.';
+      case DownloadErrorKind.io:
+        return 'No se pudo guardar el archivo del modelo en el dispositivo.';
+    }
   }
 
   // TAREA 4e: Carga en memoria

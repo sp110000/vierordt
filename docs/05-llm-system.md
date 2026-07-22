@@ -13,16 +13,24 @@
 
 `ModelManager` define un registro de 4 modelos (`model_manager.dart:47-79`):
 
-| `ModelId` | fileName | remoteFileName | displayName | ~MB | isRequired |
-|-----------|----------|----------------|-------------|-----|-----------|
-| `general` | general.gguf | tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf | Motor General (TinyLlama) | 640 | ✅ |
-| `diagnostico` | diagnostico.gguf | diag-model-q4.gguf | Motor de Diagnóstico | 640 | ❌ |
-| `tratamiento` | tratamiento.gguf | treat-model-q4.gguf | Motor de Tratamiento | 800 | ❌ |
-| `protocolo` | protocolo.gguf | protocol-model-q4.gguf | Motor de Protocolos | 800 | ❌ |
+Cada modelo se describe con un `ModelConfig` que lleva su **`url`** y su
+**`sha256`** (checksum opcional), además de `fileName`, `displayName`,
+`estimatedSizeMb` e `isRequired` (`model_manager.dart`).
 
-- URL base de descarga: `https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/` (`model_manager.dart:45`).
+| `ModelId` | fileName | url | displayName | ~MB | isRequired |
+|-----------|----------|-----|-------------|-----|-----------|
+| `general` | general.gguf | TinyLlama Q4_K_M (repo GGUF real) | Motor General (TinyLlama 1.1B) | 640 | ✅ |
+| `diagnostico` | diagnostico.gguf | *(sin configurar)* | Motor de Diagnóstico | 640 | ❌ |
+| `tratamiento` | tratamiento.gguf | *(sin configurar)* | Motor de Tratamiento | 800 | ❌ |
+| `protocolo` | protocolo.gguf | *(sin configurar)* | Motor de Protocolos | 800 | ❌ |
 
-> ⚠️ La URL base (Phi-3) y `remoteFileName` (TinyLlama / nombres ficticios) no son coherentes para la auto-descarga. Ver defecto **F2** en `docs/09-known-issues.md`.
+- Las URLs y checksums son **configurables**: editando `_defaultModels` o en
+  runtime con `ModelManager.configureModels({...})`.
+- Los motores especializados no traen URL por defecto: un intento de descarga
+  produce un error claro *"modelo no configurado"* (no un 404 silencioso).
+- **Nota de producción:** fija el `sha256` real de cada modelo para activar la
+  verificación de integridad (con `sha256: null` la descarga funciona pero no se
+  verifica y se registra un aviso por log).
 
 ## Máquina de estados
 
@@ -46,11 +54,25 @@ stateDiagram-v2
 
 ## Descarga
 
-`downloadModel` (`model_manager.dart:205-266`):
-- Usa `http.Client().send` con lectura por **stream** (`response.stream`).
-- Reporta progreso (`_downloadProgress` + `notifyListeners`).
-- Permite cancelación comprobando el estado en cada chunk; `cancelDownload` cierra el cliente y borra el archivo parcial (`:268-289`).
-- **Validación de integridad por tamaño**: `isDownloaded` exige que el fichero supere el 95 % del tamaño estimado (`:190-202`).
+`ModelManager.downloadModel` delega en el servicio **`ModelDownloader`**
+(`services/model_downloader.dart`), responsable único de la descarga robusta:
+
+- **Reanudable**: escribe en `${destino}.gguf.part` y reanuda con `Range: bytes=<offset>-`
+  (HTTP 206). Si el servidor ignora el Range (200), reinicia limpio.
+- **Verificación de integridad**: si el `ModelConfig` tiene `sha256`, se calcula
+  el SHA-256 del fichero descargado (streaming) y se compara; si no coincide,
+  borra el `.part` y lanza error de checksum.
+- **Escritura atómica**: solo tras verificar, renombra `.part` → destino final.
+- **Cancelación cooperativa**: `cancelDownload` cambia el estado (que el
+  descargador consulta) y cierra el cliente; **conserva el `.part`** para poder
+  reanudar. `deleteModel` elimina el destino y el `.part`.
+- **Errores tipificados** (`DownloadException` con `network` / `checksum` / `io`
+  / `notConfigured`) traducidos a mensajes claros para el usuario.
+- **Validación adicional por tamaño**: `isDownloaded` exige que el fichero final
+  supere el 95 % del tamaño estimado.
+
+> Verificado con `dart test` (`test/model_downloader_test.dart`): descarga
+> completa + checksum, checksum inválido, reanudación por Range y URL vacía.
 
 ## Carga en memoria e inferencia
 
