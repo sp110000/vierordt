@@ -256,11 +256,14 @@ class DatabaseService {
   Future<List<KnowledgeChunk>> searchRelevantChunks(String query,
       {int topK = 3, String? category}) async {
     final queryEmb = generateEmbedding(query);
+    final queryNonZero = queryEmb.where((v) => v != 0).length;
 
     // 1. Búsqueda ultrarrápida con FTS5 para obtener los IDs de los candidatos.
     //    NOTA: searchFts no soporta 'limit'. El filtrado se hace en Dart.
     //    Pedimos más candidatos para luego re-rankear.
     var candidateIds = await _db.knowledgeDao.searchFts(query);
+    _log.info('[PIPE] searchRelevantChunks: FTS candidatos=${candidateIds.length} '
+        'queryTfidfNoCero=$queryNonZero/${queryEmb.length} category=$category');
     candidateIds = candidateIds.take(topK * 5).toList();
     if (candidateIds.isEmpty) return [];
 
@@ -279,12 +282,15 @@ class DatabaseService {
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    return scored
+    final result = scored
         .take(topK)
         .where((e) =>
             e.value > 0.15) // Mayor exigencia para evitar ruido de la guía base
         .map((e) => e.key)
         .toList();
+    _log.info('[PIPE] searchRelevantChunks -> ${result.length} chunk(s) '
+        'tras umbral 0.15 (de ${chunks.length} candidatos cargados)');
+    return result;
   }
 
   /// OPTIMIZACIÓN PARA ONNX: Usa FTS5 para obtener una lista de chunks candidatos.
@@ -298,6 +304,8 @@ class DatabaseService {
       {int limit = 25, String? category}) async {
     // NOTA: searchFts no soporta 'limit'. El filtrado se hace en Dart.
     var candidateIds = await _db.knowledgeDao.searchFts(query);
+    _log.info('[PIPE] searchCandidateChunksFTS: FTS candidatos='
+        '${candidateIds.length} category=$category');
     candidateIds = candidateIds.take(limit).toList();
     if (candidateIds.isEmpty) return [];
 

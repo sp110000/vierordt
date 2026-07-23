@@ -263,13 +263,16 @@ class AppState extends ChangeNotifier {
       currentIntent = IntentClassifier.classify(text);
       notifyListeners(); // Notificar a la UI sobre el cambio de intención (para el badge)
 
+      _log.info('[PIPE] sendMessage query="$text" intent="$currentIntent"');
+
       // 2. RAG filtrado por categoría/intención
       final ragChunks = await RagService.instance
           .retrieve(text, topK: 3, category: currentIntent);
 
       // DEBUG: Ver qué está recuperando el RAG
-      _log.fine(
-          '[RAG] Intención: "$currentIntent". Chunks recuperados: ${ragChunks.length}');
+      _log.info(
+          '[PIPE] sendMessage: RAG devolvió ${ragChunks.length} chunk(s); '
+          'fuentes=${ragChunks.isNotEmpty ? RagService.instance.getSources(ragChunks) : '[]'}');
       for (final chunk in ragChunks) {
         _log.finer(
             '[RAG] - cat: ${chunk.categoria} | ${chunk.documentName} | preview: ${chunk.content.substring(0, 80.clamp(0, chunk.content.length))}...');
@@ -386,15 +389,19 @@ class AppState extends ChangeNotifier {
     required String aiResponse,
     required List<KnowledgeChunk> chunks,
   }) async {
+    final ragChunksIds = chunks.map((c) => c.id).join(',');
     final logEntry = {
       'id': const Uuid().v4(),
       'message_id': messageId,
       'user_query': userQuery,
       'ai_response': aiResponse,
       'model_used': engineLabel,
-      'rag_chunks_ids': chunks.map((c) => c.id).join(','),
+      'rag_chunks_ids': ragChunksIds,
       'timestamp': DateTime.now().toIso8601String(),
     };
+    _log.info('[PIPE] audit: messageId=$messageId '
+        'ragChunksIds="$ragChunksIds" (${chunks.length} chunk(s)) '
+        '-> determina si aparecen las citas');
     await DatabaseService.instance.saveAuditLog(logEntry);
   }
 

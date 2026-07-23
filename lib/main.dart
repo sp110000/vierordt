@@ -1,7 +1,9 @@
 // lib/main.dart
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 
 import 'app_state.dart';
@@ -14,6 +16,10 @@ import 'screens/settings_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Enrutar los logs del paquete `logging` a la consola (logcat / `flutter logs`).
+  // Sin esto, todos los `Logger(...)` del proyecto se descartaban en silencio.
+  _setupLogging();
 
   // Inicializar el sistema de internacionalización de fechas
   await initializeDateFormatting();
@@ -31,6 +37,17 @@ void main() async {
   ]);
 
   runApp(VierordtApp(databaseService: DatabaseService.instance));
+}
+
+/// Configura la salida de logs. En debug muestra todo (incluido el trazado
+/// `[PIPE]` del pipeline de IA); en release solo avisos y errores.
+void _setupLogging() {
+  Logger.root.level = kDebugMode ? Level.ALL : Level.WARNING;
+  Logger.root.onRecord.listen((record) {
+    final err = record.error != null ? ' | ${record.error}' : '';
+    debugPrint('[${record.level.name}] ${record.loggerName}: '
+        '${record.message}$err');
+  });
 }
 
 class VierordtApp extends StatelessWidget {

@@ -70,11 +70,17 @@ class RagService {
     int topK = 3,
     String? category,
   }) async {
+    _log.info('[PIPE] retrieve query="$query" onnxReady=$_onnxReady '
+        'topK=$topK category=$category');
+
     if (!_onnxReady) {
       // El método legacy de DB también debe ser actualizado para soportar categorías.
       // Por ahora, lo llamamos sin categoría.
-      return DatabaseService.instance
+      final r = await DatabaseService.instance
           .searchRelevantChunks(query, topK: topK, category: category);
+      _log.info('[PIPE] retrieve (solo TF-IDF, ONNX inactivo) -> '
+          '${r.length} chunks: ${_shortIds(r)}');
+      return r;
     }
 
     // Búsqueda Híbrida: Combinamos semántica y palabras clave
@@ -82,6 +88,8 @@ class RagService {
         await _retrieveOnnx(query, topK: topK * 2, category: category);
     final keywordResults = await DatabaseService.instance
         .searchRelevantChunks(query, topK: topK * 2, category: category);
+    _log.info('[PIPE] retrieve hibrido: semantico=${semanticResults.length} '
+        'keyword=${keywordResults.length}');
 
     // --- INICIO DE LA MEJORA: Reciprocal Rank Fusion (RRF) ---
     final Map<String, double> rrfScores = {};
@@ -113,8 +121,14 @@ class RagService {
     final finalResults = sortedIds.map((id) => allChunks[id]!).toList();
     // --- FIN DE LA MEJORA ---
 
-    return finalResults.take(topK).toList();
+    final out = finalResults.take(topK).toList();
+    _log.info('[PIPE] retrieve final -> ${out.length} chunks: ${_shortIds(out)}');
+    return out;
   }
+
+  /// IDs cortos para trazas (`[PIPE]`).
+  static String _shortIds(List<KnowledgeChunk> chunks) =>
+      chunks.map((c) => c.id.length >= 8 ? c.id.substring(0, 8) : c.id).toList().toString();
 
   /// Realiza la búsqueda semántica pura usando el motor ONNX.
   ///
@@ -140,8 +154,11 @@ class RagService {
       category: category,
     );
 
+    _log.info('[PIPE] onnx: queryDim=${queryEmb.length} '
+        'candidatosFTS=${candidateChunks.length}');
+
     if (candidateChunks.isEmpty) {
-      _log.info('FTS no encontró candidatos para la consulta.');
+      _log.info('[PIPE] onnx: FTS no encontró candidatos para la consulta.');
       return [];
     }
 
@@ -154,12 +171,20 @@ class RagService {
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
+    // Traza de los mejores candidatos: id, dimensión del embedding y score.
+    // Revela mismatch de dimensiones (46 vs 384 -> score 0) o umbral alto.
+    for (final e in scored.take(5)) {
+      _log.fine('[PIPE] onnx cand id=${e.key.id.length >= 8 ? e.key.id.substring(0, 8) : e.key.id} '
+          'dim=${e.key.embedding.length} score=${e.value.toStringAsFixed(3)}');
+    }
+
     final results = scored
         .take(topK)
         .where((e) => e.value > 0.25) // Umbral optimizado para precisión médica
         .map((e) => e.key)
         .toList();
 
+    _log.info('[PIPE] onnx: ${results.length} chunk(s) superaron el umbral 0.25');
     if (results.isEmpty) {
       _log.warning('[RAG] Ningún chunk superó el umbral de similitud (0.25). '
           'La consulta puede ser demasiado genérica o el umbral muy alto.');

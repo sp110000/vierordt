@@ -66,6 +66,9 @@ class LLMEngine {
           'Modelo para intent "$intent" (${targetModelId.name}) no disponible. Usando fallback a ${ModelId.general.name}.');
     }
 
+    _log.info('[PIPE] LLM intent="$intent" modelo=${effectiveId.name} '
+        'ragContext=${ragContext.length} chunk(s)');
+
     // 1. Intentar usar un motor nativo (general o especializado)
     try {
       // getContext se encarga del lazy-loading
@@ -76,6 +79,9 @@ class LLMEngine {
 
       final prompt =
           '<|system|>\n$_systemPrompt\n<|user|>\n$fullMessage\n<|assistant|>\n';
+
+      _log.info('[PIPE] LLM: motor NATIVO ${effectiveId.name}, '
+          'promptLen=${prompt.length}, contextoIncluido=${ragContext.isNotEmpty}');
 
       // Aquí iría la llamada real a llama.cpp usando el 'context' obtenido
       // return _streamFromLlamaCpp(context, prompt);
@@ -93,6 +99,7 @@ class LLMEngine {
     }
 
     // 2. Offline heurístico (siempre disponible)
+    _log.info('[PIPE] LLM: motor HEURÍSTICO (fallback offline)');
     return _offlineDemoStream(userMessage, ragContext);
   }
 
