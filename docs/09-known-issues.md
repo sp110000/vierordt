@@ -17,6 +17,7 @@
 | F7 | ✅ Corregido (PDF copiado a almacenamiento propio + ruta/tamaño persistidos) | (Fase 2) |
 | F8 | ✅ Corregido (contador sincronizado con la BD vía `saveMessage`) | (Fase 2) |
 | Duplicación intención | ✅ Corregido (unificado en `IntentClassifier`) | (Fase 2) |
+| F21 | ✅ Corregido y **verificado a nivel SQL** (siembra atómica en `transaction`) | (Fase 3) |
 | F20 | ✅ Corregido (fuga nativa de `OrtRunOptions`/tensores ONNX; liberación en `try/finally`) | (Fase 3) |
 | F18 | ✅ Corregido y **verificado por ejecución** (sanitización FTS5 + guarda; 6 tests en verde) | (Fase 3) |
 | F19 | ✅ Corregido y **verificado por ejecución** (partición dura sin separadores) | (Fase 3) |
@@ -31,6 +32,7 @@
 
 | ID | Problema | Categoría | Prioridad | Confianza |
 |----|----------|-----------|-----------|:---:|
+| F21 | Siembra de conocimiento no atómica → partial write permanente | Confirmado por ejecución | 🟠 Alta | 8/10 |
 | F20 | `OnnxEmbedder.encode` filtra `OrtRunOptions`/tensores nativos | Confirmado por lectura (API verificada) | 🟠 Alta | 8/10 |
 | F18 | `searchFts` pasa texto sin sanitizar a `MATCH` (crash con `?`, `:`, `*`…) | Confirmado por ejecución | 🔴 Crítica | 9/10 |
 | F19 | `_recursiveSplit` lanza `StateError` con token > `chunkSize` sin separadores | Confirmado por ejecución | 🟢 Baja | 8/10 |
@@ -54,6 +56,18 @@
 ---
 
 ## Detalle
+
+### 🟠 F21 · Siembra de conocimiento no atómica — *Confirmado por ejecución*
+`_seedMedicalKnowledge` insertaba el documento semilla (`chunkCount: 15`) y luego
+sus 15 fragmentos en un bucle sin transacción. Un cierre de la app a mitad dejaba
+el documento en la BD (`docCount > 0`), y como `initialize()` sólo siembra si
+`docCount == 0`, **la semilla nunca se reintentaba**: quedaba un documento que
+declara 15 fragmentos con menos fragmentos reales, de forma permanente.
+- **Corrección:** documento + fragmentos en una única `_db.transaction(...)`;
+  si no se confirma, se revierte entera y la semilla se reintenta completa.
+- **Verificación:** demostrado con SQLite — sin transacción `docCount = 1` tras un
+  corte (bloquea re-siembra); con transacción, el `ROLLBACK` deja `docCount = 0`.
+- **Archivos:** `services/database_service.dart:39-104`.
 
 ### 🟠 F20 · Fuga de recursos nativos en `OnnxEmbedder.encode` — *Confirmado por lectura (API verificada)*
 `encode` construía `OrtRunOptions()` en línea sin liberarlo nunca → fuga nativa en
@@ -197,8 +211,43 @@ bloqueos de UI, fugas de recursos y concurrencia (criterio conservador):
   emparejados y con guarda `mounted`; `AnimationController` y `TextEditingController`
   liberados en `dispose`.
 
+## Auditoría Fase 3 (2.ª ronda) · persistencia, concurrencia, cancelación, datos
+
+Revisión enfocada en persistencia (Drift), concurrencia, cancelación, condiciones
+de carrera, manejo de errores, pérdida de datos y corrupción de BD:
+
+- **Conexión Drift:** `NativeDatabase` de conexión única en el isolate principal →
+  Drift **serializa** todas las sentencias, sin escrituras concurrentes ni
+  corrupción por multi-conexión. `LazyDatabase` abre una sola vez.
+- **Claves foráneas:** hay `.references(...)` pero **no** `PRAGMA foreign_keys=ON`;
+  las cascadas son manuales (`deleteConversation`/`deleteDocument` borran hijos
+  primero). Es coherente y **no debe activarse**: con FK ON, borrar una conversación
+  fallaría por los `AuditLogs` que referencian sus `Messages` (RESTRICT).
+- **Migración v1→v2:** idempotente (`DROP … IF EXISTS` + recreación + reconstrucción
+  del índice); un fallo a mitad no confirma `schemaVersion`, así que se reintenta.
+- **`model_downloader`:** cancelación coopera (flush+close, conserva `.part`);
+  checksum fallido borra el parcial; publicación atómica por `rename`; el 200 que
+  ignora `Range` trunca con `writeOnly`. La reanudación sin checksum es una
+  limitación documentada (no un defecto).
+- **Cancelación de generación:** `resetGeneration`/`onCancel` limpian estado; una
+  respuesta a medias cancelada no se persiste (comportamiento esperado).
+- **`InsertMode.replace`** en mensajes/auditoría evita duplicados por reintento; el
+  contador se recomputa con `COUNT(*)` (autoritativo).
+
 ## Deuda técnica menor (observaciones, no bugs)
 
+- **Importación de PDF no transaccional:** `pickAndProcessDocument` inserta el
+  documento y luego cada fragmento con `saveChunk` (que **recomputa** `chunkCount`
+  con `COUNT(*)`). Un corte a mitad deja una importación parcial pero **coherente**
+  (el contador refleja los fragmentos reales), no un desajuste como F21. No se
+  envuelve en transacción a propósito: el bucle llama a `encodeText` (inferencia
+  ONNX), y mantener abierta una transacción durante inferencias largas bloquearía
+  todas las lecturas de BD (peor que el síntoma). Se deja como está.
+- **`deleteDocument` borra el fichero físico antes que las filas de BD:** si el
+  borrado en BD fallara, el PDF ya no estaría pero el documento seguiría listado
+  (apuntando a un fichero inexistente, que la siguiente llamada maneja con
+  `file.exists()`). Baja probabilidad; no altera datos clínicos. Observado, no
+  corregido (evitar refactor de código que funciona).
 - **`.firebaserc` inerte:** el repo incluye `.firebaserc` (proyecto `vierordt`),
   pero **no hay integración real de Firebase** (sin `firebase_core` ni otras deps
   en `pubspec.yaml`, sin `google-services.json`, `firebase.json` ni

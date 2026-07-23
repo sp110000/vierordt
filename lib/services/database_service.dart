@@ -41,15 +41,6 @@ class DatabaseService {
     final docId = uuid.v4();
     final now = DateTime.now();
 
-    await _db.knowledgeDao.insertDocument(drift.DocumentEntry(
-      id: docId,
-      name: 'Guía de Atención Primaria Rural',
-      path: 'internal://seed',
-      chunkCount: 15,
-      addedAt: now,
-      sizeKb: 128,
-    ));
-
     final medicalChunks = [
       // Contenido de los chunks... (se mantiene igual)
       'TRAUMA Y EMERGENCIAS: En trauma mayor, aplicar protocolo ABCDE. Airway: mantener vía aérea permeable, usar maniobra frente-mentón o tracción mandibular si hay sospecha de lesión cervical. Breathing: evaluar ventilación, buscar neumotórax a tensión (desviación traqueal, ausencia unilateral de murmullo vesicular). Circulation: control de hemorragias externas con presión directa, acceso venoso periférico 2 vías de grueso calibre.',
@@ -69,23 +60,40 @@ class DatabaseService {
       'FIEBRE EN PEDIATRÍA: <3 meses: hospitalización y estudio completo siempre. 3-36 meses sin foco: evaluar riesgo alto/bajo con criterios Rochester. Antipiréticos: paracetamol 15mg/kg c/6h o ibuprofeno 10mg/kg c/8h (>6m). Señales alarma: petequias/púrpura (meningococcemia), rigidez nucal, fontanela abombada, decaimiento extremo, fiebre >5 días sin foco.',
     ];
 
-    for (int i = 0; i < medicalChunks.length; i++) {
-      final chunkId = uuid.v4();
-      final emb = generateEmbedding(medicalChunks[i]);
-      final category = IntentClassifier.classify(medicalChunks[i]);
-      await _db
-          .into(_db.knowledgeChunks)
-          .insert(drift.KnowledgeChunksCompanion.insert(
-            id: chunkId,
-            documentId: docId,
-            documentName: 'Guía de Atención Primaria Rural',
-            content: medicalChunks[i],
-            chunkIndex: i,
-            embedding: jsonEncode(emb),
-            categoria: Value(category),
-            metadata: const Value(null), // Usar Value() para campos nulos
-          ));
-    }
+    // Semilla ATÓMICA: documento + 15 fragmentos en una sola transacción.
+    // Si la app se cierra a mitad, la transacción no se confirma y `docCount`
+    // sigue en 0, por lo que la semilla se reintenta COMPLETA en el próximo
+    // arranque. Antes el documento se insertaba primero (chunkCount=15) y un
+    // cierre a mitad dejaba un documento con menos fragmentos reales que nunca
+    // se reparaba (docCount>0 impedía volver a sembrar).
+    await _db.transaction(() async {
+      await _db.knowledgeDao.insertDocument(drift.DocumentEntry(
+        id: docId,
+        name: 'Guía de Atención Primaria Rural',
+        path: 'internal://seed',
+        chunkCount: 15,
+        addedAt: now,
+        sizeKb: 128,
+      ));
+
+      for (int i = 0; i < medicalChunks.length; i++) {
+        final chunkId = uuid.v4();
+        final emb = generateEmbedding(medicalChunks[i]);
+        final category = IntentClassifier.classify(medicalChunks[i]);
+        await _db
+            .into(_db.knowledgeChunks)
+            .insert(drift.KnowledgeChunksCompanion.insert(
+              id: chunkId,
+              documentId: docId,
+              documentName: 'Guía de Atención Primaria Rural',
+              content: medicalChunks[i],
+              chunkIndex: i,
+              embedding: jsonEncode(emb),
+              categoria: Value(category),
+              metadata: const Value(null), // Usar Value() para campos nulos
+            ));
+      }
+    });
   }
 
   /// TF-IDF embedding sobre términos médicos clave.

@@ -23,6 +23,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **Siembra de conocimiento no atómica (F21, Fase 3):** `_seedMedicalKnowledge`
+  insertaba el documento semilla (`chunkCount: 15`) y luego sus 15 fragmentos en
+  un bucle **sin transacción**. Si la app se cerraba a mitad, el documento
+  quedaba insertado (`docCount > 0`), por lo que en el siguiente arranque la
+  comprobación `docCount == 0` **impedía volver a sembrar**: la base quedaba
+  permanentemente con un documento que declara 15 fragmentos pero con menos
+  fragmentos reales, sin reparación posible. Ahora la inserción de documento +
+  fragmentos va en una única `transaction`: si no se confirma, se revierte
+  entera y la semilla se reintenta completa. Verificado a nivel de motor SQLite
+  (rollback → `docCount = 0`). Sin cambios de comportamiento en el caso normal.
 - **Fuga de memoria nativa en embeddings ONNX (F20, Fase 3):**
   `OnnxEmbedder.encode` creaba un `OrtRunOptions()` en línea que **nunca se
   liberaba** (fuga nativa en **cada** llamada: cada consulta RAG y cada fragmento
