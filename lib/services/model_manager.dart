@@ -541,12 +541,24 @@ class ModelManager extends ChangeNotifier {
 
 /// Adaptador de `fllama` a la interfaz [InferenceEngine] del coordinador.
 class _FllamaEngine implements InferenceEngine {
+  /// Tope de tokens por respuesta. 2048 hacía que TinyLlama generase respuestas
+  /// larguísimas en el teléfono (la respuesta se muestra de una vez, así que el
+  /// usuario esperaba toda la generación). Un tope de 512 —el *system prompt* ya
+  /// pide respuestas concisas— reduce drásticamente la latencia sin recortar una
+  /// respuesta clínica normal.
+  static const int _maxResponseTokens = 512;
+
+  /// Secuencias de fin de turno: cortan la generación en cuanto el modelo cierra
+  /// su respuesta (o intenta abrir un turno nuevo), evitando divagaciones.
+  static const List<String> _stopSequences = ['</s>', '<|user|>', '<|system|>'];
+
   @override
   Future<String?> complete(double contextId, String prompt) async {
     final result = await Fllama.instance()?.completion(
       contextId,
       prompt: prompt,
-      nPredict: 2048,
+      nPredict: _maxResponseTokens,
+      stop: _stopSequences,
     );
     return result?['text'] as String?;
   }

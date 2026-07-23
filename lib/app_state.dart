@@ -40,6 +40,15 @@ class AppState extends ChangeNotifier {
   /// Indica si hay un proceso de generación o carga en curso.
   bool isLoading = false;
 
+  /// Indica si hay una importación de documento en curso (feedback en UI).
+  bool isImportingDocument = false;
+
+  /// Texto de la fase de importación actual (p. ej. "Extrayendo texto…").
+  String importStatus = '';
+
+  /// Progreso de indexación 0..1 (`null` = fase indeterminada, sin barra).
+  double? importProgress;
+
   /// Intención detectada para la consulta actual, visible para la UI.
   String? currentIntent;
 
@@ -123,6 +132,9 @@ class AppState extends ChangeNotifier {
       }
 
       onStart?.call();
+      // Feedback inmediato: el usuario ve que su documento se está subiendo.
+      _updateImport(importing: true, status: 'Guardando documento…');
+
       final picked = File(result.files.single.path!);
       final fileName = result.files.single.name;
 
@@ -133,6 +145,7 @@ class AppState extends ChangeNotifier {
       final sizeKb = (await storedFile.length() / 1024).round();
 
       // 2. Extraer fragmentos del PDF ya almacenado.
+      _updateImport(status: 'Extrayendo texto del documento…');
       final processingResult =
           await PDFProcessor.processFile(storedFile, fileName);
 
@@ -150,13 +163,20 @@ class AppState extends ChangeNotifier {
       final doc = await DatabaseService.instance
           .createDocument(fileName, path: storedFile.path, sizeKb: sizeKb);
 
-      // 4. Generar embeddings e indexar cada fragmento.
-      for (var chunk in processingResult.chunks) {
+      // 4. Generar embeddings e indexar cada fragmento (con progreso).
+      final total = processingResult.chunks.length;
+      _updateImport(status: 'Indexando fragmentos…', progress: 0);
+      for (var i = 0; i < total; i++) {
+        final chunk = processingResult.chunks[i];
         final embedding = await RagService.instance.encodeText(chunk.content);
         await DatabaseService.instance.saveChunk(chunk.copyWith(
           documentId: doc.id,
           embedding: embedding,
         ));
+        _updateImport(
+          status: 'Indexando fragmentos ${i + 1}/$total…',
+          progress: (i + 1) / total,
+        );
       }
 
       await loadDocuments();
@@ -166,8 +186,17 @@ class AppState extends ChangeNotifier {
       await _safeDeleteFile(storedFile);
       onError?.call(errorMsg);
     } finally {
+      _updateImport(importing: false, status: '', progress: null);
       onFinish?.call();
     }
+  }
+
+  /// Actualiza el estado de importación y notifica a la UI.
+  void _updateImport({bool? importing, String? status, double? progress}) {
+    if (importing != null) isImportingDocument = importing;
+    if (status != null) importStatus = status;
+    importProgress = progress; // null en fases indeterminadas
+    notifyListeners();
   }
 
   /// Directorio propio de la app para los PDFs importados (crea si no existe).

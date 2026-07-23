@@ -8,6 +8,13 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
+- **Feedback de importación de PDF (UX):** al subir un documento ahora se muestra
+  un overlay con el estado en tiempo real ("Guardando…", "Extrayendo texto…",
+  "Indexando fragmentos N/M… %") y una barra de progreso, en vez de quedarse la
+  pantalla estática sin indicación. Nuevo estado observable en `AppState`
+  (`isImportingDocument`/`importStatus`/`importProgress`), actualizado por fases
+  en `pickAndProcessDocument`; el FAB de "Añadir PDF" se deshabilita y muestra
+  "Procesando…" durante la carga.
 - **Herramientas clínicas offline (Fase 4B):** nueva pestaña "Herramientas" con
   calculadoras **deterministas e independientes del LLM** (sin AppState, Drift,
   RAG ni red): **calculadora de dosis** por peso (genérica: el profesional aporta
@@ -53,6 +60,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **Latencia de respuesta (rendimiento):** las respuestas tardaban mucho porque
+  `generateStream` usaba `nPredict: 2048` — TinyLlama generaba hasta 2048 tokens
+  y, al mostrarse la respuesta de una sola vez, el usuario esperaba **toda** la
+  generación. Se baja el tope a **512 tokens** (`_FllamaEngine._maxResponseTokens`;
+  el *system prompt* ya pide concisión) y se añaden **secuencias de parada**
+  (`</s>`, `<|user|>`, `<|system|>`) para cortar en el fin de turno. Reduce
+  drásticamente la espera sin recortar una respuesta clínica normal (tope
+  ajustable en una constante).
 - **`context is busy` en el motor de inferencia (BUG 2, Fase RAG-1):** cada
   contexto de llama.cpp admite **una sola** `completion` a la vez (`FLlama.kt`
   lanza `Exception("Context is busy")` si `isPredicting`), y la generación nativa

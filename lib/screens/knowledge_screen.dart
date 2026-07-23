@@ -24,88 +24,147 @@ class KnowledgeScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListenableBuilder(
-        listenable: state,
-        builder: (context, _) {
-          if (state.isLoading && state.documents.isEmpty) {
-            return const Center(
-                child: CircularProgressIndicator(color: AppColors.teal));
-          }
-
-          if (state.documents.isEmpty) {
-            return const Center(
-              child: Text(
-                'No hay PDFs adicionales cargados.',
-                style: TextStyle(color: AppColors.textMuted),
-              ),
-            );
-          }
-
-          return ListView.builder(
-            itemCount: state.documents.length,
-            padding: const EdgeInsets.all(16),
-            itemBuilder: (context, index) {
-              final doc = state.documents[index];
-              // Impedimos borrar la guía base interna para no romper el RAG mínimo
-              final isInternal = doc.path.startsWith('internal://');
-
-              return Card(
-                color: AppColors.surface,
-                margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                child: ListTile(
-                  leading: Icon(Icons.picture_as_pdf_rounded,
-                      color: isInternal ? AppColors.textMuted : AppColors.teal),
-                  title: Text(
-                    doc.name,
-                    style: const TextStyle(
-                        color: AppColors.text, fontWeight: FontWeight.bold),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    '${doc.chunkCount} fragmentos • ${doc.sizeKb} KB',
-                    style: const TextStyle(
-                        color: AppColors.textMuted, fontSize: 12),
-                  ),
-                  trailing: isInternal
-                      ? const Icon(Icons.lock_outline_rounded,
-                          color: AppColors.textMuted, size: 18)
-                      : IconButton(
-                          icon: const Icon(Icons.delete_sweep_rounded,
-                              color: AppColors.danger),
-                          onPressed: () => _confirmDelete(context, doc),
-                        ),
-                ),
-              );
-            },
-          );
-        },
+      body: Stack(
+        children: [
+          _buildList(state),
+          // Overlay de importación: feedback claro mientras se sube/indexa.
+          if (state.isImportingDocument) _buildImportOverlay(state),
+        ],
       ),
-      floatingActionButton: ListenableBuilder(
-        listenable: state,
-        builder: (context, _) {
-          return FloatingActionButton.extended(
-            onPressed:
-                state.isLoading ? null : () => state.pickAndProcessDocument(),
-            backgroundColor:
-                state.isLoading ? AppColors.textMuted : AppColors.teal,
-            icon: state.isLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.add_rounded, color: Colors.white),
-            label: Text(
-              state.isLoading ? 'Procesando...' : 'Añadir PDF',
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: state.isImportingDocument
+            ? null
+            : () => state.pickAndProcessDocument(),
+        backgroundColor:
+            state.isImportingDocument ? AppColors.textMuted : AppColors.teal,
+        icon: state.isImportingDocument
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Colors.white),
+              )
+            : const Icon(Icons.add_rounded, color: Colors.white),
+        label: Text(
+          state.isImportingDocument ? 'Procesando…' : 'Añadir PDF',
+          style:
+              const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(AppState state) {
+    if (state.isLoading && state.documents.isEmpty) {
+      return const Center(
+          child: CircularProgressIndicator(color: AppColors.teal));
+    }
+
+    if (state.documents.isEmpty) {
+      return const Center(
+        child: Text(
+          'No hay PDFs adicionales cargados.',
+          style: TextStyle(color: AppColors.textMuted),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: state.documents.length,
+      padding: const EdgeInsets.all(16),
+      itemBuilder: (context, index) {
+        final doc = state.documents[index];
+        // Impedimos borrar la guía base interna para no romper el RAG mínimo
+        final isInternal = doc.path.startsWith('internal://');
+
+        return Card(
+          color: AppColors.surface,
+          margin: const EdgeInsets.only(bottom: 12),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: ListTile(
+            leading: Icon(Icons.picture_as_pdf_rounded,
+                color: isInternal ? AppColors.textMuted : AppColors.teal),
+            title: Text(
+              doc.name,
               style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.bold),
+                  color: AppColors.text, fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          );
-        },
+            subtitle: Text(
+              '${doc.chunkCount} fragmentos • ${doc.sizeKb} KB',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+            trailing: isInternal
+                ? const Icon(Icons.lock_outline_rounded,
+                    color: AppColors.textMuted, size: 18)
+                : IconButton(
+                    icon: const Icon(Icons.delete_sweep_rounded,
+                        color: AppColors.danger),
+                    onPressed: () => _confirmDelete(context, doc),
+                  ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Overlay modal con el progreso de importación del documento.
+  Widget _buildImportOverlay(AppState state) {
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.55),
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 40),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.divider),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_upload_rounded,
+                    color: AppColors.teal, size: 40),
+                const SizedBox(height: 14),
+                const Text('Subiendo documento',
+                    style: TextStyle(
+                        color: AppColors.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text(
+                  state.importStatus,
+                  textAlign: TextAlign.center,
+                  style:
+                      const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: state.importProgress, // null = indeterminado
+                    minHeight: 6,
+                    backgroundColor: AppColors.surface2,
+                    valueColor: const AlwaysStoppedAnimation(AppColors.teal),
+                  ),
+                ),
+                if (state.importProgress != null) ...[
+                  const SizedBox(height: 8),
+                  Text('${(state.importProgress! * 100).round()}%',
+                      style: const TextStyle(
+                          color: AppColors.textMuted, fontSize: 12)),
+                ],
+                const SizedBox(height: 6),
+                const Text('No cierres la app mientras se procesa.',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
