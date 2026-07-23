@@ -23,6 +23,22 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **Búsqueda FTS5 / RAG (F18, Fase 3):** `searchFts` construía la expresión
+  `MATCH` uniendo el texto del usuario sin sanitizar, por lo que una pregunta
+  clínica normal (terminada en `?`, o con `:` `*` `"`, o las palabras
+  `AND/OR/NOT`) lanzaba `SqliteException: fts5: syntax error`. La excepción se
+  propagaba hasta el `catch` general de `sendMessage`, que reseteaba el estado
+  **sin respuesta ni aviso** al usuario. Ahora `buildFtsMatchQuery`
+  (`services/database/fts_query.dart`) entrecomilla cada término como frase FTS5
+  (escapando comillas internas) y `searchFts` añade una guarda `try/catch` que
+  degrada a "sin candidatos". Se preserva la semántica AND. Verificado contra el
+  motor FTS5 real y con `test/fts_query_test.dart` (6 casos en verde).
+- **Chunking de PDF (F19, Fase 3):** `_recursiveSplit` lanzaba
+  `StateError: No element` (`separators.first` sobre lista vacía) cuando un token
+  superaba `chunkSize` sin ningún separador (cadena larga sin espacios),
+  abortando el procesado completo del PDF. Se añade una partición dura por tamaño
+  cuando no quedan separadores. El chunking normal no cambia. Reproducido y
+  verificado en Dart.
 - **RAG semántico (F5, F14):** al activar ONNX, `AppState` re-indexa en segundo
   plano los fragmentos con embeddings legacy (46-dim TF-IDF) a 384-dim
   (`migrateEmbeddings`, idempotente). Antes la semilla puntuaba 0 en la rama

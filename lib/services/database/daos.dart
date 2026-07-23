@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 import 'database.dart';
 import 'tables.dart';
+import 'fts_query.dart';
 
 part 'daos.g.dart';
 
@@ -45,6 +47,8 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase>
     with _$KnowledgeDaoMixin {
   KnowledgeDao(super.db);
 
+  static final _log = Logger('KnowledgeDao');
+
   Future<List<DocumentEntry>> getAllDocuments() => (select(documents)
         ..orderBy([
           (t) => OrderingTerm(expression: t.addedAt, mode: OrderingMode.desc)
@@ -66,22 +70,31 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase>
   /// La tabla FTS indexa por el `rowid` ENTERO de knowledge_chunks, por lo que
   /// se hace un JOIN para recuperar el `id` textual que consume el resto de la app.
   Future<List<String>> searchFts(String query) async {
-    // Construimos una consulta FTS5 segura.
-    // El query se formatea para que busque todas las palabras (AND).
-    final formattedQuery =
-        query.split(' ').where((s) => s.isNotEmpty).join(' AND ');
+    // Construimos una consulta FTS5 segura: cada término se entrecomilla como
+    // frase (ver `buildFtsMatchQuery`) para que la puntuación y los operadores
+    // de FTS5 no rompan la sintaxis del MATCH.
+    final formattedQuery = buildFtsMatchQuery(query);
     if (formattedQuery.isEmpty) return [];
 
-    final result = await customSelect(
-      'SELECT kc.id AS id '
-      'FROM knowledge_chunks_fts '
-      'JOIN knowledge_chunks kc ON kc.rowid = knowledge_chunks_fts.rowid '
-      'WHERE knowledge_chunks_fts MATCH ? '
-      'ORDER BY knowledge_chunks_fts.rank',
-      variables: [Variable.withString(formattedQuery)],
-      readsFrom: {knowledgeChunks},
-    ).get();
-    return result.map((row) => row.read<String>('id')).toList();
+    try {
+      final result = await customSelect(
+        'SELECT kc.id AS id '
+        'FROM knowledge_chunks_fts '
+        'JOIN knowledge_chunks kc ON kc.rowid = knowledge_chunks_fts.rowid '
+        'WHERE knowledge_chunks_fts MATCH ? '
+        'ORDER BY knowledge_chunks_fts.rank',
+        variables: [Variable.withString(formattedQuery)],
+        readsFrom: {knowledgeChunks},
+      ).get();
+      return result.map((row) => row.read<String>('id')).toList();
+    } on Exception catch (e, stackTrace) {
+      // Defensa en profundidad: ante cualquier fallo de FTS5, degradamos a
+      // "sin candidatos" en lugar de romper la recuperación RAG (que dejaba la
+      // consulta del usuario sin respuesta ni aviso).
+      _log.warning('Búsqueda FTS5 falló; se devuelve lista vacía.', e,
+          stackTrace);
+      return [];
+    }
   }
 }
 

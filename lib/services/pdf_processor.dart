@@ -283,6 +283,18 @@ class PDFProcessor {
       return [text];
     }
 
+    // 1b. Sin más separadores disponibles pero el texto sigue excediendo el
+    //     límite (p. ej. un token larguísimo sin espacios): partimos de forma
+    //     dura por tamaño. Evita `StateError: No element` en `separators.first`.
+    if (separators.isEmpty) {
+      final pieces = <String>[];
+      for (var start = 0; start < text.length; start += chunkSize) {
+        final end = start + chunkSize;
+        pieces.add(text.substring(start, end < text.length ? end : text.length));
+      }
+      return pieces;
+    }
+
     // 2. Encontrar el mejor separador para este nivel de recursión.
     final separator = separators.first;
     final nextSeparators =

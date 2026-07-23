@@ -102,7 +102,12 @@ FROM knowledge_chunks_fts
 JOIN knowledge_chunks kc ON kc.rowid = knowledge_chunks_fts.rowid
 WHERE knowledge_chunks_fts MATCH ? ORDER BY knowledge_chunks_fts.rank
 ```
-El query se transforma uniendo palabras con `AND`.
+El query se sanitiza con `buildFtsMatchQuery` (`services/database/fts_query.dart`):
+cada palabra se entrecomilla como frase FTS5 (escapando comillas internas) y se
+unen con `AND`. Esto evita que la puntuación u operadores de FTS5 (`?`, `:`, `*`,
+`AND/OR/NOT`…) rompan la sintaxis del `MATCH` (ver **F18** en
+`docs/09-known-issues.md`). Además `searchFts` degrada a lista vacía ante
+cualquier fallo del motor FTS5 en vez de propagar la excepción.
 
 ## Embeddings y similitud
 

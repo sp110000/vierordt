@@ -17,6 +17,8 @@
 | F7 | ✅ Corregido (PDF copiado a almacenamiento propio + ruta/tamaño persistidos) | (Fase 2) |
 | F8 | ✅ Corregido (contador sincronizado con la BD vía `saveMessage`) | (Fase 2) |
 | Duplicación intención | ✅ Corregido (unificado en `IntentClassifier`) | (Fase 2) |
+| F18 | ✅ Corregido y **verificado por ejecución** (sanitización FTS5 + guarda; 6 tests en verde) | (Fase 3) |
+| F19 | ✅ Corregido y **verificado por ejecución** (partición dura sin separadores) | (Fase 3) |
 | F3 | ✅ Corregido (assert eliminado) | `fac9773` |
 | F10 | ✅ Corregido (receiver eliminado del manifest) | `c715ea7` |
 | F11 | ✅ Corregido (2 archivos + 5 métodos + 2 deps eliminados) | `c715ea7`, `9eecdc4`, `83040e6` |
@@ -28,6 +30,8 @@
 
 | ID | Problema | Categoría | Prioridad | Confianza |
 |----|----------|-----------|-----------|:---:|
+| F18 | `searchFts` pasa texto sin sanitizar a `MATCH` (crash con `?`, `:`, `*`…) | Confirmado por ejecución | 🔴 Crítica | 9/10 |
+| F19 | `_recursiveSplit` lanza `StateError` con token > `chunkSize` sin separadores | Confirmado por ejecución | 🟢 Baja | 8/10 |
 | F1 | FTS5 recibe UUID de texto en `rowid` (entero) | Muy probable (requiere ejecución) | 🔴 Crítica | 8/10 |
 | F2 | Auto-descarga del modelo general → URL inexistente | Muy probable (requiere ejecución) | 🔴 Crítica | 7/10 |
 | F6 | Tokenizer WordPiece (`##`) vs vocab SentencePiece (`▁`) | Confirmado por lectura + datos | 🔴 Crítica | 9/10 |
@@ -48,6 +52,30 @@
 ---
 
 ## Detalle
+
+### 🔴 F18 · `searchFts` construye el `MATCH` sin sanitizar — *Confirmado por ejecución*
+`searchFts` unía los términos del usuario con ` AND ` y los pasaba tal cual a
+`knowledge_chunks_fts MATCH ?`. Los caracteres con significado especial en FTS5
+(`?`, `:`, `*`, `"`, `(`, `AND/OR/NOT`…) rompen la sintaxis: una pregunta clínica
+habitual (`¿… sepsis?`) lanza `SqliteException: fts5: syntax error near "?"`. Esa
+excepción se propagaba por `retrieve` → `sendMessage`, donde el `catch` general
+reseteaba el estado **sin respuesta ni aviso** (el usuario escribía y "no pasaba
+nada"). Verificado a nivel de motor SQLite/FTS5 con consultas reales.
+- **Corrección:** `buildFtsMatchQuery` entrecomilla cada término como frase
+  (escapando comillas internas) y `searchFts` añade una guarda `try/catch` que
+  degrada a "sin candidatos". La semántica AND se preserva.
+- **Archivos:** `services/database/fts_query.dart` (nuevo),
+  `services/database/daos.dart:68-96`. Tests: `test/fts_query_test.dart` (6, en verde).
+
+### 🟢 F19 · `_recursiveSplit` lanza `StateError` — *Confirmado por ejecución*
+Al recurrir hasta el último separador (`" "`), `nextSeparators` queda vacío; si un
+token seguía superando `chunkSize` (p. ej. una cadena larguísima sin espacios), la
+llamada recursiva ejecutaba `separators.first` sobre una lista vacía →
+`StateError: No element`. El `catch` de `processFile` lo convertía en un error
+genérico que abortaba **todo** el PDF. Reproducido y corregido en Dart.
+- **Corrección:** guarda `if (separators.isEmpty)` que parte el texto de forma dura
+  por tamaño. El chunking normal no cambia.
+- **Archivos:** `services/pdf_processor.dart:281-297`.
 
 ### 🔴 F1 · FTS5 `rowid` recibe un UUID de texto — *Muy probable (requiere ejecución)*
 Los triggers insertan `new.id` (UUID de texto) en el `rowid` (entero) de `knowledge_chunks_fts`. SQLite exige `rowid` entero → un UUID provoca `datatype mismatch`, lo que abortaría el `INSERT` en `knowledge_chunks` (semilla y PDFs). Además `searchFts` lee `row.read<String>('rowid')` sobre columna entera.
@@ -130,3 +158,17 @@ El fichero es un **puntero Git LFS** (`size 470852069`); los 134 B son un artefa
 - `MarkdownBody` se re-parsea en cada token durante el streaming (`message_bubble.dart:51`).
 - Embeddings/inferencia y coseno corren en el **isolate principal** (posible jank con PDFs grandes).
 - Doble suscripción (`watch` + `ListenableBuilder`/`addListener`) en varias pantallas.
+
+## Deuda técnica menor (observaciones, no bugs)
+
+- **`.firebaserc` inerte:** el repo incluye `.firebaserc` (proyecto `vierordt`),
+  pero **no hay integración real de Firebase** (sin `firebase_core` ni otras deps
+  en `pubspec.yaml`, sin `google-services.json`, `firebase.json` ni
+  `firebase_options.dart`, sin uso en `lib/`). Es configuración huérfana; siendo
+  la app offline por diseño, puede eliminarse sin efecto, pero se deja intacta a
+  la espera de confirmación del propietario.
+- **Recall de FTS con AND:** `searchFts` exige que **todas** las palabras (incluidas
+  vacías como "de/el/la") aparezcan en el fragmento; en preguntas largas esto puede
+  devolver 0 candidatos. No es un crash y es comportamiento previo (precisión sobre
+  cobertura); cambiarlo a OR afectaría la calidad clínica de la recuperación, así
+  que se deja como decisión de *tuning* pendiente.
