@@ -4,8 +4,8 @@
 // con fallback transparente a TF-IDF si ONNX no está disponible.
 //
 // Cambios respecto a v1.2:
-//   - OnnxEmbedder.encode() reemplaza DatabaseService.generateEmbedding()
-//     cuando ONNX está inicializado.
+//   - La rama léxica usa FTS5/BM25 (sin vocabulario fijo); la semántica usa
+//     OnnxEmbedder.encode() cuando ONNX está inicializado.
 //   - retrieve() usa el embedder correcto según disponibilidad.
 //   - database_service.dart NO fue modificado: sigue usando TF-IDF (46 dims)
 //     para embeddings legacy ya almacenados. Los nuevos chunks insertados
@@ -200,7 +200,11 @@ class RagService {
     if (_onnxReady) {
       return OnnxEmbedder.instance.encode(text);
     }
-    return DatabaseService.generateEmbedding(text); // TF-IDF fallback
+    // Sin ONNX no hay embedding semántico. Se almacena vacío: la recuperación
+    // léxica (FTS5/BM25) ya cubre estos chunks, y `migrateEmbeddings` rellena el
+    // vector 384-dim cuando el motor semántico se active. (Se elimina el antiguo
+    // TF-IDF de vocabulario fijo, que devolvía ceros para términos no listados.)
+    return const <double>[];
   }
 
   // ─── Migración ───────────────────────────────────────────────

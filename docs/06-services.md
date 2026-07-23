@@ -12,7 +12,9 @@
 | `OnnxTokenizer` | Singleton (`.instance` / `create()`) | `onnx_tokenizer.dart` |
 | `UnigramTokenizer` | Clase Dart puro (sin Flutter) | `unigram_tokenizer.dart` |
 | `IntentClassifier` | Clasificación de intención/categoría (fuente única, Dart puro) | `intent_classifier.dart` |
-| `TfidfEmbedder` / `VectorMath` | Embedding TF-IDF de respaldo + coseno (Dart puro) | `tfidf_embedder.dart` |
+| `VectorMath` | Similitud de coseno (rama semántica ONNX, Dart puro) | `vector_math.dart` |
+| `orderByIds` | Preserva el orden BM25 al cargar chunks (Dart puro) | `ranking_util.dart` |
+| `buildFtsMatchQuery` | Construye el `MATCH` de FTS5 (`OR` + sanitización) | `database/fts_query.dart` |
 | `ModelManager` | Singleton + `ChangeNotifier` | `model_manager.dart` |
 | `ModelDownloader` | Descarga reanudable + checksum | `model_downloader.dart` |
 | `LLMEngine` | Clase con miembros `static` | `llm_engine.dart` |
@@ -26,7 +28,7 @@ Fachada sobre Drift. Métodos principales:
 - Mensajes: `getMessages`, `saveMessage`, `saveAuditLog`.
 - Conocimiento: `searchRelevantChunks`, `searchCandidateChunksFTS`, `getDocuments`, `createDocument`, `saveChunk`, `getAllChunks`, `updateChunkEmbedding`, `deleteDocument`.
 - Citas (Fase 4A): `getMessageCitations(messageId)` → `List<SourceCitation>` reutilizando `AuditLogs.ragChunksIds` + `knowledge_chunks` (sin duplicar datos; ver `citation_util.dart` para la lógica pura de parseo/orden).
-- Estáticos: `generateEmbedding` (TF-IDF 46-dim), `cosineSimilarity`.
+- Recuperación léxica **BM25** (`searchRelevantChunks`, `searchCandidateChunksFTS` vía FTS5); estático `cosineSimilarity` (rama semántica). *(Se eliminó `generateEmbedding`/TF-IDF de vocabulario fijo — fase RAG-1.)*
 - `initialize` + `_seedMedicalKnowledge` (semilla de 15 fragmentos).
 
 ### `RagService`

@@ -53,6 +53,29 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **Recuperación léxica sin vocabulario fijo — BM25 (Fase RAG-1):** se **eliminó
+  por completo** `TfidfEmbedder`, que usaba un **vocabulario codificado de 46
+  términos**. Cualquier consulta fuera de esa lista (VIH, diabetes, tuberculosis,
+  lupus, EPOC…) generaba un vector **todo-ceros** → coseno 0 → recuperación
+  vacía → el modelo alucinaba y no aparecían citas. Ahora la rama léxica usa el
+  **ranking BM25 nativo de FTS5** (`ORDER BY rank`) con expansión `OR` entre
+  términos: funciona con **cualquier palabra/idioma/especialidad** presente en
+  los documentos importados, offline, sin listas, y escala a miles de chunks
+  (BM25 se auto-ajusta al corpus por IDF). Cambios: `searchRelevantChunks`
+  reescrito a BM25 (sin coseno TF-IDF ni umbral); `buildFtsMatchQuery` pasa de
+  `AND` a `OR`; `encodeText` y la siembra guardan embedding vacío cuando ONNX no
+  está (la rama semántica los omite y `migrateEmbeddings` los rellena al
+  activarse ONNX); `VectorMath` movido a `vector_math.dart`; nuevo `orderByIds`
+  (`ranking_util.dart`) para preservar el orden BM25.
+  **Evidencia:** demostrado contra el motor FTS5 real con corpus de 305 chunks
+  (VIH/lupus/tuberculosis/diabetes out-of-vocab + semilla → chunk correcto en
+  #1); el mis-rank en corpus diminutos es un artefacto de IDF que desaparece al
+  escalar (posición de tuberculosis 2→1→1 con 2/52/302 chunks). Tests puros:
+  `vector_math_test`, `ranking_util_test`, `fts_query_test` (OR).
+- **Observabilidad del pipeline de IA (Fase RAG-1):** los logs del paquete
+  `logging` **nunca se enrutaban** (sin `Logger.root.onRecord`): todo se
+  descartaba. Se añade bootstrap en `main()` (`Level.ALL` en debug) + trazado
+  `[PIPE]` en cada etapa (retrieve/FTS/BM25/ONNX/LLM/audit).
 - **Siembra de conocimiento no atómica (F21, Fase 3):** `_seedMedicalKnowledge`
   insertaba el documento semilla (`chunkCount: 15`) y luego sus 15 fragmentos en
   un bucle **sin transacción**. Si la app se cerraba a mitad, el documento

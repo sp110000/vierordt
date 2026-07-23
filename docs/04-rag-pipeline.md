@@ -7,9 +7,19 @@
 El RAG combina **dos motores de recuperación** y los fusiona con **Reciprocal Rank Fusion (RRF)**:
 
 1. **Semántico** — embeddings ONNX (MiniLM, 384-dim) + similitud coseno.
-2. **Léxico** — FTS5 + embeddings TF-IDF (46-dim) + coseno.
+2. **Léxico** — **FTS5 con ranking BM25** (`ORDER BY rank`), sin vocabulario codificado.
 
-Si ONNX no está disponible, el sistema cae de forma transparente a la ruta léxica/TF-IDF (`rag_service.dart:73-77`).
+Si ONNX no está disponible, el sistema cae de forma transparente a la ruta
+**léxica BM25** (`rag_service.dart`), que **funciona con cualquier término** que
+aparezca en los documentos importados (BM25 pondera cada palabra por su rareza en
+el corpus / IDF). La consulta se expande con `OR` entre términos y BM25 decide la
+relevancia.
+
+> **Histórico:** hasta la fase RAG-1 la rama léxica usaba un embedding **TF-IDF de
+> vocabulario fijo (46 términos médicos)**; cualquier consulta fuera de esa lista
+> (VIH, diabetes, tuberculosis, lupus…) producía un vector todo-ceros → coseno 0 →
+> recuperación vacía → alucinación y sin citas. Se **eliminó** por completo y se
+> sustituyó por BM25. Ver `CHANGELOG.md` y `docs/09-known-issues.md`.
 
 ## Componentes
 
@@ -19,7 +29,9 @@ Si ONNX no está disponible, el sistema cae de forma transparente a la ruta léx
 | `OnnxEmbedder` | Texto → vector 384-dim (mean pooling + L2) | `onnx_embedder.dart` |
 | `OnnxTokenizer` | Carga el asset y delega en el tokenizer | `onnx_tokenizer.dart` |
 | `UnigramTokenizer` | Tokenización **SentencePiece/Unigram** en Dart (Viterbi + NFKC) | `unigram_tokenizer.dart` |
-| `DatabaseService` | FTS5, TF-IDF (46-dim), coseno | `database_service.dart` |
+| `DatabaseService` | Recuperación léxica **BM25** (FTS5) + coseno semántico | `database_service.dart` |
+| `VectorMath` | Similitud de coseno (rama semántica) | `vector_math.dart` |
+| `orderByIds` | Preserva el orden BM25 al cargar los chunks | `ranking_util.dart` |
 
 ## Embeddings
 

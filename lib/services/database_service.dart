@@ -10,7 +10,8 @@ import '../models/conversation.dart';
 import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
 import 'intent_classifier.dart';
-import 'tfidf_embedder.dart';
+import 'vector_math.dart';
+import 'ranking_util.dart';
 import 'citation_util.dart';
 import '../models/source_citation.dart';
 
@@ -80,7 +81,6 @@ class DatabaseService {
 
       for (int i = 0; i < medicalChunks.length; i++) {
         final chunkId = uuid.v4();
-        final emb = generateEmbedding(medicalChunks[i]);
         final category = IntentClassifier.classify(medicalChunks[i]);
         await _db
             .into(_db.knowledgeChunks)
@@ -90,7 +90,11 @@ class DatabaseService {
               documentName: 'Guía de Atención Primaria Rural',
               content: medicalChunks[i],
               chunkIndex: i,
-              embedding: jsonEncode(emb),
+              // Sin embedding semántico en la siembra: la recuperación léxica
+              // (FTS5/BM25) ya encuentra estos chunks. `migrateEmbeddings`
+              // rellena el vector ONNX (384-dim) cuando el motor semántico
+              // se active.
+              embedding: jsonEncode(const <double>[]),
               categoria: Value(category),
               metadata: const Value(null), // Usar Value() para campos nulos
             ));
@@ -98,12 +102,8 @@ class DatabaseService {
     });
   }
 
-  /// TF-IDF embedding sobre términos médicos clave.
-  /// Embedding TF-IDF de respaldo. Delega en `TfidfEmbedder` (Dart puro).
-  static List<double> generateEmbedding(String text) =>
-      TfidfEmbedder.embed(text);
-
-  /// Similitud de coseno. Delega en `VectorMath` (Dart puro).
+  /// Similitud de coseno para la rama semántica (embeddings ONNX).
+  /// Delega en `VectorMath` (Dart puro).
   static double cosineSimilarity(List<double> a, List<double> b) =>
       VectorMath.cosineSimilarity(a, b);
 
@@ -253,43 +253,32 @@ class DatabaseService {
   }
 
   // ─── Knowledge / RAG ───────────────────────────────────
+  /// Recuperación **léxica por BM25** (FTS5). Funciona con cualquier término que
+  /// aparezca en los documentos importados —sin vocabulario codificado— porque
+  /// BM25 pondera cada palabra por su rareza en el corpus (IDF).
+  ///
+  /// `searchFts` devuelve los IDs ya ordenados por `rank` (BM25); aquí se cargan
+  /// los chunks, se aplica el filtro de categoría y se **preserva ese orden**
+  /// (SQL `IN` no lo garantiza), limitando a [topK].
   Future<List<KnowledgeChunk>> searchRelevantChunks(String query,
       {int topK = 3, String? category}) async {
-    final queryEmb = generateEmbedding(query);
-    final queryNonZero = queryEmb.where((v) => v != 0).length;
+    final rankedIds = await _db.knowledgeDao.searchFts(query);
+    _log.info('[PIPE] searchRelevantChunks: BM25 candidatos=${rankedIds.length} '
+        'category=$category');
+    if (rankedIds.isEmpty) return [];
 
-    // 1. Búsqueda ultrarrápida con FTS5 para obtener los IDs de los candidatos.
-    //    NOTA: searchFts no soporta 'limit'. El filtrado se hace en Dart.
-    //    Pedimos más candidatos para luego re-rankear.
-    var candidateIds = await _db.knowledgeDao.searchFts(query);
-    _log.info('[PIPE] searchRelevantChunks: FTS candidatos=${candidateIds.length} '
-        'queryTfidfNoCero=$queryNonZero/${queryEmb.length} category=$category');
-    candidateIds = candidateIds.take(topK * 5).toList();
-    if (candidateIds.isEmpty) return [];
-
-    // 2. Cargar solo los chunks candidatos, aplicando el filtro de categoría.
+    final topIds = rankedIds.take(topK * 5).toList();
     final queryBuilder = _db.select(_db.knowledgeChunks)
-      ..where((t) => t.id.isIn(candidateIds));
+      ..where((t) => t.id.isIn(topIds));
     if (category != null && category != 'general') {
       queryBuilder.where((t) => t.categoria.equals(category));
     }
     final entries = await queryBuilder.get();
-
     final chunks = entries.map(KnowledgeChunk.fromDriftEntry).toList();
 
-    final scored = chunks
-        .map((c) => MapEntry(c, cosineSimilarity(queryEmb, c.embedding)))
-        .toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    final result = scored
-        .take(topK)
-        .where((e) =>
-            e.value > 0.15) // Mayor exigencia para evitar ruido de la guía base
-        .map((e) => e.key)
-        .toList();
-    _log.info('[PIPE] searchRelevantChunks -> ${result.length} chunk(s) '
-        'tras umbral 0.15 (de ${chunks.length} candidatos cargados)');
+    // Reordenar por el ranking BM25 de FTS5 y limitar a topK.
+    final result = orderByIds(chunks, topIds, (c) => c.id).take(topK).toList();
+    _log.info('[PIPE] searchRelevantChunks -> ${result.length} chunk(s) por BM25');
     return result;
   }
 
