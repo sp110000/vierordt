@@ -49,8 +49,9 @@ class RagService {
       _onnxReady = OnnxEmbedder.instance.isAvailable;
       _log.info('ONNX embedder listo. Dim=384');
     } catch (e, stackTrace) {
-      _onnxReady = false; // Fallback automático a modo legacy
-      _log.warning('ONNX no disponible, usando TF-IDF.', e, stackTrace);
+      _onnxReady = false; // Fallback automático a recuperación léxica BM25
+      _log.warning('ONNX no disponible, usando recuperación léxica BM25 (FTS5).',
+          e, stackTrace);
     }
   }
 
@@ -78,7 +79,7 @@ class RagService {
       // Por ahora, lo llamamos sin categoría.
       final r = await DatabaseService.instance
           .searchRelevantChunks(query, topK: topK, category: category);
-      _log.info('[PIPE] retrieve (solo TF-IDF, ONNX inactivo) -> '
+      _log.info('[PIPE] retrieve (solo BM25 lexico, ONNX inactivo) -> '
           '${r.length} chunks: ${_shortIds(r)}');
       return r;
     }
