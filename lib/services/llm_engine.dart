@@ -77,8 +77,12 @@ class LLMEngine {
       // Marcar como usado para el auto-unload
       manager.markUsed(effectiveId);
 
-      final prompt =
-          '<|system|>\n$_systemPrompt\n<|user|>\n$fullMessage\n<|assistant|>\n';
+      // Plantilla de chat de TinyLlama/Zephyr: CADA turno termina en `</s>`.
+      // Omitirlo hacía que el modelo no distinguiera los límites de turno y
+      // divagara/parroteara la instrucción.
+      final prompt = '<|system|>\n$_systemPrompt</s>\n'
+          '<|user|>\n$fullMessage</s>\n'
+          '<|assistant|>\n';
 
       _log.info('[PIPE] LLM: motor NATIVO ${effectiveId.name}, '
           'promptLen=${prompt.length}, contextoIncluido=${ragContext.isNotEmpty}');
@@ -116,7 +120,9 @@ class LLMEngine {
     buffer.writeln('FIN DEL CONTEXTO.');
     buffer.writeln();
     buffer.writeln(
-        'Instrucción: Basado en el contexto anterior (si es relevante), responde de forma técnica y concisa.');
+        'Usa el contexto anterior solo si es clínicamente pertinente. Responde '
+        'directamente a la consulta, en español, de forma clínica y concisa. No '
+        'repitas la pregunta ni comentes sobre el idioma o la traducción.');
     buffer.write('Consulta médica: $userMessage');
     return buffer.toString();
   }

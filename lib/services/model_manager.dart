@@ -552,12 +552,17 @@ class _FllamaEngine implements InferenceEngine {
   /// su respuesta (o intenta abrir un turno nuevo), evitando divagaciones.
   static const List<String> _stopSequences = ['</s>', '<|user|>', '<|system|>'];
 
+  /// Temperatura baja para respuestas clínicas **factuales**: el default (0.8)
+  /// producía texto con invenciones/divagaciones. 0.3 enfoca la generación.
+  static const double _temperature = 0.3;
+
   @override
   Future<String?> complete(double contextId, String prompt) async {
     final result = await Fllama.instance()?.completion(
       contextId,
       prompt: prompt,
       nPredict: _maxResponseTokens,
+      temperature: _temperature,
       stop: _stopSequences,
     );
     return result?['text'] as String?;
