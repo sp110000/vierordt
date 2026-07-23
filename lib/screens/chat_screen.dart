@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
 import '../models/message.dart';
+import '../services/conversation_exporter.dart';
 import '../widgets/message_bubble.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -67,6 +68,67 @@ class _ChatScreenState extends State<ChatScreen> {
     await state.sendMessage(currentText);
   }
 
+  void _showExportSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Exportar consulta',
+                  style: TextStyle(
+                      color: AppColors.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_rounded,
+                  color: AppColors.teal),
+              title: const Text('Exportar a PDF',
+                  style: TextStyle(color: AppColors.text)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _export(ExportFormat.pdf);
+              },
+            ),
+            ListTile(
+              leading:
+                  const Icon(Icons.description_rounded, color: AppColors.teal),
+              title: const Text('Exportar a texto',
+                  style: TextStyle(color: AppColors.text)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _export(ExportFormat.text);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _export(ExportFormat format) async {
+    final state = Provider.of<AppState>(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final path = await state.exportActiveConversation(format);
+      messenger.showSnackBar(SnackBar(
+        content: Text('Consulta exportada:\n$path'),
+        duration: const Duration(seconds: 6),
+      ));
+    } catch (e) {
+      messenger
+          .showSnackBar(SnackBar(content: Text('No se pudo exportar: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -121,6 +183,12 @@ class _ChatScreenState extends State<ChatScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.ios_share_rounded, size: 20),
+              tooltip: 'Exportar consulta',
+              onPressed:
+                  state.activeMessages.isEmpty ? null : _showExportSheet,
+            ),
             _buildStatusBadge(state),
           ],
         ),

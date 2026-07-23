@@ -17,6 +17,7 @@ import 'services/llm_engine.dart';
 import 'services/rag_service.dart';
 import 'services/pdf_processor.dart';
 import 'services/intent_classifier.dart';
+import 'services/conversation_exporter.dart';
 
 /// Gestor de estado global de la aplicación.
 ///
@@ -409,6 +410,26 @@ class AppState extends ChangeNotifier {
       _log.severe('Error general en sendMessage', e, stackTrace);
       _cleanupGenerationState();
     }
+  }
+
+  /// Exporta la conversación activa a fichero (PDF o texto) y devuelve la ruta.
+  /// Lanza si no hay conversación activa o mensajes que exportar.
+  Future<String> exportActiveConversation(ExportFormat format) async {
+    final convId = activeConversationId;
+    if (convId == null) throw StateError('No hay una consulta activa.');
+    final conv = conversations.firstWhere(
+      (c) => c.id == convId,
+      orElse: () => throw StateError('Consulta no encontrada.'),
+    );
+    final messages = activeMessages
+        .where((m) => m.role != MessageRole.system && !m.isStreaming)
+        .toList();
+    if (messages.isEmpty) {
+      throw StateError('No hay mensajes que exportar todavía.');
+    }
+    final file = await ConversationExporter.instance
+        .export(conv, messages, format: format);
+    return file.path;
   }
 
   /// Registra los detalles técnicos de la inferencia para trazabilidad médica.
