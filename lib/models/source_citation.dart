@@ -1,0 +1,33 @@
+// lib/models/source_citation.dart
+
+/// Cita de una fuente que respalda una respuesta del asistente.
+///
+/// **No duplica** el fragmento: es una vista de solo lectura que se resuelve al
+/// mostrar, a partir de los IDs de chunk ya guardados en la auditoría
+/// (`AuditLogs.ragChunksIds`) y del contenido vivo de `knowledge_chunks`.
+class SourceCitation {
+  /// Identificador (UUID) del fragmento de conocimiento citado.
+  final String chunkId;
+
+  /// Nombre del documento del que procede el fragmento.
+  final String documentName;
+
+  /// Texto completo del fragmento (para poder expandir la fuente).
+  final String content;
+
+  const SourceCitation({
+    required this.chunkId,
+    required this.documentName,
+    required this.content,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is SourceCitation &&
+      other.chunkId == chunkId &&
+      other.documentName == documentName &&
+      other.content == content;
+
+  @override
+  int get hashCode => Object.hash(chunkId, documentName, content);
+}

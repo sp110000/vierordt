@@ -8,6 +8,17 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
+- **Citas y trazabilidad de respuestas (Fase 4A):** cada respuesta del asistente
+  que usó RAG muestra sus fuentes de forma plegable — **documento**, **fragmento**,
+  **id de chunk** y **texto fuente expandible**. Implementado **reutilizando** los
+  IDs de chunk ya guardados en la auditoría (`AuditLogs.ragChunksIds`) y el
+  contenido vivo de `knowledge_chunks`: **sin migración de Drift, sin duplicar
+  datos y sin dependencias nuevas**. Nuevo `SourceCitation` (modelo puro),
+  `citation_util.dart` (parseo/orden puro y testeable),
+  `DatabaseService.getMessageCitations` (carga diferida al expandir) y el widget
+  `SourceCitations`. Compatible hacia atrás: los mensajes antiguos sin auditoría
+  degradan a mostrar solo los nombres de documento. Tests:
+  `test/citation_util_test.dart` (7 casos, en verde con `dart test`).
 - **Fase 2 · testabilidad:** módulo puro `tfidf_embedder.dart` (`TfidfEmbedder`
   + `VectorMath`) al que delega `DatabaseService`; nuevos tests ejecutables con
   `dart test`: `intent_classifier_test`, `tfidf_embedder_test` (además de los de

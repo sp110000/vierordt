@@ -4,6 +4,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
 import '../app_colors.dart';
 import '../models/message.dart';
+import 'source_citations.dart';
 import 'streaming_dots.dart';
 
 class MessageBubble extends StatelessWidget {
@@ -78,26 +79,10 @@ class MessageBubble extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (message.sources != null && message.sources!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, left: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.menu_book_rounded,
-                            size: 11, color: AppColors.textMuted),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            message.sources!.join(', '),
-                            style: const TextStyle(
-                                color: AppColors.textMuted, fontSize: 10),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                if (!isUser &&
+                    message.sources != null &&
+                    message.sources!.isNotEmpty)
+                  SourceCitations(message: message),
                 const SizedBox(height: 2),
                 Text(
                   DateFormat('HH:mm').format(message.timestamp),

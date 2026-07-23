@@ -11,6 +11,8 @@ import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
 import 'intent_classifier.dart';
 import 'tfidf_embedder.dart';
+import 'citation_util.dart';
+import '../models/source_citation.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
@@ -195,6 +197,46 @@ class DatabaseService {
       messageCount: Value(count),
     ));
     return count;
+  }
+
+  /// Recupera las citas (documento + fragmento + id de chunk) que respaldan una
+  /// respuesta del asistente.
+  ///
+  /// **Reutiliza** los IDs de chunk ya guardados en la auditoría
+  /// (`AuditLogs.ragChunksIds`) y resuelve el contenido vivo desde
+  /// `knowledge_chunks`; no se duplica ningún dato. Si un fragmento ya no existe
+  /// (documento borrado) se omite. Devuelve `[]` si no hay auditoría todavía
+  /// (p. ej. respuesta aún en streaming) o si el mensaje no usó RAG.
+  Future<List<SourceCitation>> getMessageCitations(String messageId) async {
+    // 1. Localizar el registro de auditoría más reciente del mensaje.
+    final audit = await (_db.select(_db.auditLogs)
+          ..where((t) => t.messageId.equals(messageId))
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.timestamp, mode: OrderingMode.desc)
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+
+    final ids = parseCitedChunkIds(audit?.ragChunksIds);
+    if (ids.isEmpty) return [];
+
+    // 2. Cargar solo los fragmentos aún presentes.
+    final rows = await (_db.select(_db.knowledgeChunks)
+          ..where((t) => t.id.isIn(ids)))
+        .get();
+
+    final byId = {
+      for (final r in rows)
+        r.id: SourceCitation(
+          chunkId: r.id,
+          documentName: r.documentName,
+          content: r.content,
+        )
+    };
+
+    // 3. Devolver en el orden original (relevancia del RAG).
+    return orderCitations(audit?.ragChunksIds, byId);
   }
 
   /// Guarda un registro detallado para auditoría clínica.

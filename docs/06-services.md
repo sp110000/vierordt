@@ -25,6 +25,7 @@ Fachada sobre Drift. Métodos principales:
 - Conversaciones: `getConversations`, `createConversation`, `updateConversationTitle`, `deleteConversation`.
 - Mensajes: `getMessages`, `saveMessage`, `saveAuditLog`.
 - Conocimiento: `searchRelevantChunks`, `searchCandidateChunksFTS`, `getDocuments`, `createDocument`, `saveChunk`, `getAllChunks`, `updateChunkEmbedding`, `deleteDocument`.
+- Citas (Fase 4A): `getMessageCitations(messageId)` → `List<SourceCitation>` reutilizando `AuditLogs.ragChunksIds` + `knowledge_chunks` (sin duplicar datos; ver `citation_util.dart` para la lógica pura de parseo/orden).
 - Estáticos: `generateEmbedding` (TF-IDF 46-dim), `cosineSimilarity`.
 - `initialize` + `_seedMedicalKnowledge` (semilla de 15 fragmentos).
 
