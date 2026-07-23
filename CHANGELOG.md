@@ -23,6 +23,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **Fuga de memoria nativa en embeddings ONNX (F20, Fase 3):**
+  `OnnxEmbedder.encode` creaba un `OrtRunOptions()` en línea que **nunca se
+  liberaba** (fuga nativa en **cada** llamada: cada consulta RAG y cada fragmento
+  indexado). Además, los `OrtValue` de salida solo se liberaban en la ruta feliz:
+  el retorno anticipado con `validTokens == 0` y las excepciones de post-proceso
+  (`last_hidden_state` nulo, casts) se saltaban la liberación, y si `run()`
+  lanzaba se filtraban también los tensores de entrada. Ahora toda la sección de
+  inferencia va en `try/finally` que libera **siempre** entradas, salidas y
+  `OrtRunOptions`. Sin cambios de comportamiento (mismos valores de retorno).
+  API verificada contra `onnxruntime` 1.4.1.
 - **Búsqueda FTS5 / RAG (F18, Fase 3):** `searchFts` construía la expresión
   `MATCH` uniendo el texto del usuario sin sanitizar, por lo que una pregunta
   clínica normal (terminada en `?`, o con `:` `*` `"`, o las palabras

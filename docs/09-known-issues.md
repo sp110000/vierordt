@@ -17,6 +17,7 @@
 | F7 | ✅ Corregido (PDF copiado a almacenamiento propio + ruta/tamaño persistidos) | (Fase 2) |
 | F8 | ✅ Corregido (contador sincronizado con la BD vía `saveMessage`) | (Fase 2) |
 | Duplicación intención | ✅ Corregido (unificado en `IntentClassifier`) | (Fase 2) |
+| F20 | ✅ Corregido (fuga nativa de `OrtRunOptions`/tensores ONNX; liberación en `try/finally`) | (Fase 3) |
 | F18 | ✅ Corregido y **verificado por ejecución** (sanitización FTS5 + guarda; 6 tests en verde) | (Fase 3) |
 | F19 | ✅ Corregido y **verificado por ejecución** (partición dura sin separadores) | (Fase 3) |
 | F3 | ✅ Corregido (assert eliminado) | `fac9773` |
@@ -30,6 +31,7 @@
 
 | ID | Problema | Categoría | Prioridad | Confianza |
 |----|----------|-----------|-----------|:---:|
+| F20 | `OnnxEmbedder.encode` filtra `OrtRunOptions`/tensores nativos | Confirmado por lectura (API verificada) | 🟠 Alta | 8/10 |
 | F18 | `searchFts` pasa texto sin sanitizar a `MATCH` (crash con `?`, `:`, `*`…) | Confirmado por ejecución | 🔴 Crítica | 9/10 |
 | F19 | `_recursiveSplit` lanza `StateError` con token > `chunkSize` sin separadores | Confirmado por ejecución | 🟢 Baja | 8/10 |
 | F1 | FTS5 recibe UUID de texto en `rowid` (entero) | Muy probable (requiere ejecución) | 🔴 Crítica | 8/10 |
@@ -52,6 +54,20 @@
 ---
 
 ## Detalle
+
+### 🟠 F20 · Fuga de recursos nativos en `OnnxEmbedder.encode` — *Confirmado por lectura (API verificada)*
+`encode` construía `OrtRunOptions()` en línea sin liberarlo nunca → fuga nativa en
+**cada** inferencia (cada consulta RAG y cada fragmento indexado con ONNX). Los
+`OrtValue` de salida solo se liberaban al final de la ruta feliz; el retorno
+anticipado (`validTokens == 0`), un `last_hidden_state` nulo, los `as List` fallidos
+o una excepción de `run()` (que además filtraba los tensores de entrada) saltaban
+la liberación.
+- **Corrección:** toda la inferencia y post-proceso van en `try/finally` que libera
+  siempre entradas, salidas y `OrtRunOptions`. Comportamiento idéntico.
+- **Verificación:** API de `onnxruntime` 1.4.1 comprobada — `OrtRunOptions()`
+  llama a `CreateRunOptions` (nativo) y `release()` a `ReleaseRunOptions`;
+  `OrtValue.release()` existe; `OrtSession.run` retorna `List<OrtValue?>`.
+- **Archivos:** `services/onnx_embedder.dart:96-153`.
 
 ### 🔴 F18 · `searchFts` construye el `MATCH` sin sanitizar — *Confirmado por ejecución*
 `searchFts` unía los términos del usuario con ` AND ` y los pasaba tal cual a
@@ -158,6 +174,28 @@ El fichero es un **puntero Git LFS** (`size 470852069`); los 134 B son un artefa
 - `MarkdownBody` se re-parsea en cada token durante el streaming (`message_bubble.dart:51`).
 - Embeddings/inferencia y coseno corren en el **isolate principal** (posible jank con PDFs grandes).
 - Doble suscripción (`watch` + `ListenableBuilder`/`addListener`) en varias pantallas.
+
+## Auditoría Fase 3 · módulos revisados sin bugs demostrables
+
+Revisión enfocada en bugs reproducibles, condiciones de carrera, fugas de memoria,
+bloqueos de UI, fugas de recursos y concurrencia (criterio conservador):
+
+- **`LLMEngine`:** selección de modelo con *fallback* correcta; si `getContext`
+  devuelve null o lanza, el `try/catch` degrada al motor heurístico sin crash.
+- **`ModelManager`:** `dispose` libera contextos y cancela el timer; descargas con
+  guarda de estado y cancelación cooperativa; `_waitForState` empareja
+  `addListener`/`removeListener` y timer. `getContext` en estado `loading` solo es
+  alcanzable con dos generaciones simultáneas del mismo modelo, algo que el guard
+  `isLoading` de `AppState.sendMessage` impide; los errores tardíos del doble
+  *timeout* los consume `Future.any` (no quedan sin manejar).
+- **Streaming (`generateStream` + `sendMessage`):** un solo suscriptor;
+  `onCancel`/`onDone`/`onError` limpian estado; cancelación al salir del chat vía
+  `resetGeneration`.
+- **Memoria de conversación:** el historial se acota a los últimos 10 mensajes no
+  *streaming*; sincronización del contador vía `saveMessage` (F8).
+- **UI (`chat_screen`, `model_management_screen`, `streaming_dots`):** listeners
+  emparejados y con guarda `mounted`; `AnimationController` y `TextEditingController`
+  liberados en `dispose`.
 
 ## Deuda técnica menor (observaciones, no bugs)
 

@@ -100,52 +100,60 @@ class OnnxEmbedder {
       'token_type_ids': tokenTypeTensor,
     };
 
-    final outputs = _session!.run(OrtRunOptions(), feeds);
+    final runOptions = OrtRunOptions();
+    List<OrtValue?>? outputs;
+    try {
+      outputs = _session!.run(runOptions, feeds);
 
-    // Liberar tensores de entrada
-    inputIdsTensor.release();
-    attMaskTensor.release();
-    tokenTypeTensor.release();
+      // 4. Obtener last_hidden_state → shape (1, seqLen, 384)
+      final lastHiddenState = outputs[0]?.value as List?;
+      if (lastHiddenState == null) {
+        throw StateError('ONNX no retornó last_hidden_state');
+      }
 
-    // 4. Obtener last_hidden_state → shape (1, seqLen, 384)
-    final lastHiddenState = outputs[0]?.value as List?;
-    if (lastHiddenState == null) {
-      throw StateError('ONNX no retornó last_hidden_state');
-    }
+      // lastHiddenState es List<List<List<double>>> en onnxruntime_flutter
+      // Forma: batch[0] → [seqLen][384]
+      final hiddenBatch = lastHiddenState[0] as List; // [seqLen][384]
 
-    // lastHiddenState es List<List<List<double>>> en onnxruntime_flutter
-    // Forma: batch[0] → [seqLen][384]
-    final hiddenBatch = lastHiddenState[0] as List; // [seqLen][384]
+      // 5. Mean pooling: promedio solo sobre tokens con attention_mask=1
+      final embedding = List.filled(_embeddingDim, 0.0);
+      int validTokens = 0;
 
-    // 5. Mean pooling: promedio solo sobre tokens con attention_mask=1
-    final embedding = List.filled(_embeddingDim, 0.0);
-    int validTokens = 0;
-
-    for (int i = 0; i < seqLen; i++) {
-      if (attentionMask[i] == 1) {
-        final tokenVec = hiddenBatch[i] as List;
-        for (int d = 0; d < _embeddingDim; d++) {
-          embedding[d] += (tokenVec[d] as num).toDouble();
+      for (int i = 0; i < seqLen; i++) {
+        if (attentionMask[i] == 1) {
+          final tokenVec = hiddenBatch[i] as List;
+          for (int d = 0; d < _embeddingDim; d++) {
+            embedding[d] += (tokenVec[d] as num).toDouble();
+          }
+          validTokens++;
         }
-        validTokens++;
+      }
+
+      if (validTokens == 0) {
+        return List.filled(_embeddingDim, 0.0);
+      }
+
+      for (int d = 0; d < _embeddingDim; d++) {
+        embedding[d] /= validTokens;
+      }
+
+      // 6. Normalización L2
+      return _normalizeL2(embedding);
+    } finally {
+      // Liberar SIEMPRE los recursos nativos, incluso ante retorno anticipado
+      // (validTokens == 0) o excepción. De lo contrario se filtraban en cada
+      // llamada: `OrtRunOptions` (siempre) y los `OrtValue` de entrada/salida
+      // en las rutas de error/borde.
+      inputIdsTensor.release();
+      attMaskTensor.release();
+      tokenTypeTensor.release();
+      runOptions.release();
+      if (outputs != null) {
+        for (final o in outputs) {
+          o?.release();
+        }
       }
     }
-
-    if (validTokens == 0) {
-      return List.filled(_embeddingDim, 0.0);
-    }
-
-    for (int d = 0; d < _embeddingDim; d++) {
-      embedding[d] /= validTokens;
-    }
-
-    // Liberar outputs
-    for (final o in outputs) {
-      o?.release();
-    }
-
-    // 6. Normalización L2
-    return _normalizeL2(embedding);
   }
 
   List<double> _normalizeL2(List<double> vec) {
