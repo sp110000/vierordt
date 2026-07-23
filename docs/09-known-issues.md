@@ -18,6 +18,7 @@
 | F8 | ✅ Corregido (contador sincronizado con la BD vía `saveMessage`) | (Fase 2) |
 | Duplicación intención | ✅ Corregido (unificado en `IntentClassifier`) | (Fase 2) |
 | F21 | ✅ Corregido y **verificado a nivel SQL** (siembra atómica en `transaction`) | (Fase 3) |
+| BUG 2 | ✅ Corregido y **verificado por ejecución** (`context is busy`: `GenerationCoordinator` serializa/aborta por contexto; 7 escenarios en verde) | (Fase RAG-1) |
 | F20 | ✅ Corregido (fuga nativa de `OrtRunOptions`/tensores ONNX; liberación en `try/finally`) | (Fase 3) |
 | F18 | ✅ Corregido y **verificado por ejecución** (sanitización FTS5 + guarda; 6 tests en verde) | (Fase 3) |
 | F19 | ✅ Corregido y **verificado por ejecución** (partición dura sin separadores) | (Fase 3) |

@@ -16,6 +16,7 @@
 | `orderByIds` | Preserva el orden BM25 al cargar chunks (Dart puro) | `ranking_util.dart` |
 | `buildFtsMatchQuery` | Construye el `MATCH` de FTS5 (`OR` + sanitización) | `database/fts_query.dart` |
 | `ModelManager` | Singleton + `ChangeNotifier` | `model_manager.dart` |
+| `GenerationCoordinator` | Serializa/aborta generaciones por contexto (evita "context is busy"); Dart puro | `generation_coordinator.dart` |
 | `ModelDownloader` | Descarga reanudable + checksum | `model_downloader.dart` |
 | `LLMEngine` | Clase con miembros `static` | `llm_engine.dart` |
 | `PDFProcessor` | Clase con miembros `static` | `pdf_processor.dart` |

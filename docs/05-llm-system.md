@@ -78,7 +78,7 @@ stateDiagram-v2
 
 - `loadModel` (`:300-331`): `Fllama.instance()?.initContext(path, nCtx: 4096, nThreads: 4)`; guarda el `context` y pasa a `ready`.
 - `getContext` (`:356-372`): *lazy-loading* — si el modelo está `downloaded`, lo carga; si está `loading`, espera hasta 30 s.
-- `generateStream` (`:380-437`): llama a `Fllama.instance()?.completion(contextId, prompt, nPredict: 2048)` y emite el resultado por un `StreamController`.
+- `generateStream`: delega en `GenerationCoordinator` (`generation_coordinator.dart`), que **serializa por `contextId`** y **aborta** con `stopCompletion` al cancelar. Cada contexto de llama.cpp solo admite una `completion` a la vez; el coordinador garantiza que nunca se lanza una nueva sobre un contexto ocupado → **evita `context is busy` (BUG 2)**. El adaptador `_FllamaEngine` implementa la interfaz `InferenceEngine`, por lo que la coordinación es testeable sin el binding nativo y está preparada para **múltiples modelos/contextos**.
 
 > ⚠️ `completion` devuelve el texto **completo** de una sola vez; el "stream" emite un único chunk (no es streaming token a token). Ver defecto **F9** en `docs/09-known-issues.md`.
 

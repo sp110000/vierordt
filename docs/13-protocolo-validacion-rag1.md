@@ -130,12 +130,13 @@ Para la pregunta *"¿Qué es el VIH?"* deberías ver, en orden:
    `PlatformException(500) ... context is busy`.
 2. Prueba el caso de **cancelación**: envía una pregunta y, **mientras responde**,
    sal del chat (flecha atrás) y entra de nuevo; repite 3–4 veces y vuelve a
-   preguntar.
-   - > **Aviso honesto:** el fix de `context is busy` (BUG 2) **aún NO está
-     > implementado** en esta rama; está diagnosticado y propuesto (serializar la
-     > generación nativa). Si en este paso reproduces el error, es lo esperado:
-     > es el siguiente hito pendiente de tu aprobación. La corrección de
-     > recuperación (RAG-1) es independiente y no lo introduce ni lo agrava.
+   preguntar. Prueba también: cambiar de conversación, cerrar y reabrir la
+   pantalla, y preguntar de inmediato tras cancelar.
+   - **Esperado (BUG 2 corregido):** **nunca** debe aparecer
+     `PlatformException(500, context is busy)`. En los logs, al cancelar verás
+     `[PIPE] generateStream cancelado -> stopCompletion(general)`; la siguiente
+     consulta arranca sin error. La generación se **serializa por contexto** y se
+     **aborta** con `stopCompletion` (ver `GenerationCoordinator`).
 
 ---
 

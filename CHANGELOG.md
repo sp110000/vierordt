@@ -53,6 +53,24 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **`context is busy` en el motor de inferencia (BUG 2, Fase RAG-1):** cada
+  contexto de llama.cpp admite **una sola** `completion` a la vez (`FLlama.kt`
+  lanza `Exception("Context is busy")` si `isPredicting`), y la generación nativa
+  **no se cancelaba** al cerrar el stream Dart: `generateStream.onCancel` solo
+  bajaba un flag y **nunca llamaba `stopCompletion`**. Al cancelar (salir del
+  chat, nueva consulta, cambio de modelo/pantalla) la generación nativa seguía
+  viva; la siguiente `completion` sobre ese contexto lanzaba
+  `PlatformException(500, context is busy)`. **Solución de arquitectura:** nuevo
+  `GenerationCoordinator` (Dart puro, desacoplado del binding vía la interfaz
+  `InferenceEngine`) que **serializa por `contextId`** —espera a que la
+  generación previa termine (natural o abortada) antes de arrancar otra— y
+  **aborta con `stopCompletion`** al cancelar. Indexado por contexto, soporta
+  **múltiples modelos/contextos simultáneos**. Sin sleeps, reintentos ni hacks.
+  **Evidencia:** contrato nativo leído (`FLlama.kt:243`, `jni.cpp:417`,
+  `LlamaContext.stopCompletion`); reproducción por ejecución (cancelar→re-preguntar
+  daba "busy"; con el fix, OK); tests del coordinador con motor falso que modela
+  el contrato: consecutivas, cancelar+re-preguntar, estrés 10×, contextos
+  concurrentes y cambio de modelo → **0 busy** (`test/generation_coordinator_test.dart`).
 - **Recuperación léxica sin vocabulario fijo — BM25 (Fase RAG-1):** se **eliminó
   por completo** `TfidfEmbedder`, que usaba un **vocabulario codificado de 46
   términos**. Cualquier consulta fuera de esa lista (VIH, diabetes, tuberculosis,

@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import 'package:fllama/fllama.dart';
 
 import 'model_downloader.dart';
+import 'generation_coordinator.dart';
 
 // TAREA 4a: Registro de modelos
 enum ModelId { general, diagnostico, tratamiento, protocolo }
@@ -135,6 +136,32 @@ class ModelManager extends ChangeNotifier {
   final Map<ModelId, DateTime> _lastUsed = {};
   final Map<ModelId, bool> _isGenerating = {};
   Timer? _autoUnloadTimer;
+
+  /// Coordinador de generaciones **por contexto**. Serializa las `completion`
+  /// nativas y las aborta de forma determinista (`stopCompletion`), evitando el
+  /// error nativo `PlatformException(500, context is busy)`. Indexado por
+  /// `contextId`, por lo que distintos modelos/contextos se coordinan de forma
+  /// independiente (preparado para múltiples motores bajo un mismo manager).
+  late final GenerationCoordinator _generation = GenerationCoordinator(
+    _FllamaEngine(),
+    // Mantiene el flag de "generando" por modelo para el auto-unload.
+    onStateChange: (contextId, generating) {
+      final id = _modelIdForContext(contextId);
+      if (id != null) _isGenerating[id] = generating;
+    },
+    onStopError: (e, st) =>
+        _log.warning('stopCompletion falló al abortar la generación', e, st),
+  );
+
+  /// Modelo dueño de un `contextId` (o `null` si no está cargado).
+  ModelId? _modelIdForContext(double contextId) {
+    for (final entry in _contexts.entries) {
+      if ((entry.value?['contextId'] as num?)?.toDouble() == contextId) {
+        return entry.key;
+      }
+    }
+    return null;
+  }
 
   // --- Getters Públicos ---
   ModelState getState(ModelId id) => _states[id] ?? ModelState.notDownloaded;
@@ -436,66 +463,20 @@ class ModelManager extends ChangeNotifier {
     _lastUsed[id] = DateTime.now();
   }
 
+  /// Inicia la generación de tokens delegando en el [GenerationCoordinator], que
+  /// serializa por contexto y aborta con `stopCompletion` al cancelar (evita el
+  /// error nativo "context is busy").
   Stream<String> generateStream(
       {required dynamic contextId, required String prompt}) {
     if (contextId == null) {
-      return Stream.value('[ModelManager] Error: Contexto no válido.');
+      final c = StreamController<String>();
+      c
+        ..addError(StateError('[ModelManager] Contexto no válido.'))
+        ..close();
+      return c.stream;
     }
-
-    final double contextIdDouble = (contextId as num).toDouble();
-
-    final modelIdEntry = _contexts.entries.firstWhere(
-      (entry) =>
-          (entry.value['contextId'] as num).toDouble() == contextIdDouble,
-      orElse: () => const MapEntry(ModelId.general, null),
-    );
-    final modelId = modelIdEntry.key; // Puede ser null si no se encuentra
-
-    // Usamos un StreamController para tener control sobre la cancelación.
-    final controller = StreamController<String>();
-
-    controller.onListen = () {
-      // La comprobación `modelId == null` fue eliminada porque `modelId` es un enum
-      // y la lógica de `firstWhere` con `orElse` garantiza que nunca será nulo.
-      _isGenerating[modelId] = true;
-
-      // La operación nativa se ejecuta en un Future.
-      final generationFuture = Fllama.instance()?.completion(
-        contextIdDouble,
-        prompt: prompt,
-        nPredict: 2048,
-      );
-
-      generationFuture?.then((result) {
-        if (controller.isClosed) return; // Si se canceló, no hacer nada.
-
-        final responseText = result?['text'] as String?;
-        if (responseText != null && responseText.isNotEmpty) {
-          controller.add(responseText); // Emitimos la respuesta completa.
-        } else {
-          controller.addError(
-              Exception('Respuesta inesperada o nula del motor nativo.'));
-        }
-        controller.close();
-      }).catchError((e, stackTrace) {
-        _log.severe('Error en future de generateStream', e, stackTrace);
-        if (!controller.isClosed) {
-          controller.addError(e, stackTrace);
-          controller.close();
-        }
-      }).whenComplete(() {
-        _isGenerating[modelId] = false;
-      });
-    };
-
-    controller.onCancel = () {
-      _log.info('Stream de generación cancelado por el cliente.');
-      // La comprobación 'modelId != null' es redundante porque modelId es un enum y no puede ser nulo.
-      // Además, la lógica en onListen ya garantiza que modelId no es nulo en este punto.
-      _isGenerating[modelId] = false;
-    };
-
-    return controller.stream;
+    final contextIdDouble = (contextId as num).toDouble();
+    return _generation.generate(contextIdDouble, prompt);
   }
 
   // TAREA 4h: Auto-unload por inactividad
@@ -555,5 +536,23 @@ class ModelManager extends ChangeNotifier {
     });
 
     return completer.future;
+  }
+}
+
+/// Adaptador de `fllama` a la interfaz [InferenceEngine] del coordinador.
+class _FllamaEngine implements InferenceEngine {
+  @override
+  Future<String?> complete(double contextId, String prompt) async {
+    final result = await Fllama.instance()?.completion(
+      contextId,
+      prompt: prompt,
+      nPredict: 2048,
+    );
+    return result?['text'] as String?;
+  }
+
+  @override
+  Future<void> stop(double contextId) async {
+    await Fllama.instance()?.stopCompletion(contextId: contextId);
   }
 }
