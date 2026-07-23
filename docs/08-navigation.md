@@ -5,7 +5,7 @@
 ## Modelo de navegación
 
 - **Imperativo**, con `Navigator.push(MaterialPageRoute(...))`. **No** se usan rutas nombradas ni `go_router`.
-- Contenedor raíz: `MainScreen` con `BottomNavigationBar` de 3 destinos sobre `IndexedStack` (preserva el estado de cada pestaña) — `main.dart:131-168`.
+- Contenedor raíz: `MainScreen` con `BottomNavigationBar` de 4 destinos sobre `IndexedStack` (preserva el estado de cada pestaña) — `main.dart`.
 
 ## Pantallas
 
@@ -14,8 +14,10 @@
 | `MainScreen` | `main.dart` | Contenedor con BottomNav | Raíz (`home:`) |
 | `ConversationsScreen` | `conversations_screen.dart` | Lista de consultas (crear/borrar) | Pestaña 0 |
 | `KnowledgeScreen` | `knowledge_screen.dart` | Biblioteca de PDFs | Pestaña 1 |
-| `SettingsScreen` | `settings_screen.dart` | Estado del motor / info | Pestaña 2 |
+| `ToolsScreen` | `tools/tools_screen.dart` | Índice de herramientas clínicas | Pestaña 2 |
+| `SettingsScreen` | `settings_screen.dart` | Estado del motor / info | Pestaña 3 |
 | `ChatScreen` | `chat_screen.dart` | Conversación + input | `push` desde ConversationsScreen (`onOpenChat`) |
+| Pantallas de herramientas | `tools/*_screen.dart` | Dosis / Glasgow / CURB-65 / Goteo IV | `push` desde ToolsScreen |
 | `ModelManagementScreen` | `model_management_screen.dart` | Gestión de modelos GGUF | `push` desde SettingsScreen |
 
 ## Pestañas del BottomNavigationBar (`main.dart:142-167`)
@@ -24,7 +26,8 @@
 |--------|-------|----------|
 | 0 | `chat_bubble` | Chat |
 | 1 | `menu_book` | Conocimiento |
-| 2 | `settings` | Ajustes |
+| 2 | `calculate` | Herramientas |
+| 3 | `settings` | Ajustes |
 
 ## Mapa de navegación
 

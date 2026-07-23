@@ -8,6 +8,17 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
+- **Herramientas clínicas offline (Fase 4B):** nueva pestaña "Herramientas" con
+  calculadoras **deterministas e independientes del LLM** (sin AppState, Drift,
+  RAG ni red): **calculadora de dosis** por peso (genérica: el profesional aporta
+  la mg/kg; no se incrustan dosis de fármacos), **escala de Glasgow** (GCS 3–15
+  con gravedad), **CURB-65** (0–5 + riesgo) y **goteo IV** (gotas/min y mL/h). Las
+  **fórmulas viven en `lib/services/clinical_tools/`** (lógica pura, separada de
+  la UI en `lib/screens/tools/`); el registro de `ToolsScreen` es el único punto
+  de extensión para añadir herramientas futuras. Cada resultado incluye desglose
+  del cálculo y un aviso de responsabilidad clínica. Sin dependencias nuevas.
+  Tests unitarios completos (16 casos en verde con `dart test`, incluidos límites
+  y errores de entrada).
 - **Citas y trazabilidad de respuestas (Fase 4A):** cada respuesta del asistente
   que usó RAG muestra sus fuentes de forma plegable — **documento**, **fragmento**,
   **id de chunk** y **texto fuente expandible**. Implementado **reutilizando** los
