@@ -18,7 +18,15 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `DatabaseService.getMessageCitations` (carga diferida al expandir) y el widget
   `SourceCitations`. Compatible hacia atrás: los mensajes antiguos sin auditoría
   degradan a mostrar solo los nombres de documento. Tests:
-  `test/citation_util_test.dart` (7 casos, en verde con `dart test`).
+  `test/citation_util_test.dart` (9 casos, en verde con `dart test`).
+  - **Degradación ante borrado (verificado por lectura + tests):** al borrar un
+    documento, `deleteDocument` elimina sus fragmentos de `knowledge_chunks`,
+    pero `AuditLogs.ragChunksIds` conserva los IDs. `getMessageCitations`
+    consulta los fragmentos por ID; los inexistentes se **omiten** (borrado
+    parcial) y, si no sobrevive ninguno, la sección cae al *fallback* de nombres
+    de documento (histórico de procedencia), **sin crash**. Al borrar una
+    conversación se eliminan sus mensajes, por lo que su UI de citas desaparece
+    con ellos (nada que degradar).
 - **Fase 2 · testabilidad:** módulo puro `tfidf_embedder.dart` (`TfidfEmbedder`
   + `VectorMath`) al que delega `DatabaseService`; nuevos tests ejecutables con
   `dart test`: `intent_classifier_test`, `tfidf_embedder_test` (además de los de
