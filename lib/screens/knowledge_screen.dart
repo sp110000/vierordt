@@ -5,9 +5,23 @@ import '../app_colors.dart';
 import '../models/knowledge_chunk.dart';
 
 /// Pantalla de gestión de la base de conocimiento.
-/// Permite visualizar y eliminar los PDFs cargados.
-class KnowledgeScreen extends StatelessWidget {
+/// Permite visualizar, buscar y eliminar los PDFs cargados.
+class KnowledgeScreen extends StatefulWidget {
   const KnowledgeScreen({super.key});
+
+  @override
+  State<KnowledgeScreen> createState() => _KnowledgeScreenState();
+}
+
+class _KnowledgeScreenState extends State<KnowledgeScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +40,7 @@ class KnowledgeScreen extends StatelessWidget {
       ),
       body: Stack(
         children: [
-          _buildList(state),
+          _buildBody(state),
           // Overlay de importación: feedback claro mientras se sube/indexa.
           if (state.isImportingDocument) _buildImportOverlay(state),
         ],
@@ -54,7 +68,7 @@ class KnowledgeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildList(AppState state) {
+  Widget _buildBody(AppState state) {
     if (state.isLoading && state.documents.isEmpty) {
       return const Center(
           child: CircularProgressIndicator(color: AppColors.teal));
@@ -69,44 +83,98 @@ class KnowledgeScreen extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
-      itemCount: state.documents.length,
-      padding: const EdgeInsets.all(16),
-      itemBuilder: (context, index) {
-        final doc = state.documents[index];
-        // Impedimos borrar la guía base interna para no romper el RAG mínimo
-        final isInternal = doc.path.startsWith('internal://');
+    final q = _query.trim().toLowerCase();
+    final docs = q.isEmpty
+        ? state.documents
+        : state.documents
+            .where((d) => d.name.toLowerCase().contains(q))
+            .toList();
 
-        return Card(
-          color: AppColors.surface,
-          margin: const EdgeInsets.only(bottom: 12),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: ListTile(
-            leading: Icon(Icons.picture_as_pdf_rounded,
-                color: isInternal ? AppColors.textMuted : AppColors.teal),
-            title: Text(
-              doc.name,
-              style: const TextStyle(
-                  color: AppColors.text, fontWeight: FontWeight.bold),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              '${doc.chunkCount} fragmentos • ${doc.sizeKb} KB',
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
-            ),
-            trailing: isInternal
-                ? const Icon(Icons.lock_outline_rounded,
-                    color: AppColors.textMuted, size: 18)
-                : IconButton(
-                    icon: const Icon(Icons.delete_sweep_rounded,
-                        color: AppColors.danger),
-                    onPressed: () => _confirmDelete(context, doc),
-                  ),
+    return Column(
+      children: [
+        _buildSearchField(),
+        Expanded(
+          child: docs.isEmpty
+              ? const Center(
+                  child: Text('Sin resultados',
+                      style: TextStyle(color: AppColors.textMuted)),
+                )
+              : ListView.builder(
+                  itemCount: docs.length,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  itemBuilder: (context, index) => _buildDocTile(docs[index]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _query = v),
+        style: const TextStyle(color: AppColors.text, fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Buscar documentos…',
+          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+          prefixIcon: const Icon(Icons.search_rounded,
+              color: AppColors.textMuted, size: 20),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close_rounded,
+                      color: AppColors.textMuted, size: 18),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
+                ),
+          filled: true,
+          fillColor: AppColors.surface,
+          contentPadding:
+              const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDocTile(KnowledgeDocument doc) {
+    // Impedimos borrar la guía base interna para no romper el RAG mínimo
+    final isInternal = doc.path.startsWith('internal://');
+
+    return Card(
+      color: AppColors.surface,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        leading: Icon(Icons.picture_as_pdf_rounded,
+            color: isInternal ? AppColors.textMuted : AppColors.teal),
+        title: Text(
+          doc.name,
+          style: const TextStyle(
+              color: AppColors.text, fontWeight: FontWeight.bold),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          '${doc.chunkCount} fragmentos • ${doc.sizeKb} KB',
+          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+        trailing: isInternal
+            ? const Icon(Icons.lock_outline_rounded,
+                color: AppColors.textMuted, size: 18)
+            : IconButton(
+                icon: const Icon(Icons.delete_sweep_rounded,
+                    color: AppColors.danger),
+                onPressed: () => _confirmDelete(context, doc),
+              ),
+      ),
     );
   }
 

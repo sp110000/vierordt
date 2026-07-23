@@ -17,6 +17,8 @@
 | `buildFtsMatchQuery` | Construye el `MATCH` de FTS5 (`OR` + sanitización) | `database/fts_query.dart` |
 | `ModelManager` | Singleton + `ChangeNotifier` | `model_manager.dart` |
 | `GenerationCoordinator` | Serializa/aborta generaciones por contexto (evita "context is busy"); Dart puro | `generation_coordinator.dart` |
+| `ConversationExporter` | Exporta una consulta a PDF/texto (Fase 4C) | `conversation_exporter.dart` |
+| `FavoritesStore` | Favoritos de consultas en JSON propio (Fase 4D, sin esquema) | `favorites_store.dart` |
 | `ModelDownloader` | Descarga reanudable + checksum | `model_downloader.dart` |
 | `LLMEngine` | Clase con miembros `static` | `llm_engine.dart` |
 | `PDFProcessor` | Clase con miembros `static` | `pdf_processor.dart` |

@@ -8,6 +8,17 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
+- **Organización de consultas y documentos (Fase 4D):** búsqueda en la lista de
+  consultas y en la biblioteca de documentos (filtro en memoria), **renombrar**
+  consultas (reutiliza `updateConversationTitle`) y **favoritos** —con estrella y
+  orden de favoritos primero— persistidos en un JSON propio (`FavoritesStore`),
+  **sin cambio de esquema Drift**. Menú de acciones por consulta (mantener
+  pulsado): favorito / renombrar / eliminar.
+- **Exportar consultas (Fase 4C):** exportación de la conversación activa a **PDF**
+  (vía `syncfusion_flutter_pdf`, ya presente) o **texto plano**, guardada en
+  almacenamiento propio (`VierordtExports/`). Acción "Exportar consulta" en la
+  barra del chat. Sin dependencias nuevas (sin `share_plus`). Nuevo
+  `ConversationExporter`.
 - **Feedback de importación de PDF (UX):** al subir un documento ahora se muestra
   un overlay con el estado en tiempo real ("Guardando…", "Extrayendo texto…",
   "Indexando fragmentos N/M… %") y una barra de progreso, en vez de quedarse la
@@ -60,6 +71,13 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **Calidad de las respuestas (plantilla de chat + temperatura):** el modelo
+  divagaba y parroteaba la instrucción porque el *prompt* omitía los separadores
+  de turno `</s>` que exige la plantilla de TinyLlama/Zephyr
+  (`<|system|>…</s> <|user|>…</s> <|assistant|>`); además la temperatura por
+  defecto (0.8) favorecía invenciones. Se corrige la plantilla, se baja la
+  temperatura a 0.3 (respuestas clínicas factuales) y se depura la instrucción.
+  La calidad final sigue limitada por el modelo (TinyLlama 1.1B → ver Fase 7).
 - **Latencia de respuesta (rendimiento):** las respuestas tardaban mucho porque
   `generateStream` usaba `nPredict: 2048` — TinyLlama generaba hasta 2048 tokens
   y, al mostrarse la respuesta de una sola vez, el usuario esperaba **toda** la

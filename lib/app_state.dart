@@ -18,6 +18,7 @@ import 'services/rag_service.dart';
 import 'services/pdf_processor.dart';
 import 'services/intent_classifier.dart';
 import 'services/conversation_exporter.dart';
+import 'services/favorites_store.dart';
 
 /// Gestor de estado global de la aplicación.
 ///
@@ -64,6 +65,7 @@ class AppState extends ChangeNotifier {
 
   /// Inicializa los servicios base: Base de datos, RAG y Modelos Nativos.
   Future<void> init() async {
+    await FavoritesStore.instance.load();
     await loadConversations();
     await loadDocuments();
 
@@ -476,8 +478,28 @@ class AppState extends ChangeNotifier {
     await _cancelCurrentGeneration();
   }
 
+  /// Renombra una conversación (persistente) y refresca el estado.
+  Future<void> renameConversation(String id, String title) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    await DatabaseService.instance.updateConversationTitle(id, trimmed);
+    final idx = conversations.indexWhere((c) => c.id == id);
+    if (idx != -1) conversations[idx].title = trimmed;
+    notifyListeners();
+  }
+
+  /// Indica si la conversación [id] está marcada como favorita.
+  bool isFavorite(String id) => FavoritesStore.instance.contains(id);
+
+  /// Alterna el estado de favorito de una conversación y persiste.
+  Future<void> toggleFavorite(String id) async {
+    await FavoritesStore.instance.toggle(id);
+    notifyListeners();
+  }
+
   Future<void> deleteConversation(String id) async {
     await DatabaseService.instance.deleteConversation(id);
+    await FavoritesStore.instance.remove(id); // no dejar favoritos huérfanos
     conversations.removeWhere((c) => c.id == id);
     if (activeConversationId == id) {
       activeConversationId = null;
