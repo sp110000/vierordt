@@ -8,6 +8,21 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
+- **Núcleo de salida estructurada (fundamento, sin cablear al flujo clínico):**
+  base para forzar respuestas del modelo en **JSON estricto** en lugar de texto
+  libre. Dos utilidades Dart puras: (1) `buildGbnf` genera una **gramática GBNF**
+  a partir de un esquema (string/número/booleano/enum/objeto anidado) — el
+  parámetro `grammar` que `fllama.completion` **ya expone** hace que el
+  decodificador de llama.cpp *solo* pueda producir JSON conforme; (2)
+  `validateStructuredOutput` valida la salida contra el esquema con **degradación
+  elegante** (los strings ausentes se rellenan con el centinela
+  `DATOS_INSUFICIENTES`, nunca con datos inventados) y tolera texto alrededor del
+  JSON. Verificado con `dart test` (14 casos). **Alcance deliberadamente
+  acotado:** es infraestructura reutilizable; **no** se ha cableado al chat ni a
+  la UI, **no** contiene valores clínicos, y **no** implementa el "semáforo de
+  confianza por logprobs" (científicamente no equivale a certeza clínica) ni
+  delega la detección de contraindicaciones al LLM (debe ser determinista). El
+  cableado al flujo clínico queda pendiente de decisión de producto.
 - **Organización de consultas y documentos (Fase 4D):** búsqueda en la lista de
   consultas y en la biblioteca de documentos (filtro en memoria), **renombrar**
   consultas (reutiliza `updateConversationTitle`) y **favoritos** —con estrella y
