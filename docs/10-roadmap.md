@@ -17,6 +17,24 @@ F12 (binarios `llama-*`), F15 (cifrado de auditoría), versionado incoherente,
 refactors de `AppState`/`ModelManager` (DI), isolates para embeddings/inferencia,
 saneo ejecutable de `widget_test.dart`.
 
+## 🚨 URGENTE · Estado real por plataforma (multiplataforma)
+
+> Verificado **por lectura** (carpetas de plataforma + dependencias nativas en
+> `pubspec.yaml`), no por ejecución. Las 6 carpetas (`android/ios/windows/macos/
+> linux/web`) existen, pero "carpeta presente" ≠ "funciona".
+
+| Plataforma | Estado | Base |
+|-----------|--------|------|
+| **Android** (arm64) | ✅ Objetivo primario | `fllama`, `onnxruntime`, `sqlite3_flutter_libs` soportan Android; `jniLibs` **solo arm64** (no x86/armv7 → no emuladores x86 ni 32-bit) |
+| **Windows / macOS / Linux** (escritorio) | 🟡 Plausible, **sin verificar en ejecución** | `fllama` (llama.cpp), `onnxruntime` y `sqlite3` soportan escritorio; falta build+run real |
+| **iOS** | 🟡 Plausible, **sin verificar** (requiere Mac para compilar) | Mismas deps soportan iOS |
+| **Web** | 🔴 **NO funcional para el núcleo** | El paquete `onnxruntime` (Dart) **no tiene soporte web** → sin embeddings RAG; `fllama` no hace inferencia GGUF en navegador; `drift` en web exige WASM sqlite (no configurado) |
+
+**Tareas urgentes derivadas:**
+- **[Web]** Decidir si es objetivo. Si sí, es un **rediseño de motor** (embeddings/LLM/DB por WASM o vía servidor), no un ajuste. Si no, retirar `web/` para no dar falsa sensación de soporte.
+- **[Escritorio]** Verificar por ejecución Windows/macOS/Linux (build + carga de modelo + RAG); documentar resultado.
+- **[Android]** Evaluar multi-ABI (`armeabi-v7a`, `x86_64`) — hoy solo arm64 (ver "Mejoras futuras").
+
 ## Prioridad global
 
 ```mermaid
