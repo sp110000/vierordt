@@ -32,9 +32,25 @@ abstract class InferenceEngine {
 /// (natural o abortada). Distintos contextos/modelos se coordinan de forma
 /// independiente, por lo que escala a múltiples motores simultáneos.
 class GenerationCoordinator {
-  GenerationCoordinator(this._engine, {this.onStateChange, this.onStopError});
+  GenerationCoordinator(
+    this._engine, {
+    this.onStateChange,
+    this.onStopError,
+    Duration inactivityTimeout = const Duration(seconds: 120),
+  }) : _inactivityTimeout = inactivityTimeout;
 
   final InferenceEngine _engine;
+
+  /// Vigilancia de inactividad: si el motor no produce **ningún token** (ni
+  /// termina) dentro de este intervalo, la generación se aborta y el stream
+  /// emite un [TimeoutException] en lugar de colgar la UI indefinidamente.
+  ///
+  /// Motivación real: un modelo demasiado pesado para el dispositivo (p. ej.
+  /// Phi-3 con paginación por memoria) puede dejar la `completion` nativa sin
+  /// resolver nunca; sin este watchdog el botón de "enviar" queda cargando para
+  /// siempre. El temporizador se **reinicia con cada token**, así que una
+  /// generación sana (que emite tokens) nunca lo dispara.
+  final Duration _inactivityTimeout;
 
   /// Notifica el cambio de estado `(contextId, generando)` para efectos externos
   /// (p. ej. el auto-unload por inactividad del `ModelManager`).
@@ -63,6 +79,46 @@ class GenerationCoordinator {
       onStateChange?.call(contextId, true);
 
       var emittedAny = false;
+      var finalized = false;
+      Timer? watchdog;
+
+      // Cierre idempotente: libera el estado del contexto y cierra el stream.
+      // Puede invocarlo tanto el `finally` (fin natural/abortado) como el
+      // watchdog (la `completion` nativa nunca resolvió). Los guards evitan
+      // dobles notificaciones si ambos lo llaman.
+      void finalize() {
+        if (finalized) return;
+        finalized = true;
+        watchdog?.cancel();
+        onStateChange?.call(contextId, false);
+        if (identical(_active[contextId], gen)) _active.remove(contextId);
+        if (!gen.done.isCompleted) gen.done.complete();
+        if (!controller.isClosed) controller.close();
+      }
+
+      // (Re)arma el watchdog de inactividad. Se llama al iniciar y con cada
+      // token; si expira sin actividad, aborta y hace que la UI se recupere.
+      void resetWatchdog() {
+        watchdog?.cancel();
+        watchdog = Timer(_inactivityTimeout, () {
+          if (finalized || gen.cancelled) return;
+          gen.cancelled = true;
+          if (!controller.isClosed) {
+            controller.addError(TimeoutException(
+              'La generación superó el tiempo de espera sin producir tokens. '
+              'El modelo puede ser demasiado pesado para este dispositivo.',
+              _inactivityTimeout,
+            ));
+          }
+          // Aborta el contexto en segundo plano: `stop`/stopCompletion puede
+          // bloquear (task.join espera a la completion nativa colgada); NO lo
+          // esperamos para no re-colgar la recuperación de la UI.
+          unawaited(_safeStop(contextId));
+          finalize();
+        });
+      }
+
+      resetWatchdog();
       try {
         final text = await _engine.complete(
           contextId,
@@ -71,6 +127,7 @@ class GenerationCoordinator {
             // Streaming token a token: emite cada token en cuanto llega.
             if (!controller.isClosed && !gen.cancelled && tok.isNotEmpty) {
               emittedAny = true;
+              resetWatchdog(); // hay actividad → reinicia la cuenta atrás
               controller.add(tok);
             }
           },
@@ -87,10 +144,7 @@ class GenerationCoordinator {
       } catch (e, st) {
         if (!controller.isClosed && !gen.cancelled) controller.addError(e, st);
       } finally {
-        onStateChange?.call(contextId, false);
-        if (identical(_active[contextId], gen)) _active.remove(contextId);
-        if (!gen.done.isCompleted) gen.done.complete();
-        if (!controller.isClosed) await controller.close();
+        finalize();
       }
     };
 

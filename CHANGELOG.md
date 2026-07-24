@@ -91,6 +91,33 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
 
 ### Corregido
+- **Cuelgue indefinido del botón "enviar" (generación sin fin):** si la
+  `completion` nativa no producía **ningún token ni terminaba** (p. ej. un modelo
+  demasiado pesado para el dispositivo paginando por memoria), el stream nunca se
+  cerraba, `onDone`/`onError` nunca disparaban e `isLoading` quedaba en `true`
+  **para siempre** (botón cargando 20+ min); además volver atrás disparaba
+  `stopCompletion`, cuyo `task.join()` nativo se bloqueaba sobre la completion
+  colgada. **Fix — watchdog de inactividad en `GenerationCoordinator`:** un
+  `Timer` (por defecto **120 s**) que se **reinicia con cada token**; si expira
+  sin actividad, marca la generación como cancelada, emite un `TimeoutException`
+  por el stream (la UI se recupera: `isLoading→false` y mensaje de error) y aborta
+  el contexto **en segundo plano** (sin esperar a `stop`, que podría re-bloquear).
+  Una generación sana —que emite tokens— nunca lo dispara. Cierre de estado
+  idempotente para no notificar dos veces si el `finally` y el watchdog coinciden.
+  Verificado con 4 pruebas nuevas (`dart test`, 13/13 en verde): motor colgado →
+  `TimeoutException` + stream cerrado + `stop` intentado; liberación del estado
+  del contexto; reinicio del watchdog con actividad; y generación normal que
+  **nunca** lo dispara. Sin dependencias nuevas.
+  > Nota: el watchdog es una **red de seguridad**, no la causa raíz. Phi-3 Mini
+  > (3.8B) está en el límite de lo que corre un móvil modesto; para una respuesta
+  > fluida conviene un modelo más ligero (p. ej. Qwen2.5-1.5B-Instruct o una
+  > cuantización menor). La verificación del panel de **Fuentes**/fragmentos
+  > (contexto extraído del PDF) confirma que la ruta es correcta: los nombres de
+  > documento se muestran siempre (viajan en `ChatMessage.sources`) y el detalle
+  > por fragmento (`getMessageCitations`) resuelve el contenido vivo desde
+  > `knowledge_chunks` a partir del `rag_chunks_ids` de auditoría; para una
+  > generación **fallida/colgada** no hay auditoría (se escribe en `onDone`), por
+  > lo que degrada con elegancia a solo los nombres de documento.
 - **CRASH crítico (la app se cierra sola) — OOM al cargar Phi-3:** tras cambiar
   el modelo a Phi-3 Mini (~2.3 GB, ~3× TinyLlama), `loadModel` seguía usando los
   parámetros hardcodeados de la época de TinyLlama: `useMlock=true` (default de

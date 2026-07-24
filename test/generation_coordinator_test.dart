@@ -45,6 +45,43 @@ class FakeEngine implements InferenceEngine {
   }
 }
 
+/// Motor que **nunca resuelve** su `completion` (modela un modelo demasiado
+/// pesado: la inferencia nativa queda paginando y jamás emite un token ni
+/// retorna). `stop()` tampoco la desbloquea — como el `task.join()` nativo
+/// sobre una completion colgada — para probar el peor caso.
+class HangingEngine implements InferenceEngine {
+  int stopCalls = 0;
+  final Completer<String?> _never = Completer<String?>();
+
+  @override
+  Future<String?> complete(double contextId, String prompt,
+      {void Function(String token)? onToken}) {
+    return _never.future; // no emite tokens, no retorna nunca
+  }
+
+  @override
+  Future<void> stop(double contextId) async {
+    stopCalls++;
+  }
+}
+
+/// Motor que emite un primer token y luego se cuelga (deja de emitir sin
+/// terminar). Sirve para comprobar que el watchdog se **reinicia** con la
+/// actividad y solo dispara tras el silencio posterior.
+class StallAfterFirstEngine implements InferenceEngine {
+  final Completer<String?> _never = Completer<String?>();
+
+  @override
+  Future<String?> complete(double contextId, String prompt,
+      {void Function(String token)? onToken}) {
+    onToken?.call('primer ');
+    return _never.future;
+  }
+
+  @override
+  Future<void> stop(double contextId) async {}
+}
+
 Future<void> pump([int n = 1]) async {
   for (var i = 0; i < n; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -155,6 +192,76 @@ void main() {
       await pump(2);
       expect(states.first, isTrue); // arrancó
       expect(states.last, isFalse); // terminó
+    });
+  });
+
+  group('GenerationCoordinator (watchdog de inactividad)', () {
+    test('generación colgada: el stream emite TimeoutException y se cierra',
+        () async {
+      final hang = HangingEngine();
+      final coord = GenerationCoordinator(hang,
+          inactivityTimeout: const Duration(milliseconds: 50));
+      Object? error;
+      var done = false;
+      coord.generate(1, 'q').listen(
+            (_) {},
+            onError: (e) => error = e,
+            onDone: () => done = true,
+          );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(error, isA<TimeoutException>()); // no cuelga: recupera la UI
+      expect(done, isTrue); // el stream se cerró (isLoading vuelve a false)
+      expect(hang.stopCalls, 1); // intentó abortar el contexto
+    });
+
+    test('el watchdog libera el estado del contexto (onStateChange → false)',
+        () async {
+      // El watchdog debe COMPLETAR el ciclo de estado aunque la completion
+      // nativa siga colgada: onStateChange emite true al arrancar y false al
+      // abortar, dejando el contexto libre para futuras generaciones.
+      final hang = HangingEngine();
+      final states = <bool>[];
+      final coord = GenerationCoordinator(hang,
+          inactivityTimeout: const Duration(milliseconds: 50),
+          onStateChange: (_, g) => states.add(g));
+      coord.generate(1, 'q').listen((_) {}, onError: (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(states.first, isTrue); // arrancó
+      expect(states.last, isFalse); // el watchdog liberó el estado
+    });
+
+    test('el watchdog se reinicia con actividad: solo dispara tras el silencio',
+        () async {
+      // Emite un token de inmediato (reinicia el watchdog) y luego se cuelga.
+      // El error debe llegar por el silencio POSTERIOR, no antes de recibir el
+      // primer token.
+      final stall = StallAfterFirstEngine();
+      final coord = GenerationCoordinator(stall,
+          inactivityTimeout: const Duration(milliseconds: 60));
+      final chunks = <String>[];
+      Object? error;
+      coord.generate(1, 'q').listen(
+            chunks.add,
+            onError: (e) => error = e,
+          );
+      await pump(2);
+      expect(chunks, isNotEmpty); // recibió el primer token
+      expect(error, isNull); // aún no ha saltado el watchdog
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(error, isA<TimeoutException>()); // saltó tras el silencio
+    });
+
+    test('generación sana normal: el watchdog NUNCA dispara', () async {
+      final fake = FakeEngine(streaming: true);
+      final coord = GenerationCoordinator(fake,
+          inactivityTimeout: const Duration(milliseconds: 100));
+      final chunks = <String>[];
+      Object? error;
+      await coord.generate(1, 'q').forEach(chunks.add).catchError((e) {
+        error = e;
+      });
+      expect(error, isNull);
+      expect(chunks, isNotEmpty);
     });
   });
 }
