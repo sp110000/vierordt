@@ -43,6 +43,18 @@ class AppState extends ChangeNotifier {
   /// Indica si hay un proceso de generación o carga en curso.
   bool isLoading = false;
 
+  /// Canal de **grano fino** para el streaming (Fase 4E · rendimiento): durante
+  /// la generación, cada token actualiza SOLO este `ValueNotifier`, al que
+  /// escucha únicamente la burbuja activa (y el auto-scroll). Antes se llamaba a
+  /// `notifyListeners()` por token, lo que reconstruía TODAS las pantallas
+  /// montadas (chat + pestañas del IndexedStack) en cada token. El contenido
+  /// también se copia al `ChatMessage` en memoria (fuente de verdad para
+  /// cancelar/finalizar), pero sin notificación global.
+  final ValueNotifier<String> streamingText = ValueNotifier<String>('');
+
+  /// Id del mensaje que se está transmitiendo ahora mismo (`null` si ninguno).
+  String? streamingMessageId;
+
   /// Indica si hay una importación de documento en curso (feedback en UI).
   bool isImportingDocument = false;
 
@@ -352,6 +364,9 @@ class AppState extends ChangeNotifier {
             : null,
       );
       activeMessages.add(aiMsg);
+      // Marca la burbuja activa para el canal de grano fino (streamingText).
+      streamingMessageId = aiMsgId;
+      streamingText.value = '';
       notifyListeners();
 
       // 3. Llamar a LLMEngine con la intención
@@ -370,10 +385,14 @@ class AppState extends ChangeNotifier {
             accumulated += chunk;
             final idx = activeMessages.indexWhere((m) => m.id == aiMsgId);
             if (idx != -1) {
+              // Mantener el contenido en el mensaje (fuente de verdad para
+              // cancelar/finalizar) pero SIN notifyListeners() global.
               activeMessages[idx] =
                   activeMessages[idx].copyWith(content: accumulated);
-              notifyListeners();
             }
+            // Notificación de grano fino: solo la burbuja activa y el auto-scroll
+            // (evita reconstruir todas las pantallas montadas por cada token).
+            streamingText.value = accumulated;
           } catch (e, stackTrace) {
             _log.severe('Fallo al actualizar texto en UI', e, stackTrace);
           }
@@ -482,6 +501,10 @@ class AppState extends ChangeNotifier {
     isLoading = false;
     _currentStreamSubscription = null;
     currentIntent = null; // Limpiar la intención al finalizar
+    // Cerrar el canal de grano fino del streaming. El contenido ya quedó
+    // copiado en el `ChatMessage`, así que la burbuja se pinta desde ahí.
+    streamingMessageId = null;
+    streamingText.value = '';
     notifyListeners();
   }
 

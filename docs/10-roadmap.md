@@ -130,6 +130,6 @@ flowchart LR
 | Streaming real token a token si `fllama` lo soporta | F9 |
 | Índice vectorial nativo (p. ej. sqlite-vec) en lugar de coseno en Dart | Rendimiento |
 | Soporte multi-ABI (`armeabi-v7a`, `x86_64`) y verificación de compatibilidad | `jniLibs` solo arm64 |
-| `notifyListeners` de grano fino / `Selector` para el streaming | Rendimiento |
+| ✅ `notifyListeners` de grano fino / `Selector` para el streaming (canal `streamingText` + `Selector` en `ChatScreen`) — validar en dispositivo | Rendimiento (Fase 4E) |
 | Objetivo estratégico declarado: fine-tuning de modelos médicos latinoamericanos | `settings_screen.dart:213` |
 | Motor remoto opcional: modelo propio de frontera en centro de datos (nueva impl. de `InferenceEngine`, híbrido con fallback on-device) — requiere Fase 4F | Ver §"Estrategia de inferencia · mediano plazo" |

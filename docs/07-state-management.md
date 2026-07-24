@@ -53,9 +53,10 @@ sequenceDiagram
     AS->>AS: isLoading = true; notifyListeners()
     AS->>AS: guarda userMsg; notifyListeners()
     AS->>AS: currentIntent = _classifyIntent(); notifyListeners()
-    AS->>AS: retrieve RAG; añade placeholder IA; notifyListeners()
+    AS->>AS: retrieve RAG; añade placeholder IA; streamingMessageId=id; notifyListeners()
     loop por cada token del stream
-        AS->>AS: copyWith(content); notifyListeners()
+        AS->>AS: copia content al ChatMessage (sin notify); streamingText.value = texto
+        AS-->>UI: solo la burbuja activa (ValueListenableBuilder) + auto-scroll
     end
     AS->>AS: onDone: persiste + auditoría; _cleanupGenerationState()
     AS->>UI: notifyListeners()
@@ -63,9 +64,17 @@ sequenceDiagram
 
 ## `notifyListeners` — puntos de emisión
 
-`AppState` invoca `notifyListeners()` en, entre otros: `init`, `loadConversations`, `loadDocuments`, `newConversation`, `loadMessages`, `sendMessage` (múltiples veces: al iniciar, tras guardar el mensaje del usuario, al fijar la intención, al añadir el placeholder, **en cada token**, en `onDone`/`onError`), `_cleanupGenerationState`, `deleteConversation`.
+`AppState` invoca `notifyListeners()` en, entre otros: `init`, `loadConversations`, `loadDocuments`, `newConversation`, `loadMessages`, `sendMessage` (al iniciar, tras guardar el mensaje del usuario, al fijar la intención, al añadir el placeholder, en `onDone`/`onError`), `_cleanupGenerationState`, `deleteConversation`.
 
-> ⚠️ La emisión **por token** durante el streaming (`app_state.dart:271`) reconstruye todos los widgets que hacen `watch<AppState>()`. Ver defecto de rendimiento en `docs/09-known-issues.md`.
+> ✅ **Grano fino en el streaming (Fase 4E):** la actualización **por token** ya
+> **no** emite `notifyListeners()` global (antes reconstruía todos los widgets
+> con `watch<AppState>()`, incluidas las pestañas del `IndexedStack` montadas
+> bajo el chat). Ahora el token viaja por `AppState.streamingText`
+> (`ValueNotifier`), al que escucha solo la **burbuja activa**
+> (`ValueListenableBuilder`) y el auto-scroll; el contenido se copia además al
+> `ChatMessage` (fuente de verdad para cancelar/finalizar). La `ChatScreen` usa
+> un `Selector` de firma mínima para su "cromática". Por token se reconstruye una
+> sola burbuja.
 
 ## Consumo desde la UI
 

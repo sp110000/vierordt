@@ -95,6 +95,24 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   backend de la BD; no se aplica a ciegas para no arriesgar dejar la BD sin abrir).
 
 ### Cambiado
+- **Streaming de grano fino: fin de la "tormenta de reconstrucciones" (Fase 4E ·
+  rendimiento):** durante la generación se llamaba a `notifyListeners()` **por
+  cada token**, lo que reconstruía **todas** las pantallas montadas —el chat y
+  las tres pestañas del `IndexedStack` (consultas, conocimiento, ajustes), que
+  siguen en el árbol bajo el chat— en cada token. Ahora el texto que llega token
+  a token viaja por un **canal dedicado** (`AppState.streamingText`, un
+  `ValueNotifier`) al que escucha **solo la burbuja activa** (vía
+  `ValueListenableBuilder`) y el auto-scroll; el `notifyListeners()` global solo
+  se emite en los **límites** de la generación (inicio/fin/error). El contenido
+  también se copia al `ChatMessage` en memoria (fuente de verdad para
+  cancelar/finalizar), así que no hay pérdida de texto ni cambio de
+  comportamiento al cancelar. Además, la `ChatScreen` pasa de `context.watch`
+  (que la reconstruía entera por token, y duplicaba la escucha —algo que
+  `CLAUDE.md` desaconseja) a un `Selector` con una **firma mínima**
+  (`isLoading`, intención, título, motor, nº de mensajes) que solo se dispara en
+  esos límites. Resultado: por token se reconstruye **una sola burbuja**, no la
+  app entera. `flutter analyze` limpio.
+  > ⚠️ Validar fluidez en el Samsung A24 (junto con el offload de inferencia).
 - **Inferencia de embeddings ONNX descargada a un isolate (Fase 4E · rendimiento):**
   `OrtSession.run` es **síncrona** y corría en el **hilo de UI**; al indexar un
   PDF se ejecuta una vez por fragmento (decenas/cientos seguidas) → cada `run()`

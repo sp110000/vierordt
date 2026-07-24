@@ -29,12 +29,16 @@ class _ChatScreenState extends State<ChatScreen> {
     final state = Provider.of<AppState>(context, listen: false);
     state.loadMessages(widget.conversationId);
     state.addListener(_onStateChange);
+    // El streaming ya no dispara notifyListeners por token (grano fino, 4E), así
+    // que el auto-scroll escucha directamente el canal de texto en streaming.
+    state.streamingText.addListener(_onStateChange);
   }
 
   @override
   void dispose() {
     final state = Provider.of<AppState>(context, listen: false);
     state.removeListener(_onStateChange);
+    state.streamingText.removeListener(_onStateChange);
     // Cancelar generación activa al salir
     state.resetGeneration();
     _controller.dispose();
@@ -131,79 +135,100 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    // Rendimiento (Fase 4E): la "cromática" de la pantalla (AppBar, badge, botón
+    // enviar, botón exportar) SOLO depende de valores que cambian en los límites
+    // de la generación (isLoading, intención, título, motor, nº de mensajes), no
+    // del contenido que crece token a token. Un `Selector` con esa firma mínima
+    // evita reconstruir toda la pantalla por cada token; la lista de mensajes
+    // tiene su PROPIA vía de escucha (el `ListenableBuilder` de abajo) y es la
+    // única que se reconstruye por token. Antes, un `context.watch` reconstruía
+    // TODO en cada token (y duplicaba la escucha, algo que CLAUDE.md desaconseja).
+    return Selector<AppState, (bool, String?, String?, String, int)>(
+      selector: (_, s) => (
+        s.isLoading,
+        s.currentIntent,
+        s.conversations
+            .where((c) => c.id == widget.conversationId)
+            .firstOrNull
+            ?.title,
+        s.engineLabel,
+        s.activeMessages.length,
+      ),
+      builder: (context, _, __) {
+        final state = context.read<AppState>();
+        final conv = state.conversations
+            .where((c) => c.id == widget.conversationId)
+            .firstOrNull;
 
-    final conv = state.conversations
-        .where((c) => c.id == widget.conversationId)
-        .firstOrNull;
-
-    return PopScope(
-      canPop: true,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) await state.resetGeneration();
-      },
-      child: Scaffold(
-        backgroundColor: AppColors.bg,
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_rounded, size: 20),
-            onPressed: () async {
-              await state.resetGeneration();
-              if (context.mounted) Navigator.of(context).pop();
-            },
-          ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                conv?.title ?? 'Consulta',
-                style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+        return PopScope(
+          canPop: true,
+          onPopInvokedWithResult: (didPop, result) async {
+            if (didPop) await state.resetGeneration();
+          },
+          child: Scaffold(
+            backgroundColor: AppColors.bg,
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_ios_rounded, size: 20),
+                onPressed: () async {
+                  await state.resetGeneration();
+                  if (context.mounted) Navigator.of(context).pop();
+                },
               ),
-              Row(
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(right: 4),
-                    decoration: const BoxDecoration(
-                        color: AppColors.success, shape: BoxShape.circle),
-                  ),
                   Text(
-                    state.engineLabel,
+                    conv?.title ?? 'Consulta',
                     style: const TextStyle(
-                        fontSize: 11, color: AppColors.textMuted),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Row(
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        margin: const EdgeInsets.only(right: 4),
+                        decoration: const BoxDecoration(
+                            color: AppColors.success, shape: BoxShape.circle),
+                      ),
+                      Text(
+                        state.engineLabel,
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textMuted),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.ios_share_rounded, size: 20),
+                  tooltip: 'Exportar consulta',
+                  onPressed:
+                      state.activeMessages.isEmpty ? null : _showExportSheet,
+                ),
+                _buildStatusBadge(state),
+              ],
+            ),
+            body: Column(
+              children: [
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: state,
+                    builder: (_, __) => _buildMessages(state),
+                  ),
+                ),
+                _buildInput(state),
+              ],
+            ),
           ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.ios_share_rounded, size: 20),
-              tooltip: 'Exportar consulta',
-              onPressed:
-                  state.activeMessages.isEmpty ? null : _showExportSheet,
-            ),
-            _buildStatusBadge(state),
-          ],
-        ),
-        body: Column(
-          children: [
-            Expanded(
-              child: ListenableBuilder(
-                listenable: state,
-                builder: (_, __) => _buildMessages(state),
-              ),
-            ),
-            _buildInput(state),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -259,7 +284,21 @@ class _ChatScreenState extends State<ChatScreen> {
       controller: _scroll,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
       itemCount: msgs.length,
-      itemBuilder: (_, i) => MessageBubble(message: msgs[i]),
+      itemBuilder: (_, i) {
+        final m = msgs[i];
+        // La burbuja EN STREAMING se actualiza por el canal de grano fino
+        // (`streamingText`): solo ESTA burbuja se reconstruye por token, no toda
+        // la pantalla. El resto de burbujas son estáticas.
+        if (m.id == state.streamingMessageId) {
+          return ValueListenableBuilder<String>(
+            valueListenable: state.streamingText,
+            builder: (_, live, __) => MessageBubble(
+              message: live.isEmpty ? m : m.copyWith(content: live),
+            ),
+          );
+        }
+        return MessageBubble(message: m);
+      },
     );
   }
 
