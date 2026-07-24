@@ -98,7 +98,7 @@ class ModelManager extends ChangeNotifier {
       // Se mantiene un umbral bajo a propósito: `isDownloaded` solo lo usa como
       // suelo para descartar descargas truncadas; así acepta cualquier cuant.
       // de Phi-3 ya presente (sideload) sin rechazarlo.
-      estimatedSizeMb: 640,
+      estimatedSizeMb: 300,
       isRequired: true,
     ),
     // Modelos especializados: sin URL por defecto (aún no publicados).
@@ -108,21 +108,21 @@ class ModelManager extends ChangeNotifier {
       fileName: 'diagnostico.gguf',
       url: '',
       displayName: 'Motor de Diagnóstico',
-      estimatedSizeMb: 640,
+      estimatedSizeMb: 300,
     ),
     ModelId.tratamiento: const ModelConfig(
       id: ModelId.tratamiento,
       fileName: 'tratamiento.gguf',
       url: '',
       displayName: 'Motor de Tratamiento',
-      estimatedSizeMb: 800,
+      estimatedSizeMb: 300,
     ),
     ModelId.protocolo: const ModelConfig(
       id: ModelId.protocolo,
       fileName: 'protocolo.gguf',
       url: '',
       displayName: 'Motor de Protocolos',
-      estimatedSizeMb: 800,
+      estimatedSizeMb: 300,
     ),
   };
 
