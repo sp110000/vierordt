@@ -1,4 +1,6 @@
 // lib/main.dart
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,35 +10,89 @@ import 'package:provider/provider.dart';
 
 import 'app_state.dart';
 import 'services/database_service.dart';
+import 'services/diagnostics.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/knowledge_screen.dart';
 import 'screens/tools/tools_screen.dart';
 import 'screens/settings_screen.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+void main() {
+  // Toda la app corre dentro de una zona protegida para capturar CUALQUIER
+  // error asíncrono no controlado (que antes moría en silencio).
+  runZonedGuarded<Future<void>>(() async {
+    WidgetsFlutterBinding.ensureInitialized();
 
-  // Enrutar los logs del paquete `logging` a la consola (logcat / `flutter logs`).
-  // Sin esto, todos los `Logger(...)` del proyecto se descartaban en silencio.
-  _setupLogging();
+    // Enrutar los logs del paquete `logging` a la consola (logcat / `flutter logs`).
+    // Sin esto, todos los `Logger(...)` del proyecto se descartaban en silencio.
+    _setupLogging();
+    _setupCrashHandlers();
+    logMemory('startup');
+    WidgetsBinding.instance.addObserver(_DiagnosticsObserver());
 
-  // Inicializar el sistema de internacionalización de fechas
-  await initializeDateFormatting();
+    // Inicializar el sistema de internacionalización de fechas
+    await initializeDateFormatting();
 
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-    ),
-  );
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+      ),
+    );
 
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
 
-  runApp(VierordtApp(databaseService: DatabaseService.instance));
+    runApp(VierordtApp(databaseService: DatabaseService.instance));
+  }, (error, stack) {
+    Logger('CRASH')
+        .severe('[CRASH] Error no capturado en la zona raíz', error, stack);
+  });
+}
+
+/// Instala manejadores globales para que ningún error muera en silencio: se
+/// registran con `[CRASH]` y stack completo. NO oculta errores (en debug se
+/// sigue mostrando la pantalla roja de Flutter).
+void _setupCrashHandlers() {
+  final crashLog = Logger('CRASH');
+  final previous = FlutterError.onError;
+  FlutterError.onError = (details) {
+    crashLog.severe(
+        '[CRASH] FlutterError: ${details.exceptionAsString()} | '
+        'rss=${currentRssMb()}MB',
+        details.exception,
+        details.stack);
+    previous?.call(details); // conserva el comportamiento por defecto
+  };
+  // Errores asíncronos del motor (antes terminaban el proceso sin traza).
+  WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+    crashLog.severe(
+        '[CRASH] Error asíncrono no capturado | rss=${currentRssMb()}MB',
+        error,
+        stack);
+    return true; // registrado con stack: se evita la terminación silenciosa
+  };
+}
+
+/// Observa el ciclo de vida de Android y la presión de memoria del sistema
+/// (señal fuerte de OOM inminente).
+class _DiagnosticsObserver with WidgetsBindingObserver {
+  final Logger _log = Logger('LIFECYCLE');
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _log.info('[LIFECYCLE] ${state.name}');
+    logMemory('lifecycle:${state.name}');
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    Logger('MEMORY').warning(
+        '[MEMORY] ⚠️ PRESIÓN DE MEMORIA del sistema (posible OOM inminente)');
+    logMemory('memory-pressure');
+  }
 }
 
 /// Configura la salida de logs. En debug muestra todo (incluido el trazado

@@ -19,6 +19,7 @@ import 'services/pdf_processor.dart';
 import 'services/intent_classifier.dart';
 import 'services/conversation_exporter.dart';
 import 'services/favorites_store.dart';
+import 'services/diagnostics.dart';
 
 /// Gestor de estado global de la aplicación.
 ///
@@ -147,6 +148,10 @@ class AppState extends ChangeNotifier {
       storedFile = await picked.copy(p.join(dir, '${const Uuid().v4()}.pdf'));
       final sizeKb = (await storedFile.length() / 1024).round();
 
+      _log.info('[PDF] Importando "$fileName" (${sizeKb}KB)');
+      logMemory('pdf:antes-de-procesar');
+      final importSw = Stopwatch()..start();
+
       // 2. Extraer fragmentos del PDF ya almacenado.
       _updateImport(status: 'Extrayendo texto del documento…');
       final processingResult =
@@ -180,7 +185,13 @@ class AppState extends ChangeNotifier {
           status: 'Indexando fragmentos ${i + 1}/$total…',
           progress: (i + 1) / total,
         );
+        if ((i + 1) % 50 == 0) logMemory('pdf:indexando:${i + 1}/$total');
       }
+
+      importSw.stop();
+      _log.info('[PDF] "$fileName" indexado: $total fragmentos en '
+          '${importSw.elapsedMilliseconds}ms');
+      logMemory('pdf:tras-indexar');
 
       await loadDocuments();
     } catch (e, stackTrace) {
@@ -344,6 +355,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
 
       // 3. Llamar a LLMEngine con la intención
+      logMemory('generacion:antes-de-LLM');
       final stream = await LLMEngine.chat(
         history: history,
         userMessage: text,

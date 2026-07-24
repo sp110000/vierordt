@@ -13,6 +13,7 @@ import 'package:fllama/fllama.dart';
 
 import 'model_downloader.dart';
 import 'generation_coordinator.dart';
+import 'diagnostics.dart';
 
 // TAREA 4a: Registro de modelos
 enum ModelId { general, diagnostico, tratamiento, protocolo }
@@ -68,6 +69,11 @@ class ModelManager extends ChangeNotifier {
   ModelManager._();
 
   final _log = Logger('ModelManager');
+
+  /// Tamaño de contexto (tokens) al cargar el modelo. Se reduce de 4096 a 2048
+  /// para acotar la memoria del KV cache en móvil (Phi-3 a 4096 reservaba
+  /// ~1.5 GB). 2048 cubre el prompt RAG (~1.1k tokens) + la respuesta (512).
+  static const int _contextSize = 2048;
 
   // --- Configuración de modelos ---
   //
@@ -390,13 +396,26 @@ class ModelManager extends ChangeNotifier {
     _setState(id, ModelState.loading);
     try {
       final path = await getModelPath(id);
-      _log.info('Cargando ${models[id]!.displayName} en memoria...');
+      final sizeMb = await _fileSizeMb(path);
+      _log.info('[MODEL] Cargando ${id.name} (${sizeMb}MB) nCtx=$_contextSize '
+          'useMlock=false');
+      logMemory('antes-de-cargar:${id.name}');
+      final sw = Stopwatch()..start();
 
       final context = await Fllama.instance()?.initContext(
         path,
-        nCtx: 4096,
+        nCtx: _contextSize,
         nThreads: 4,
+        // CAUSA RAÍZ DEL CRASH (OOM): con `useMlock=true` (default) se fijaban
+        // en RAM los ~2.3 GB de Phi-3 (no reclamables), y `nCtx=4096` reservaba
+        // ~1.5 GB de KV cache → ~4.5 GB residentes → Android mataba el proceso.
+        // `useMlock=false` deja paginar los pesos mmap bajo presión; `_contextSize`
+        // reduce el KV cache. Suficiente para el prompt RAG + respuesta.
+        useMlock: false,
       );
+
+      sw.stop();
+      logMemory('tras-cargar:${id.name}');
 
       if (context == null || context['contextId'] == null) {
         throw Exception('Fallo al inicializar el contexto del modelo.');
@@ -404,17 +423,30 @@ class ModelManager extends ChangeNotifier {
 
       _contexts[id] = context;
       _setState(id, ModelState.ready);
-      _log.info('Modelo ${models[id]!.displayName} listo.');
+      _log.info('[MODEL] ${id.name} listo en ${sw.elapsedMilliseconds}ms');
     } catch (e, stackTrace) {
-      // This is the most likely point of a native crash if the model file is corrupt.
-      // We provide a more specific error message to the user.
+      // Punto más probable de un fallo nativo si el fichero está corrupto o no
+      // hay memoria suficiente (aunque un OOM real mata el proceso sin llegar aquí).
       const errorMessage =
           'Fallo al cargar el modelo. El archivo puede estar corrupto o incompleto. '
           'Por favor, elimínelo y descárguelo de nuevo.';
-      _log.severe('Error al cargar ${id.name}: $errorMessage', e, stackTrace);
+      _log.severe(
+          '[MODEL][CRASH] Error al cargar ${id.name}: $errorMessage '
+          '| rss=${currentRssMb()}MB',
+          e,
+          stackTrace);
       _setState(id, ModelState.error, error: errorMessage);
       rethrow;
     }
+  }
+
+  /// Tamaño del fichero en MB (o -1 si no existe/no accesible).
+  Future<int> _fileSizeMb(String path) async {
+    try {
+      final f = File(path);
+      if (await f.exists()) return (await f.length() / (1024 * 1024)).round();
+    } catch (_) {/* ignorar */}
+    return -1;
   }
 
   // TAREA 4f: Descarga de memoria

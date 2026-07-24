@@ -91,6 +91,21 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
 
 ### Corregido
+- **CRASH crítico (la app se cierra sola) — OOM al cargar Phi-3:** tras cambiar
+  el modelo a Phi-3 Mini (~2.3 GB, ~3× TinyLlama), `loadModel` seguía usando los
+  parámetros hardcodeados de la época de TinyLlama: `useMlock=true` (default de
+  fllama) **fijaba los ~2.3 GB en RAM sin poder reclamarlos**, y `nCtx=4096`
+  reservaba ~1.5 GB de KV cache → ~4.5 GB residentes → **Android mataba el proceso
+  por OOM** (cierre silencioso, sin traza). El binario nativo es moderno y sí
+  soporta Phi-3, así que no era incompatibilidad. **Fix:** `useMlock: false`
+  (permite paginar los pesos mmap bajo presión) y `nCtx` 4096→**2048** (KV cache a
+  la mitad; suficiente para el prompt RAG ~1.1k + respuesta 512). Además se añade
+  **instrumentación de diagnóstico**: manejadores globales de error
+  (`runZonedGuarded` + `FlutterError.onError` + `platformDispatcher.onError`) que
+  registran `[CRASH]` con stack (antes los fallos morían en silencio), medición de
+  memoria `[MEMORY]` (RSS/maxRss vía `ProcessInfo`), `[MODEL]` (tamaño, nCtx,
+  tiempos), `[PDF]` (tamaño/tiempo) y `[LIFECYCLE]` con detección de **presión de
+  memoria** del sistema (señal de OOM inminente). Sin dependencias nuevas.
 - **Streaming real token a token (F9, Fase 4E):** la respuesta ahora aparece
   **progresivamente** en lugar de esperar a toda la generación. `fllama` sí
   expone streaming (`onTokenStream` + `emitRealtimeCompletion`); se wirea en
