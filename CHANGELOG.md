@@ -80,28 +80,34 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   backend de la BD; no se aplica a ciegas para no arriesgar dejar la BD sin abrir).
 
 ### Cambiado
-- **Embeddings ONNX en un worker isolate (Fase 4E · rendimiento):** la inferencia
-  de embeddings (`OrtSession.run`, síncrona) se movía en el **hilo de UI**; al
-  indexar un PDF se ejecuta una vez por fragmento (decenas/cientos seguidas) →
-  cada `run()` bloqueaba un frame y la app se sentía **congelada** durante la
-  importación. Ahora se ejecuta en un **isolate dedicado y persistente**
-  (`embedding_isolate.dart`): carga el modelo **una sola vez** y atiende
-  peticiones por puertos, dejando el hilo principal libre. Detalles: los bytes
-  del modelo se transfieren **sin copia** (`TransferableTypedData`, importante en
-  móviles con poca RAM) y el worker **no toca canales de plataforma** (recibe el
-  tokenizer ya decodificado). **Sin regresión por diseño:** si el worker no
-  arranca, `OnnxEmbedder` cae de forma transparente al camino **en-hilo** previo
-  (ONNX intacto) y, si tampoco, a BM25 — el peor caso es el comportamiento
-  actual. Restricción respetada: `OrtSession`/`OrtEnv` son nativos y **no se
-  comparten** entre isolates, por eso es un worker persistente (no `compute` por
-  llamada). La correlación de peticiones en vuelo (ids únicos, fallo individual,
-  fallo masivo si el worker muere) se aísla en `PendingRequests` (Dart puro) y se
-  verifica con `dart test` (7 casos). `flutter analyze` confirma que la API de
-  ONNX compila.
-  > ⚠️ **Pendiente de validación en dispositivo:** el rendimiento end-to-end del
-  > worker (fluidez real al indexar) debe medirse en el Samsung A24. La lógica de
-  > *fallback* garantiza que, si el isolate fallara en runtime, la app no
-  > regresa: usa el camino en-hilo anterior.
+- **Inferencia de embeddings ONNX descargada a un isolate (Fase 4E · rendimiento):**
+  `OrtSession.run` es **síncrona** y corría en el **hilo de UI**; al indexar un
+  PDF se ejecuta una vez por fragmento (decenas/cientos seguidas) → cada `run()`
+  bloqueaba un frame y la app se sentía **congelada** durante la importación.
+  Ahora la inferencia se ejecuta en un **isolate dedicado** (`OrtRunIsolate`,
+  `embedding_isolate.dart`), liberando el hilo principal.
+
+  **Diseño seguro (patrón del propio paquete `onnxruntime`, `OrtIsolateSession`):**
+  la `OrtSession` se crea **SIEMPRE en el isolate principal** —el mismo camino
+  que la app ya usa hoy, probado— y al worker solo se le pasa la **dirección
+  nativa** de la sesión (un `int`); el worker la reconstruye con
+  `OrtSession.fromAddress` y ejecuta `run()` vía FFI. **No se inicializa ONNX ni
+  se crea la sesión dentro del worker**, así que no depende de que la
+  inicialización nativa funcione fuera del isolate raíz. Verificado por lectura
+  del paquete: el runtime es **FFI puro** (`DynamicLibrary.open`), **sin
+  `MethodChannel`**; los punteros nativos son válidos en cualquier isolate del
+  mismo proceso.
+
+  **Sin regresión por diseño:** si el worker no arranca, `encode` ejecuta `run`
+  en el hilo principal sobre la **misma** sesión (idéntico al comportamiento
+  histórico) y, si ONNX no está disponible, se cae a BM25. La correlación de
+  peticiones en vuelo (ids únicos, fallo individual, fallo masivo si el worker
+  muere) se aísla en `PendingRequests` (Dart puro) y se verifica con `dart test`
+  (7 casos). `flutter analyze` confirma que la API de direcciones de ONNX compila.
+  > ⚠️ **Pendiente de validación en dispositivo:** el beneficio de fluidez debe
+  > medirse en el Samsung A24. Al crearse la sesión en el principal (camino
+  > probado) el riesgo de runtime es mínimo; y aunque el worker fallara, el
+  > *fallback* en-hilo evita cualquier regresión.
 - **Motor general → Phi-3 Mini (plantilla de chat correcta):** el modelo por
   defecto pasa de TinyLlama 1.1B a **Phi-3 Mini** (mucho mejor en español
   clínico). Clave: Phi-3 usa una plantilla de chat distinta —cada turno termina

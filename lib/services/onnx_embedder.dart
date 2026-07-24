@@ -15,7 +15,6 @@
 //     - assets/models/tokenizer_vocab.json
 //     - assets/models/tokenizer_config.json
 
-import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
@@ -30,13 +29,15 @@ class OnnxEmbedder {
 
   final _log = Logger('OnnxEmbedder');
 
-  /// Worker isolate (vía preferida): mantiene la inferencia FUERA del hilo de
-  /// UI. Si es `null`, se usa el camino en-hilo (`_session`) como *fallback*.
-  IsolateEmbedder? _worker;
-
   OrtSession? _session;
   late OnnxTokenizer _tokenizer;
   bool _initialized = false;
+
+  /// Worker que ejecuta `OrtSession.run` FUERA del hilo de UI (Fase 4E). La
+  /// sesión SIEMPRE se crea en el isolate principal (camino probado); el worker
+  /// solo la ejecuta por dirección. Si es `null`, `run` corre en el principal
+  /// (idéntico al comportamiento histórico) → sin regresión.
+  OrtRunIsolate? _runner;
 
   static const int _embeddingDim = 384;
 
@@ -51,36 +52,11 @@ class OnnxEmbedder {
   }
 
   Future<void> _init() async {
-    // Cargar los datos desde assets en el isolate PRINCIPAL (los assets solo son
-    // accesibles aquí) para poder transferirlos al worker.
+    // Inicializar runtime ONNX y crear la sesión SIEMPRE en el isolate principal
+    // (los assets solo son accesibles aquí; es el camino que la app ya usa hoy).
+    OrtEnv.instance.init();
     final modelData = await rootBundle.load('assets/models/minilm.onnx');
     final bytes = modelData.buffer.asUint8List();
-    final tokenizerJson =
-        await rootBundle.loadString('assets/models/tokenizer_spm.json');
-    final tokenizerData = jsonDecode(tokenizerJson) as Map<String, dynamic>;
-
-    // Vía preferida: worker isolate (Fase 4E). La inferencia deja de bloquear la
-    // UI durante la indexación de PDFs y las consultas.
-    try {
-      _worker = await IsolateEmbedder.start(
-        modelBytes: bytes,
-        tokenizerData: tokenizerData,
-        embeddingDim: _embeddingDim,
-      );
-      _initialized = true;
-      _log.info('Embeddings ONNX en worker isolate (UI no se bloquea).');
-      return;
-    } catch (e, st) {
-      _worker = null;
-      _log.warning(
-          'No se pudo iniciar el worker de embeddings; se usará el hilo '
-          'principal (comportamiento previo, sin regresión).',
-          e,
-          st);
-    }
-
-    // Fallback en-hilo (comportamiento previo, idéntico al histórico).
-    OrtEnv.instance.init();
     final options = OrtSessionOptions()
       ..setInterOpNumThreads(1)
       ..setIntraOpNumThreads(2)
@@ -88,26 +64,33 @@ class OnnxEmbedder {
     _session = OrtSession.fromBuffer(bytes, options);
     _tokenizer = await OnnxTokenizer.create();
     _initialized = true;
+
+    // Fase 4E: descargar `run()` a un isolate para no bloquear la UI. Solo se
+    // pasa la DIRECCIÓN de la sesión (no se crea la sesión en el worker), por lo
+    // que no depende de inicializar ONNX fuera del isolate raíz. Si el worker no
+    // arranca, `encode` ejecuta `run` en el hilo principal (sin regresión).
+    try {
+      _runner = await OrtRunIsolate.start(_session!.address);
+      _log.info('Inferencia ONNX descargada a un worker isolate '
+          '(UI no se bloquea).');
+    } catch (e, st) {
+      _runner = null;
+      _log.warning(
+          'No se pudo iniciar el worker de inferencia; `run` correrá en el '
+          'hilo principal (comportamiento previo, sin regresión).',
+          e,
+          st);
+    }
   }
 
-  bool get isAvailable => _initialized && (_worker != null || _session != null);
+  bool get isAvailable => _initialized && _session != null;
 
   /// Genera un embedding semántico normalizado L2 de 384 dimensiones.
   /// Throws si no está inicializado.
   Future<List<double>> encode(String text) async {
-    if (!_initialized) {
+    if (!_initialized || _session == null) {
       throw StateError(
           'OnnxEmbedder no inicializado. Llama a create() primero.');
-    }
-
-    // Vía worker: la inferencia corre en el isolate dedicado (no bloquea la UI).
-    final worker = _worker;
-    if (worker != null) {
-      return worker.encode(text);
-    }
-
-    if (_session == null) {
-      throw StateError('OnnxEmbedder sin sesión activa.');
     }
 
     // 1. Tokenizar
@@ -142,7 +125,26 @@ class OnnxEmbedder {
     final runOptions = OrtRunOptions();
     List<OrtValue?>? outputs;
     try {
-      outputs = _session!.run(runOptions, feeds);
+      final runner = _runner;
+      if (runner != null) {
+        // Offload de `run()` al worker: se pasan las direcciones de los tensores
+        // (creados aquí) y se reconstruyen las salidas por dirección.
+        final outAddrs = await runner.run(
+          runOptions.address,
+          {
+            'input_ids': inputIdsTensor.address,
+            'attention_mask': attMaskTensor.address,
+            'token_type_ids': tokenTypeTensor.address,
+          },
+        );
+        outputs = [
+          for (final a in outAddrs)
+            a == null ? null : OrtValueTensor.fromAddress(a)
+        ];
+      } else {
+        // Fallback en-hilo (idéntico al histórico).
+        outputs = _session!.run(runOptions, feeds);
+      }
 
       // 4. Obtener last_hidden_state → shape (1, seqLen, 384)
       final lastHiddenState = outputs[0]?.value as List?;
@@ -206,8 +208,8 @@ class OnnxEmbedder {
   }
 
   void dispose() {
-    _worker?.dispose();
-    _worker = null;
+    _runner?.dispose();
+    _runner = null;
     _session?.release();
     _session = null;
     _initialized = false;
