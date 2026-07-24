@@ -82,11 +82,16 @@ class ModelManager extends ChangeNotifier {
     ModelId.general: const ModelConfig(
       id: ModelId.general,
       fileName: 'general.gguf',
+      // Phi-3 Mini (4k) Q4 — GGUF oficial de Microsoft. La plantilla de chat y
+      // los stops del motor están afinados para Phi-3 (ver LLMEngine).
       url:
-          'https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf',
+          'https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/Phi-3-mini-4k-instruct-q4.gguf',
       sha256:
           null, // TODO(config): fijar el SHA-256 real para verificar integridad.
-      displayName: 'Motor General (TinyLlama 1.1B)',
+      displayName: 'Motor General (Phi-3 Mini)',
+      // Se mantiene un umbral bajo a propósito: `isDownloaded` solo lo usa como
+      // suelo para descartar descargas truncadas; así acepta cualquier cuant.
+      // de Phi-3 ya presente (sideload) sin rechazarlo.
       estimatedSizeMb: 640,
       isRequired: true,
     ),
@@ -548,9 +553,15 @@ class _FllamaEngine implements InferenceEngine {
   /// respuesta clínica normal.
   static const int _maxResponseTokens = 512;
 
-  /// Secuencias de fin de turno: cortan la generación en cuanto el modelo cierra
-  /// su respuesta (o intenta abrir un turno nuevo), evitando divagaciones.
-  static const List<String> _stopSequences = ['</s>', '<|user|>', '<|system|>'];
+  /// Secuencias de fin de turno de **Phi-3** (`<|end|>` / `<|endoftext|>`), más
+  /// las etiquetas de turno por seguridad. Cortan la generación en cuanto el
+  /// modelo cierra su respuesta (o intenta abrir un turno nuevo).
+  static const List<String> _stopSequences = [
+    '<|end|>',
+    '<|endoftext|>',
+    '<|user|>',
+    '<|system|>',
+  ];
 
   /// Temperatura baja para respuestas clínicas **factuales**: el default (0.8)
   /// producía texto con invenciones/divagaciones. 0.3 enfoca la generación.

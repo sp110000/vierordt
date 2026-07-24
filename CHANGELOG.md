@@ -79,6 +79,17 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   siguiente paso de 4F, pendiente de verificación en dispositivo (cambia el
   backend de la BD; no se aplica a ciegas para no arriesgar dejar la BD sin abrir).
 
+### Cambiado
+- **Motor general → Phi-3 Mini (plantilla de chat correcta):** el modelo por
+  defecto pasa de TinyLlama 1.1B a **Phi-3 Mini** (mucho mejor en español
+  clínico). Clave: Phi-3 usa una plantilla de chat distinta —cada turno termina
+  en `<|end|>`, no en `</s>`—; con la plantilla de TinyLlama el modelo no
+  reconocía los límites de turno y divagaba. Se ajustan la **plantilla**
+  (`<|system|>…<|end|> <|user|>…<|end|> <|assistant|>`) y las **secuencias de
+  parada** (`<|end|>`, `<|endoftext|>`), y la config del modelo (URL al GGUF
+  oficial de Microsoft, nombre). `estimatedSizeMb` se mantiene bajo a propósito
+  para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
+
 ### Corregido
 - **Streaming real token a token (F9, Fase 4E):** la respuesta ahora aparece
   **progresivamente** en lugar de esperar a toda la generación. `fllama` sí

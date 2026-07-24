@@ -19,10 +19,16 @@ Cada modelo se describe con un `ModelConfig` que lleva su **`url`** y su
 
 | `ModelId` | fileName | url | displayName | ~MB | isRequired |
 |-----------|----------|-----|-------------|-----|-----------|
-| `general` | general.gguf | TinyLlama Q4_K_M (repo GGUF real) | Motor General (TinyLlama 1.1B) | 640 | ✅ |
+| `general` | general.gguf | Phi-3 Mini 4k Q4 (GGUF oficial de Microsoft) | Motor General (Phi-3 Mini) | 640¹ | ✅ |
 | `diagnostico` | diagnostico.gguf | *(sin configurar)* | Motor de Diagnóstico | 640 | ❌ |
 | `tratamiento` | tratamiento.gguf | *(sin configurar)* | Motor de Tratamiento | 800 | ❌ |
 | `protocolo` | protocolo.gguf | *(sin configurar)* | Motor de Protocolos | 800 | ❌ |
+
+> ¹ `estimatedSizeMb` se deja bajo a propósito: `isDownloaded` solo lo usa como
+> suelo para descartar descargas truncadas, de modo que acepta cualquier
+> cuantización de Phi-3 ya presente (incluida una cargada a mano). La **plantilla
+> de chat** y las **secuencias de parada** están afinadas para Phi-3 (`<|end|>`,
+> `<|endoftext|>`), no para TinyLlama (`</s>`) — ver `LLMEngine`.
 
 - Las URLs y checksums son **configurables**: editando `_defaultModels` o en
   runtime con `ModelManager.configureModels({...})`.

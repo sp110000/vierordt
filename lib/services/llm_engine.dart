@@ -78,11 +78,11 @@ class LLMEngine {
       // Marcar como usado para el auto-unload
       manager.markUsed(effectiveId);
 
-      // Plantilla de chat de TinyLlama/Zephyr: CADA turno termina en `</s>`.
-      // Omitirlo hacía que el modelo no distinguiera los límites de turno y
-      // divagara/parroteara la instrucción.
-      final prompt = '<|system|>\n$_systemPrompt</s>\n'
-          '<|user|>\n$fullMessage</s>\n'
+      // Plantilla de chat de **Phi-3**: cada turno termina en `<|end|>`.
+      // (Phi-3 NO usa `</s>` como TinyLlama/Zephyr; con la plantilla incorrecta
+      // el modelo no distingue los límites de turno y divaga.)
+      final prompt = '<|system|>\n$_systemPrompt<|end|>\n'
+          '<|user|>\n$fullMessage<|end|>\n'
           '<|assistant|>\n';
 
       _log.info('[PIPE] LLM: motor NATIVO ${effectiveId.name}, '
