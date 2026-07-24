@@ -35,6 +35,43 @@ saneo ejecutable de `widget_test.dart`.
 - **[Escritorio]** Verificar por ejecución Windows/macOS/Linux (build + carga de modelo + RAG); documentar resultado.
 - **[Android]** Evaluar multi-ABI (`armeabi-v7a`, `x86_64`) — hoy solo arm64 (ver "Mejoras futuras").
 
+## Estrategia de inferencia · mediano plazo (modelo propio en centro de datos)
+
+> **Posibilidad estratégica declarada.** En el mediano plazo se contempla alojar
+> un **modelo de IA propio de frontera** en un centro de datos propio y que
+> Vierordt pueda **acceder a él de forma remota**, además (no en lugar) del motor
+> on-device.
+
+**Sí es viable, y la arquitectura ya está preparada para ello.** La coordinación
+de inferencia se hace contra la interfaz **`InferenceEngine`**
+(`generation_coordinator.dart`), no contra el binding nativo directamente; hoy la
+implementa `_FllamaEngine` (llama.cpp on-device). Un modelo remoto sería
+**otra implementación** de esa misma interfaz (p. ej. `RemoteInferenceEngine`
+sobre HTTPS/streaming) seleccionada por `ModelManager` — sin reescribir el chat,
+el RAG ni la UI.
+
+**Modelo de despliegue previsto (híbrido, no excluyente):**
+- **On-device** como base offline garantizada (zonas sin conectividad).
+- **Remoto (centro de datos propio)** cuando haya red y el usuario/consultorio lo
+  habilite: mayor calidad (modelo de frontera) con el mismo pipeline RAG.
+- Selección por **capacidad + conectividad + configuración**, con *fallback*
+  automático a on-device si no hay red.
+
+**Condiciones de habilitación (bloqueantes, deben resolverse ANTES):**
+1. **Seguridad y PHI (Fase 4F, hoy diferida):** enviar consultas a un servidor
+   saca datos clínicos del dispositivo. Exige TLS, autenticación, minimización de
+   PHI y política de retención. Choca con el principio "offline por diseño" de
+   `CLAUDE.md`, por lo que debe ser una **decisión de producto explícita** y
+   opcional (opt-in), no un cambio silencioso.
+2. **Abstracción de red:** nueva implementación de `InferenceEngine` + gestión de
+   errores/timeout/reconexión (el watchdog de inactividad ya existente aplica).
+3. **Infraestructura propia:** el centro de datos, el modelo y su servido
+   (throughput, disponibilidad) son prerequisito externo al repositorio.
+
+> Mientras tanto, **no** se añade red nueva al proyecto (sigue offline). Esta
+> sección solo **deja constancia** de la dirección estratégica; su implementación
+> se planifica cuando exista la infraestructura y se aborde la Fase 4F.
+
 ## Prioridad global
 
 ```mermaid
@@ -95,3 +132,4 @@ flowchart LR
 | Soporte multi-ABI (`armeabi-v7a`, `x86_64`) y verificación de compatibilidad | `jniLibs` solo arm64 |
 | `notifyListeners` de grano fino / `Selector` para el streaming | Rendimiento |
 | Objetivo estratégico declarado: fine-tuning de modelos médicos latinoamericanos | `settings_screen.dart:213` |
+| Motor remoto opcional: modelo propio de frontera en centro de datos (nueva impl. de `InferenceEngine`, híbrido con fallback on-device) — requiere Fase 4F | Ver §"Estrategia de inferencia · mediano plazo" |
