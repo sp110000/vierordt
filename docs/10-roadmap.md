@@ -110,7 +110,7 @@ flowchart LR
 | ✅ Resolver el bug FTS5 `rowid`/UUID (verificado a nivel SQL) | F1 |
 | ✅ Tokenizer SentencePiece/Unigram correcto (paridad 140/140) | F6 |
 | ✅ Invocar `migrateEmbeddings` al activar ONNX y re-indexar la semilla a 384-dim | F5, F14 |
-| ⏳ Mover embeddings/inferencia a isolates (`compute`) | Rendimiento |
+| 🟡 Embeddings ONNX en **worker isolate** (`embedding_isolate.dart`) — hecho con *fallback* en-hilo; **validar rendimiento en dispositivo (A24)** | Rendimiento (Fase 4E) |
 | ✅ Verificación por checksum (SHA-256) de los modelos descargados | F2 |
 | ⏳ Evaluar cifrado de la base de auditoría | F15 |
 

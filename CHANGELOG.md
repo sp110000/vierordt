@@ -80,6 +80,28 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   backend de la BD; no se aplica a ciegas para no arriesgar dejar la BD sin abrir).
 
 ### Cambiado
+- **Embeddings ONNX en un worker isolate (Fase 4E · rendimiento):** la inferencia
+  de embeddings (`OrtSession.run`, síncrona) se movía en el **hilo de UI**; al
+  indexar un PDF se ejecuta una vez por fragmento (decenas/cientos seguidas) →
+  cada `run()` bloqueaba un frame y la app se sentía **congelada** durante la
+  importación. Ahora se ejecuta en un **isolate dedicado y persistente**
+  (`embedding_isolate.dart`): carga el modelo **una sola vez** y atiende
+  peticiones por puertos, dejando el hilo principal libre. Detalles: los bytes
+  del modelo se transfieren **sin copia** (`TransferableTypedData`, importante en
+  móviles con poca RAM) y el worker **no toca canales de plataforma** (recibe el
+  tokenizer ya decodificado). **Sin regresión por diseño:** si el worker no
+  arranca, `OnnxEmbedder` cae de forma transparente al camino **en-hilo** previo
+  (ONNX intacto) y, si tampoco, a BM25 — el peor caso es el comportamiento
+  actual. Restricción respetada: `OrtSession`/`OrtEnv` son nativos y **no se
+  comparten** entre isolates, por eso es un worker persistente (no `compute` por
+  llamada). La correlación de peticiones en vuelo (ids únicos, fallo individual,
+  fallo masivo si el worker muere) se aísla en `PendingRequests` (Dart puro) y se
+  verifica con `dart test` (7 casos). `flutter analyze` confirma que la API de
+  ONNX compila.
+  > ⚠️ **Pendiente de validación en dispositivo:** el rendimiento end-to-end del
+  > worker (fluidez real al indexar) debe medirse en el Samsung A24. La lógica de
+  > *fallback* garantiza que, si el isolate fallara en runtime, la app no
+  > regresa: usa el camino en-hilo anterior.
 - **Motor general → Phi-3 Mini (plantilla de chat correcta):** el modelo por
   defecto pasa de TinyLlama 1.1B a **Phi-3 Mini** (mucho mejor en español
   clínico). Clave: Phi-3 usa una plantilla de chat distinta —cada turno termina

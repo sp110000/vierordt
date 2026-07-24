@@ -44,6 +44,14 @@ relevancia.
   4. **Mean pooling** sobre tokens con `attention_mask == 1`.
   5. **Normalización L2**.
 - Dimensión: `384` (`_embeddingDim`).
+- **Ejecución en worker isolate (Fase 4E):** `OrtSession.run` es síncrona y
+  bloqueaba el hilo de UI (crítico al indexar PDFs, un `encode` por fragmento).
+  Ahora la inferencia corre en un **isolate dedicado y persistente**
+  (`embedding_isolate.dart`, que carga el modelo una vez). `OnnxEmbedder` lo
+  prefiere y, si no arranca, cae de forma transparente al camino en-hilo (sin
+  regresión). `OrtSession` es nativo y no se comparte entre isolates, de ahí el
+  worker persistente en vez de `compute` por llamada. Pendiente: validar
+  rendimiento en dispositivo.
 
 ### TF-IDF (léxico / fallback)
 - `DatabaseService.generateEmbedding` (`database_service.dart:94-112`): cuenta apariciones de **46 términos médicos** y normaliza L2.
