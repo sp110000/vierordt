@@ -258,22 +258,25 @@ class DatabaseService {
   /// BM25 pondera cada palabra por su rareza en el corpus (IDF).
   ///
   /// `searchFts` devuelve los IDs ya ordenados por `rank` (BM25); aquí se cargan
-  /// los chunks, se aplica el filtro de categoría y se **preserva ese orden**
-  /// (SQL `IN` no lo garantiza), limitando a [topK].
+  /// los chunks y se **preserva ese orden** (SQL `IN` no lo garantiza),
+  /// limitando a [topK].
+  ///
+  /// NOTA: [category] ya **no filtra** la recuperación. Filtrar por la categoría
+  /// inferida (clasificador de palabras clave) descartaba el fragmento correcto
+  /// cuando su categoría no coincidía con la intención de la consulta (p. ej.
+  /// "cómo *manejo* una angina" → intención `protocolo` → excluía el fragmento
+  /// de angina categorizado como `diagnostico`). La relevancia la decide el
+  /// ranking (BM25 + reranking semántico), no la categoría.
   Future<List<KnowledgeChunk>> searchRelevantChunks(String query,
       {int topK = 3, String? category}) async {
     final rankedIds = await _db.knowledgeDao.searchFts(query);
-    _log.info('[PIPE] searchRelevantChunks: BM25 candidatos=${rankedIds.length} '
-        'category=$category');
+    _log.info('[PIPE] searchRelevantChunks: BM25 candidatos=${rankedIds.length}');
     if (rankedIds.isEmpty) return [];
 
     final topIds = rankedIds.take(topK * 5).toList();
-    final queryBuilder = _db.select(_db.knowledgeChunks)
-      ..where((t) => t.id.isIn(topIds));
-    if (category != null && category != 'general') {
-      queryBuilder.where((t) => t.categoria.equals(category));
-    }
-    final entries = await queryBuilder.get();
+    final entries = await (_db.select(_db.knowledgeChunks)
+          ..where((t) => t.id.isIn(topIds)))
+        .get();
     final chunks = entries.map(KnowledgeChunk.fromDriftEntry).toList();
 
     // Reordenar por el ranking BM25 de FTS5 y limitar a topK.
@@ -294,16 +297,15 @@ class DatabaseService {
     // NOTA: searchFts no soporta 'limit'. El filtrado se hace en Dart.
     var candidateIds = await _db.knowledgeDao.searchFts(query);
     _log.info('[PIPE] searchCandidateChunksFTS: FTS candidatos='
-        '${candidateIds.length} category=$category');
+        '${candidateIds.length}');
     candidateIds = candidateIds.take(limit).toList();
     if (candidateIds.isEmpty) return [];
 
-    final queryBuilder = _db.select(_db.knowledgeChunks)
-      ..where((t) => t.id.isIn(candidateIds));
-    if (category != null && category != 'general') {
-      queryBuilder.where((t) => t.categoria.equals(category));
-    }
-    final entries = await queryBuilder.get();
+    // Sin filtro de categoría: la relevancia la decide el reranking semántico
+    // (ver nota en searchRelevantChunks).
+    final entries = await (_db.select(_db.knowledgeChunks)
+          ..where((t) => t.id.isIn(candidateIds)))
+        .get();
     return entries.map(KnowledgeChunk.fromDriftEntry).toList();
   }
 

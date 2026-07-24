@@ -25,8 +25,18 @@ class ConversationExporter {
   final _log = Logger('ConversationExporter');
 
   /// Carpeta propia de la app para las exportaciones (crea si no existe).
+  ///
+  /// Usa el almacenamiento **externo** de la app cuando existe (Android:
+  /// `Android/data/<pkg>/files/VierordtExports`, visible en el explorador de
+  /// archivos); si no, cae al almacenamiento interno (iOS / no disponible).
   Future<Directory> _exportsDir() async {
-    final base = await getApplicationDocumentsDirectory();
+    Directory base;
+    try {
+      base = await getExternalStorageDirectory() ??
+          await getApplicationDocumentsDirectory();
+    } catch (_) {
+      base = await getApplicationDocumentsDirectory();
+    }
     final dir = Directory(p.join(base.path, 'VierordtExports'));
     await dir.create(recursive: true);
     return dir;
