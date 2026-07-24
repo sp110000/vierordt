@@ -71,6 +71,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `dart test`).
 
 ### Corregido
+- **Streaming real token a token (F9, Fase 4E):** la respuesta ahora aparece
+  **progresivamente** en lugar de esperar a toda la generación. `fllama` sí
+  expone streaming (`onTokenStream` + `emitRealtimeCompletion`); se wirea en
+  `_FllamaEngine` (suscripción al *event channel*, filtrada por `contextId`) y el
+  `GenerationCoordinator` emite cada token en cuanto llega (con *fallback* al
+  texto completo si el motor no hace streaming). Sin romper la serialización de
+  BUG 2. Tests: `generation_coordinator_test` cubre streaming y streaming+cancel.
+- **RAG: fuente irrelevante (filtro de categoría):** `retrieve` filtraba los
+  fragmentos por la categoría inferida (clasificador de palabras clave), por lo
+  que "cómo *manejo* una angina" (intención `protocolo`) descartaba el fragmento
+  de angina categorizado como `diagnostico`/`general` y devolvía una fuente que
+  no venía al caso. Se elimina el filtro duro de categoría; la relevancia la
+  decide **BM25 + reranking semántico**. El *system prompt* además pide
+  **admitir** cuando el contexto no cubre la pregunta (grounding tipo NotebookLM).
+- **Exportación no visible:** los ficheros se guardaban en almacenamiento interno
+  privado; ahora van al almacenamiento externo de la app (visible en el
+  explorador: `Android/data/<pkg>/files/VierordtExports`).
 - **Calidad de las respuestas (plantilla de chat + temperatura):** el modelo
   divagaba y parroteaba la instrucción porque el *prompt* omitía los separadores
   de turno `</s>` que exige la plantilla de TinyLlama/Zephyr

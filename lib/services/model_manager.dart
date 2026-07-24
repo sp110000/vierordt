@@ -557,15 +557,37 @@ class _FllamaEngine implements InferenceEngine {
   static const double _temperature = 0.3;
 
   @override
-  Future<String?> complete(double contextId, String prompt) async {
-    final result = await Fllama.instance()?.completion(
-      contextId,
-      prompt: prompt,
-      nPredict: _maxResponseTokens,
-      temperature: _temperature,
-      stop: _stopSequences,
-    );
-    return result?['text'] as String?;
+  Future<String?> complete(double contextId, String prompt,
+      {void Function(String token)? onToken}) async {
+    StreamSubscription<Map<Object?, dynamic>>? sub;
+    // El evento nativo identifica el contexto por `id.toString()` (id entero).
+    final idStr = contextId.toInt().toString();
+
+    if (onToken != null) {
+      sub = Fllama.instance()?.onTokenStream?.listen((event) {
+        if (event['function'] != 'completion') return;
+        if ('${event['contextId']}' != idStr) return; // otro contexto
+        final result = event['result'];
+        if (result is Map) {
+          final token = result['token'];
+          if (token is String && token.isNotEmpty) onToken(token);
+        }
+      });
+    }
+
+    try {
+      final result = await Fllama.instance()?.completion(
+        contextId,
+        prompt: prompt,
+        nPredict: _maxResponseTokens,
+        temperature: _temperature,
+        stop: _stopSequences,
+        emitRealtimeCompletion: onToken != null, // streaming token a token
+      );
+      return result?['text'] as String?;
+    } finally {
+      await sub?.cancel();
+    }
   }
 
   @override

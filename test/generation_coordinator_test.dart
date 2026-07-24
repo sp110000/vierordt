@@ -9,12 +9,19 @@ import 'package:vierordt/services/generation_coordinator.dart';
 
 /// Motor falso fiel al contrato de llama.cpp/fllama.
 class FakeEngine implements InferenceEngine {
+  FakeEngine({this.streaming = false});
+
+  /// Si es true, emite tokens incrementales por `onToken` (como el motor real
+  /// con `emitRealtimeCompletion`).
+  final bool streaming;
+
   final Map<double, bool> _predicting = {};
   final Map<double, bool> _abort = {};
   int busyErrors = 0;
 
   @override
-  Future<String?> complete(double contextId, String prompt) async {
+  Future<String?> complete(double contextId, String prompt,
+      {void Function(String token)? onToken}) async {
     if (_predicting[contextId] == true) {
       busyErrors++;
       throw Exception('Context is busy'); // contrato nativo
@@ -26,6 +33,7 @@ class FakeEngine implements InferenceEngine {
       if (_abort[contextId] == true) break; // abortCompletion
       await Future<void>.delayed(Duration.zero); // 1 "token"
       tokens++;
+      if (streaming) onToken?.call('t$i ');
     }
     _predicting[contextId] = false;
     return 'resp($prompt):$tokens';
@@ -112,6 +120,29 @@ void main() {
       await subA.cancel();
       final rB = await coord.generate(2, 'B').first; // otro contexto
       expect(rB, contains('B'));
+      expect(fake.busyErrors, 0);
+    });
+
+    test('streaming: emite tokens incrementales (no un único bloque)', () async {
+      final fake = FakeEngine(streaming: true);
+      final coord = GenerationCoordinator(fake);
+      final chunks = <String>[];
+      await coord.generate(1, 'q').forEach(chunks.add);
+      expect(chunks.length, greaterThan(1)); // varios tokens
+      expect(chunks.join().trim(), isNotEmpty);
+      expect(fake.busyErrors, 0);
+    });
+
+    test('cancelar durante streaming: sin busy y la siguiente responde',
+        () async {
+      final fake = FakeEngine(streaming: true);
+      final coord = GenerationCoordinator(fake);
+      final sub = coord.generate(1, 'q1').listen((_) {}, onError: (_) {});
+      await pump(3);
+      await sub.cancel();
+      final chunks = <String>[];
+      await coord.generate(1, 'q2').forEach(chunks.add);
+      expect(chunks, isNotEmpty);
       expect(fake.busyErrors, 0);
     });
 

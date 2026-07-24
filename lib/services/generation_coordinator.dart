@@ -14,9 +14,13 @@ import 'dart:async';
 /// Motor de inferencia nativo abstracto. Una implementación por librería (hoy
 /// fllama); mañana podrían coexistir varias bajo un mismo `ModelManager`.
 abstract class InferenceEngine {
-  /// Ejecuta una generación completa sobre [contextId] y devuelve el texto.
-  /// Puede lanzar si el contexto está ocupado (contrato de llama.cpp/fllama).
-  Future<String?> complete(double contextId, String prompt);
+  /// Ejecuta una generación sobre [contextId] y devuelve el texto completo.
+  ///
+  /// Si el motor soporta streaming, invoca [onToken] con cada token incremental
+  /// a medida que se genera. Puede lanzar si el contexto está ocupado (contrato
+  /// de llama.cpp/fllama).
+  Future<String?> complete(double contextId, String prompt,
+      {void Function(String token)? onToken});
 
   /// Solicita **abortar** la generación en curso de [contextId] (libera el
   /// contexto de forma determinista).
@@ -58,9 +62,21 @@ class GenerationCoordinator {
       _active[contextId] = gen;
       onStateChange?.call(contextId, true);
 
+      var emittedAny = false;
       try {
-        final text = await _engine.complete(contextId, prompt);
-        if (!controller.isClosed && !gen.cancelled) {
+        final text = await _engine.complete(
+          contextId,
+          prompt,
+          onToken: (tok) {
+            // Streaming token a token: emite cada token en cuanto llega.
+            if (!controller.isClosed && !gen.cancelled && tok.isNotEmpty) {
+              emittedAny = true;
+              controller.add(tok);
+            }
+          },
+        );
+        // Fallback si el motor NO hizo streaming: emitir el texto completo.
+        if (!emittedAny && !controller.isClosed && !gen.cancelled) {
           if (text != null && text.isNotEmpty) {
             controller.add(text);
           } else {
