@@ -70,6 +70,15 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   el usuario. Tests en `test/model_downloader_test.dart` (4 casos, en verde con
   `dart test`).
 
+### Seguridad
+- **Endurecimiento de almacenamiento (Fase 4F, paso 1):** `android:allowBackup`
+  estaba sin definir (por defecto `true`), por lo que los datos de la app —
+  incluida la BD con información clínica (PHI)— podían subirse a la copia de
+  seguridad en la nube de Google y transferirse entre dispositivos. Se establece
+  `android:allowBackup="false"`. El **cifrado en reposo (SQLCipher)** queda como
+  siguiente paso de 4F, pendiente de verificación en dispositivo (cambia el
+  backend de la BD; no se aplica a ciegas para no arriesgar dejar la BD sin abrir).
+
 ### Corregido
 - **Streaming real token a token (F9, Fase 4E):** la respuesta ahora aparece
   **progresivamente** en lugar de esperar a toda la generación. `fllama` sí
