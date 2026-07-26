@@ -95,6 +95,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   backend de la BD; no se aplica a ciegas para no arriesgar dejar la BD sin abrir).
 
 ### Cambiado
+- **Fase 8 · Versión unificada (fuente única de verdad):** los números de versión
+  visibles estaban descuadrados —`pubspec.yaml` `1.1.0+1`, `settings_screen.dart`
+  `v1.2`, `conversations_screen.dart` `v1.5`, más una etiqueta `(v1.3 pendiente)`—.
+  Se añade `lib/app_version.dart` con `kAppVersion = '1.1.0'` (alineada con
+  `pubspec.yaml`; sin nueva dependencia — no se introduce `package_info_plus`). Los
+  puntos visibles ahora derivan de esa constante (`settings_screen.dart:203`,
+  `conversations_screen.dart:57`) y se retira la etiqueta estancada `(v1.3
+  pendiente)` de la lista de arquitectura (ONNX ya no está "pendiente"). Los `v1.x`
+  restantes en `lib/` son comentarios de historia de implementación (no visibles).
+- **Fase 8 · docs/09-known-issues.md al día:** se reflejan como resueltos/obsoletos
+  **F4** (el TF-IDF de vocabulario fijo con dimensiones `'IV'`/`'IM'` fue retirado;
+  la siembra usa vector vacío + FTS5/BM25, `database_service.dart:97`), **F14**
+  (`migrateEmbeddings` **sí** se invoca en `app_state.dart:95,114`), **F20**
+  (try/finally en `onnx_embedder.dart:183-191`) y el versionado incoherente. Se
+  aclara que el "streaming de grano fino" (4E) es **de la UI** y **no** cierra
+  **F9** (la fuente nativa `fllama.completion` sigue siendo *one-shot* hasta
+  verificación en dispositivo).
 - **Motor general → Qwen2.5-1.5B-Instruct (Fase 6 · modelo apto para gama media):**
   el modelo por defecto pasa de **Phi-3 Mini (3.8B)** a **Qwen2.5-1.5B-Instruct**
   (~1 GB en Q4_K_M). Motivo: Phi-3 era demasiado pesado para gama media (Samsung
@@ -378,6 +395,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `libmtmd.so` (~9.3 MiB) son candidatas a borrado (`readelf -d` muestra que nada en
   `jniLibs/` depende de ellas), pero no se tocan hasta comprobar el `DT_NEEDED` de
   `libfllama.so` (ships en el AAR del plugin, no verificable por lectura aquí).
+- **Fase 8 · `.firebaserc` huérfano:** eliminado. Verificado que no hay Firebase en
+  el proyecto: sin dependencias `firebase_*` en `pubspec.yaml`, sin
+  `google-services.json`, sin `firebase.json` y sin usos en `lib/`/`android/`. Era
+  un archivo de configuración residual sin efecto.
 - Código muerto: `lib/screens/home_screen.dart` y `lib/widgets/simple_markdown.dart`
   (sin referencias) — hallazgo **F11**.
 - Métodos sin uso: `RagService.buildContext`, `DatabaseService.getTotalChunks`,

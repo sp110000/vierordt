@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
+import '../app_version.dart';
 import '../models/conversation.dart';
 
 class ConversationsScreen extends StatefulWidget {
@@ -53,7 +54,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                       fontWeight: FontWeight.w700,
                       fontSize: 17,
                       color: AppColors.text)),
-              Text('v1.5',
+              Text('v$kAppVersion',
                   style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
             ],
           ),

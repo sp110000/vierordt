@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
+import '../app_version.dart';
 import 'model_management_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -150,7 +151,7 @@ class SettingsScreen extends StatelessWidget {
       ('RAG Pipeline', 'Recuperación + Generación'),
       ('file_picker', 'Importación de PDFs y TXTs'),
       ('fllama (llama.cpp)', 'Motor GGUF on-device'),
-      ('ONNX Runtime', 'Embeddings neurales (v1.3 pendiente)'),
+      ('ONNX Runtime', 'Embeddings neurales offline'),
     ];
     return Container(
       padding: const EdgeInsets.all(16),
@@ -199,7 +200,7 @@ class SettingsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Vierordt v1.2 (Offline)',
+            'Vierordt v$kAppVersion (Offline)',
             style:
                 TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
           ),

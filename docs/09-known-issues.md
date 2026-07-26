@@ -23,6 +23,7 @@
 | F18 | ✅ Corregido y **verificado por ejecución** (sanitización FTS5 + guarda; 6 tests en verde) | (Fase 3) |
 | F19 | ✅ Corregido y **verificado por ejecución** (partición dura sin separadores) | (Fase 3) |
 | F3 | ✅ Corregido (assert eliminado) | `fac9773` |
+| F4 | ✅ Resuelto/obsoleto (TF-IDF de vocab fijo retirado; siembra sin embedding léxico fijo) | (esta rama) |
 | F10 | ✅ Corregido (receiver eliminado del manifest) | `c715ea7` |
 | F11 | ✅ Corregido (2 archivos + 5 métodos + 2 deps eliminados) | `c715ea7`, `9eecdc4`, `83040e6` |
 | — | ✅ Compila en Flutter stable (Drift regenerado + `CardThemeData`) | `cc3d0b3` |
@@ -34,7 +35,7 @@
 | ID | Problema | Categoría | Prioridad | Confianza |
 |----|----------|-----------|-----------|:---:|
 | F21 | Siembra de conocimiento no atómica → partial write permanente | Confirmado por ejecución | 🟠 Alta | 8/10 |
-| F20 | `OnnxEmbedder.encode` filtra `OrtRunOptions`/tensores nativos | Confirmado por lectura (API verificada) | 🟠 Alta | 8/10 |
+| F20 | `OnnxEmbedder.encode` filtra `OrtRunOptions`/tensores nativos | ✅ Resuelto (try/finally, `onnx_embedder.dart:183-191`) | 🟠 Alta | 8/10 |
 | F18 | `searchFts` pasa texto sin sanitizar a `MATCH` (crash con `?`, `:`, `*`…) | Confirmado por ejecución | 🔴 Crítica | 9/10 |
 | F19 | `_recursiveSplit` lanza `StateError` con token > `chunkSize` sin separadores | Confirmado por ejecución | 🟢 Baja | 8/10 |
 | F1 | FTS5 recibe UUID de texto en `rowid` (entero) | Muy probable (requiere ejecución) | 🔴 Crítica | 8/10 |
@@ -42,17 +43,17 @@
 | F6 | Tokenizer WordPiece (`##`) vs vocab SentencePiece (`▁`) | Confirmado por lectura + datos | 🔴 Crítica | 9/10 |
 | F3 | `assert(results.isNotEmpty)` sobre condición normal | Confirmado por lectura | 🟠 Alta | 8/10 |
 | F5 | Embeddings 46-dim (semilla) vs 384-dim (ONNX) | Confirmado por lectura (latente) | 🟠 Alta | 7/10 |
-| F14 | `migrateEmbeddings` nunca se invoca | Confirmado por lectura | 🟠 Alta | 9/10 |
+| F14 | `migrateEmbeddings` nunca se invoca | ✅ Resuelto (invocado en `app_state.dart:95,114`) | 🟠 Alta | 9/10 |
 | F7 | `path` de PDFs no se persiste (`path=''`) | Confirmado por lectura | 🟡 Media | 8/10 |
 | F9 | `generateStream` no emite token a token | Muy probable (requiere ejecución) | 🟡 Media | 6/10 |
 | F15 | `AuditLogs` con PHI sin cifrar | Confirmado por lectura | 🟡 Media | 9/10 |
 | F8 | Descuadre del contador de mensajes | Confirmado por lectura | 🟢 Baja | 6/10 |
-| F4 | `'IV'`/`'IM'` en mayúsculas nunca casan (TF-IDF) | Confirmado por lectura | 🟢 Baja | 9/10 |
+| F4 | `'IV'`/`'IM'` en mayúsculas nunca casan (TF-IDF) | ✅ Resuelto/obsoleto (TF-IDF de vocab fijo retirado) | 🟢 Baja | 9/10 |
 | F10 | `flutter_downloader` en manifest, no en pubspec | Confirmado por lectura | 🟢 Baja | 9/10 |
 | F11 | Código muerto (HomeScreen, SimpleMarkdown, deps) | Confirmado por lectura | 🟢 Baja | 9/10 |
 | F12 | Ejecutables `llama-*` en `jniLibs` | Resuelto (CLI eliminados); `.so` pendiente de verificar | 🟢 Baja | 8/10 |
 | F16 | `token_type_ids` rechazado por XLM-R | Hipótesis (no demostrable por lectura) | ⚪ Abierta | 4/10 |
-| — | Versionado incoherente (1.1.0 / v1.2 / v1.5) | Confirmado por lectura | 🟢 Baja | 9/10 |
+| — | Versionado incoherente (1.1.0 / v1.2 / v1.5) | ✅ Resuelto (fuente única `kAppVersion` en `lib/app_version.dart`) | 🟢 Baja | 9/10 |
 
 ---
 
@@ -133,18 +134,28 @@ La semilla se embebe con TF-IDF (46-dim); las queries ONNX son 384-dim; `cosineS
 - **Archivos:** `database_service.dart:78,115`, `onnx_embedder.dart:32`, `rag_service.dart:144`.
 - **Caso correcto:** la rama léxica + RRF recupera los chunks semilla; y con ONNX inactivo no hay mezcla (bug **latente**, se manifiesta con ONNX activo y datos mixtos).
 
-### 🟠 F14 · `migrateEmbeddings` nunca se invoca — *Confirmado por lectura*
-Único remedio para F5, pero no está conectado a UI ni arranque.
-- **Archivos:** `services/rag_service.dart:181-204` (sin llamadas en `lib/`).
+### 🟢 F14 · `migrateEmbeddings` nunca se invoca — *Resuelto (confirmado por lectura)*
+~~Único remedio para F5, pero no está conectado a UI ni arranque.~~ **Corregido:**
+`AppState.init()` lanza `_migrateEmbeddingsInBackground()` (`app_state.dart:95`),
+que invoca `RagService.instance.migrateEmbeddings()` (`app_state.dart:114`) en
+segundo plano al activar el motor semántico ONNX. Re-indexa los embeddings legacy
+(46-dim) a 384-dim, cerrando también F5.
+- **Archivos:** `services/rag_service.dart:217` (definición), `app_state.dart:95,112-114` (invocación).
 
 ### 🟡 F7 · `path` de PDFs no persistido — *Confirmado por lectura*
 `createDocument(fileName)` usa `path=''`; el PDF nunca se copia. No es un crash: los chunks viven en la DB y el borrado físico simplemente no aplica.
 - **Archivos:** `app_state.dart:98`, `database_service.dart:283,167-175`.
 
-### 🟡 F9 · `generateStream` no es token a token — *Muy probable (requiere ejecución)*
+### 🟡 F9 · `generateStream` no es token a token — *Muy probable (requiere ejecución) · sigue pendiente*
 `fllama.completion` devuelve el texto completo; el "stream" emite un único chunk.
 - **Archivos:** `model_manager.dart:402-417`.
 - **Caso correcto:** el modo heurístico sí simula tipeo. No se descarta que `fllama` ofrezca un callback de tokens no usado aquí.
+- **Aclaración (no cierra F9):** la Fase 4E introdujo *streaming de grano fino en la
+  **UI*** (canal `ValueNotifier`/`Selector` en `ChatScreen`) para no reconstruir toda
+  la lista en cada actualización. Eso es independiente de F9: la fuente nativa
+  (`fllama.completion`) sigue siendo *one-shot* según lo verificable por lectura, y
+  su comportamiento real token-a-token solo puede confirmarse **ejecutando en
+  dispositivo**. F9 permanece abierto hasta esa verificación.
 
 ### 🟡 F15 · PHI sin cifrar — *Confirmado por lectura*
 `AuditLogs` guarda consulta y respuesta clínicas en SQLite sin cifrado.
@@ -154,9 +165,15 @@ La semilla se embebe con TF-IDF (46-dim); las queries ONNX son 384-dim; `cosineS
 `conv.messageCount += 2` en memoria solo ocurre en la rama de auto-título; desde el 2.º mensaje, el valor en memoria no se refresca hasta un `loadConversations`.
 - **Archivos:** `app_state.dart:200-207`, `database_service.dart:196-203`.
 
-### 🟢 F4 · `'IV'`/`'IM'` nunca casan — *Confirmado por lectura*
-El texto se pasa a minúsculas pero los términos están en mayúsculas → dos dimensiones muertas.
-- **Archivos:** `database_service.dart:100,104-106`.
+### 🟢 F4 · `'IV'`/`'IM'` nunca casan — *Resuelto / obsoleto (confirmado por lectura)*
+~~El texto se pasa a minúsculas pero los términos están en mayúsculas → dos dimensiones muertas.~~
+**Desaparecido:** el embedder TF-IDF de vocabulario fijo (que contenía esas
+dimensiones `'IV'`/`'IM'`) fue retirado. La siembra ya no genera embeddings
+léxicos de vocabulario fijo: los chunks semilla se guardan con vector vacío
+(`embedding: jsonEncode(const <double>[])`, `database_service.dart:97`) y la
+recuperación por palabras clave usa FTS5/BM25 (que no depende de mayúsculas/vocab
+fijo). Sin vocabulario fijo no hay dimensiones muertas → el hallazgo ya no aplica.
+- **Archivos:** `database_service.dart:97` (siembra sin embedding fijo).
 
 ### 🟢 F10 · `flutter_downloader` fantasma — *Confirmado por lectura*
 Declarado en `AndroidManifest.xml` (receiver) pero ausente de `pubspec.yaml`.
@@ -176,8 +193,15 @@ Sin referencias externas: `home_screen.dart`, `widgets/simple_markdown.dart`; de
 ### ⚪ F16 · `token_type_ids` y XLM-R — *Hipótesis (no demostrable por lectura)*
 Depende de las entradas que declare el grafo del `.onnx` (aquí un puntero LFS). Explícitamente **no demostrado**.
 
-### 🟢 Versionado incoherente — *Confirmado por lectura*
-`pubspec.yaml:4` = `1.1.0`; `conversations_screen.dart:44` = `v1.5`; `settings_screen.dart:201` = `v1.2`.
+### 🟢 Versionado incoherente — *Resuelto (confirmado por lectura)*
+~~`pubspec.yaml:4` = `1.1.0`; `conversations_screen.dart:44` = `v1.5`; `settings_screen.dart:201` = `v1.2`.~~
+**Corregido:** se introdujo una fuente única de verdad `kAppVersion` en
+`lib/app_version.dart` (alineada con `pubspec.yaml` = `1.1.0`). Los puntos visibles
+la consumen: `settings_screen.dart:203` (`'Vierordt v$kAppVersion (Offline)'`) y
+`conversations_screen.dart:57` (`'v$kAppVersion'`). Se retiró además la etiqueta
+estancada `'(v1.3 pendiente)'` de la lista de arquitectura. Los `v1.x` restantes en
+`lib/` son comentarios de historia de implementación (no visibles), no versiones de
+app.
 
 ---
 
