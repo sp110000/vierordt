@@ -582,6 +582,8 @@ class ModelManager extends ChangeNotifier {
 
 /// Adaptador de `fllama` a la interfaz [InferenceEngine] del coordinador.
 class _FllamaEngine implements InferenceEngine {
+  static final Logger _log = Logger('FllamaEngine');
+
   /// Tope de tokens por respuesta. 2048 hacía que TinyLlama generase respuestas
   /// larguísimas en el teléfono (la respuesta se muestra de una vez, así que el
   /// usuario esperaba toda la generación). Un tope de 512 —el *system prompt* ya
@@ -607,13 +609,27 @@ class _FllamaEngine implements InferenceEngine {
   Future<String?> complete(double contextId, String prompt,
       {void Function(String token)? onToken}) async {
     StreamSubscription<Map<Object?, dynamic>>? sub;
-    // El evento nativo identifica el contexto por `id.toString()` (id entero).
-    final idStr = contextId.toInt().toString();
 
     if (onToken != null) {
+      var loggedMismatch = false;
       sub = Fllama.instance()?.onTokenStream?.listen((event) {
         if (event['function'] != 'completion') return;
-        if ('${event['contextId']}' != idStr) return; // otro contexto
+        // El `contextId` del evento puede llegar como int o como double; se
+        // compara **numéricamente** (igual que `_modelIdForContext`) para que un
+        // "12345.0" del evento no deje de casar con un id entero. La comparación
+        // por string anterior podía fallar ese caso, dejando el streaming sin
+        // fluir: caía a modo one-shot y el watchdog de inactividad abortaba la
+        // generación "sin producir tokens" (F9).
+        final evCtx = (event['contextId'] as num?)?.toDouble();
+        if (evCtx != contextId) {
+          if (!loggedMismatch) {
+            loggedMismatch = true;
+            _log.fine('[STREAM] evento completion con contextId='
+                '${event['contextId']} (${event['contextId'].runtimeType}); '
+                'esperado=$contextId. Si nunca casa, el streaming no fluye.');
+          }
+          return; // otro contexto
+        }
         final result = event['result'];
         if (result is Map) {
           final token = result['token'];

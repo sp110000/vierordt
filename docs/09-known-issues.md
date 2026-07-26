@@ -156,6 +156,21 @@ segundo plano al activar el motor semántico ONNX. Re-indexa los embeddings lega
   (`fllama.completion`) sigue siendo *one-shot* según lo verificable por lectura, y
   su comportamiento real token-a-token solo puede confirmarse **ejecutando en
   dispositivo**. F9 permanece abierto hasta esa verificación.
+- **Hipótesis reforzada (por síntoma en dispositivo, A24):** una consulta con Qwen2.5
+  1.5B (~1.1 GB) devolvió `TimeoutException` a los **120 s "sin producir tokens"** (el
+  watchdog de `GenerationCoordinator`). Como el watchdog se **reinicia con cada
+  token**, saltar "sin tokens" implica que `onToken` no recibió **ni un** token
+  incremental en 120 s → el streaming no fluyó y la generación se comportó como
+  one-shot; al superar 512 tokens los 120 s, se abortó. Causa candidata (confirmada
+  por lectura): el filtro del evento en `_FllamaEngine.complete` comparaba el
+  `contextId` como **string** (`'${event['contextId']}' != idStr`), inconsistente con
+  la comparación **numérica** usada en `_modelIdForContext` (`model_manager.dart:174`);
+  un `contextId` emitido como `double` no casaba con el id entero. **Corregido** a
+  comparación numérica + log de diagnóstico (`[STREAM] evento completion con
+  contextId=…`). **Pendiente de confirmar en dispositivo:** que ahora el texto aparezca
+  incrementalmente (o que los logs revelen otra causa: p. ej. paginación de memoria si
+  el modelo es demasiado pesado para el A24, que sería un one-shot nativo real sin
+  tokens).
 
 ### 🟡 F15 · PHI sin cifrar — *Confirmado por lectura*
 `AuditLogs` guarda consulta y respuesta clínicas en SQLite sin cifrado.

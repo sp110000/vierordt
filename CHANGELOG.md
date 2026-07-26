@@ -186,6 +186,25 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
 
 ### Corregido
+- **Streaming nativo: filtro de `contextId` por valor numérico (diagnóstico de
+  `TimeoutException` en dispositivo):** en el A24, una consulta con Qwen2.5 1.5B
+  (~1.1 GB) devolvía `TimeoutException` a los 120 s "sin producir tokens". El
+  watchdog de `GenerationCoordinator` se reinicia con cada token, así que saltar
+  "sin tokens" implica que **ningún** token incremental llegó a Dart → el streaming
+  no fluía y la generación se comportaba como *one-shot* (superando los 120 s). Causa
+  candidata (confirmada por lectura): `_FllamaEngine.complete` (`model_manager.dart`)
+  filtraba los eventos de token comparando el `contextId` como **string**
+  (`'${event['contextId']}' != idStr`), inconsistente con la comparación **numérica**
+  de `_modelIdForContext` (`model_manager.dart:174`); un `contextId` nativo emitido
+  como `double` no casaba con el id entero y descartaba **todos** los tokens. Ahora se
+  compara numéricamente (`(event['contextId'] as num?)?.toDouble() != contextId`) y se
+  añade un log de diagnóstico (`[STREAM] …`) para confirmar en dispositivo. Cambio
+  **estrictamente no-peor** que el anterior (si el `contextId` llega como int, sigue
+  casando; si llega como string o falta, cae al mismo *fallback* one-shot previo).
+  **Pendiente de validación en A24** (relacionado con **F9**): confirmar que el texto
+  aparece token a token; si el timeout persiste, los logs distinguirán un one-shot
+  nativo real por paginación de memoria (modelo demasiado pesado) del fallo de filtro.
+
 - **Cuelgue indefinido del botón "enviar" (generación sin fin):** si la
   `completion` nativa no producía **ningún token ni terminaba** (p. ej. un modelo
   demasiado pesado para el dispositivo paginando por memoria), el stream nunca se
