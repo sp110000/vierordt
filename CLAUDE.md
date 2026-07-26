@@ -70,7 +70,11 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
 flutter pub get                                          # dependencias
 dart run build_runner build --delete-conflicting-outputs # regenerar Drift (*.g.dart)
 dart format .                                            # formato consistente
-flutter analyze                                          # lints/estático (objetivo: 0 issues)
+flutter analyze                                          # lints/estático
+# Objetivo real: 0 issues FUERA de *.g.dart (database.g.dart arrastra ~295 por F22).
+# OJO: el formato es `severidad • mensaje • archivo • regla`; un patrón como
+# '• (error|warning|info) •' NO casa nunca y da un falso 0. Contar así:
+flutter analyze 2>&1 | grep -vE '\.g\.dart' | grep -cE '^\s*(error|warning|info) •'
 dart test test/unigram_tokenizer_test.dart               # tests de lógica pura (sin Flutter)
 flutter test                                             # tests de widget (requiere backend nativo sqlite3)
 git lfs pull                                             # materializar modelos .onnx y librerías .so

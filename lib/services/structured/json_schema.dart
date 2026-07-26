@@ -94,8 +94,7 @@ boolean ::= "true" | "false"
           valueExpr = 'boolean';
           break;
         case FieldKind.enumString:
-          valueExpr =
-              '(' + f.enumValues.map((v) => '"\\"$v\\""').join(' | ') + ')';
+          valueExpr = '(${f.enumValues.map((v) => '"\\"$v\\""').join(' | ')})';
           break;
         case FieldKind.object:
           final childName = objectRule(f.object!);

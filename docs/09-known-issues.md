@@ -6,7 +6,16 @@
 
 ## Estado de correcciones (rama de trabajo)
 
-> Aplicadas en la rama del PR #1, **pendientes de verificación local** (`flutter analyze` / `flutter test`) por trabajarse en un entorno sin toolchain.
+> Aplicadas en la rama del PR #1. **Verificación ejecutada** (Flutter 3.38.10 /
+> Dart 3.10.9): `flutter analyze` → **0 issues fuera de `*.g.dart`**;
+> `dart test` (todo salvo `widget_test.dart`) → **87/87 en verde**.
+> `test/widget_test.dart` **no compila** por **F22** (`database.g.dart` obsoleto),
+> no por el gate nativo de sqlite3.
+>
+> ⚠️ **Cómo contar issues correctamente:** el formato de `flutter analyze` es
+> `severidad • mensaje • archivo • regla`, así que el patrón `'• (error|warning|info) •'`
+> **no casa nunca** y da un falso 0. Usar:
+> `flutter analyze 2>&1 | grep -vE '\.g\.dart' | grep -cE '^\s*(error|warning|info) •'`
 
 | ID | Estado | Commit |
 |----|--------|--------|
@@ -34,6 +43,7 @@
 
 | ID | Problema | Categoría | Prioridad | Confianza |
 |----|----------|-----------|-----------|:---:|
+| F22 | `database.g.dart` obsoleto (drift): no compila desde clon limpio | Confirmado por ejecución | 🔴 Crítica | 10/10 |
 | F21 | Siembra de conocimiento no atómica → partial write permanente | Confirmado por ejecución | 🟠 Alta | 8/10 |
 | F20 | `OnnxEmbedder.encode` filtra `OrtRunOptions`/tensores nativos | ✅ Resuelto (try/finally, `onnx_embedder.dart:183-191`) | 🟠 Alta | 8/10 |
 | F18 | `searchFts` pasa texto sin sanitizar a `MATCH` (crash con `?`, `:`, `*`…) | Confirmado por ejecución | 🔴 Crítica | 9/10 |
@@ -58,6 +68,47 @@
 ---
 
 ## Detalle
+
+### 🔴 F22 · `database.g.dart` obsoleto: el repo no compila desde un clon limpio — *Confirmado por ejecución*
+
+**Se creía** que los ~295 errores de `flutter analyze` dentro de
+`lib/services/database/database.g.dart` eran una "diferencia de toolchain"
+esperada. **Es falso.** Instalando el toolchain **exacto** del proyecto
+(Flutter 3.38.10 / Dart 3.10.9) los 295 errores **persisten**.
+
+- **Causa real:** desajuste de versión de **Drift**. El `database.g.dart`
+  commiteado usa la **API antigua de composers** (`$state`, `ComposerState`,
+  `joinBuilders` — 172 apariciones), pero `pubspec.yaml` declara `drift: ^2.15.0`
+  y una resolución nueva trae **drift 2.31.0**, que usa la API nueva. El código
+  generado y la librería resuelta son incompatibles.
+- **Amplificador:** **`pubspec.lock` está en `.gitignore`** (`.gitignore:17`). Al no
+  versionar el lock, cada máquina resuelve una versión distinta dentro del rango
+  `^2.15.0`: la máquina del autor conserva un lock antiguo que **sí** casa con el
+  `.g.dart`, mientras que un clon limpio resuelve 2.31.0 y **no compila**.
+- **Impacto confirmado:** `flutter test` falla al compilar `test/widget_test.dart`
+  (87 de 88 tests pasan; el que falla lo hace por **compilación**, no por lógica).
+  El bloqueo **no** es el "gate nativo de sqlite3" que se documentaba: con
+  `clang`/`cmake`/`ninja` presentes, el error real son los `$state` del `.g.dart`.
+- **`flutter pub downgrade drift drift_dev` no lo resuelve:** el suelo alcanzable con
+  Dart 3.10.9 es **drift 2.28.0**, que ya usa la API nueva. Es decir, **ninguna**
+  versión resoluble hoy compila el `.g.dart` commiteado.
+- **Regeneración bloqueada:** `dart run build_runner build` falla con
+  `'dart compile' does not support build hooks, use 'dart build' instead`
+  (incompatibilidad del `build_runner` resuelto con los *build hooks* de Dart 3.10.9);
+  ejecutar el entrypoint en JIT sale con código 0 **sin** ejecutar los builders.
+- **Verificado (esta sesión):** `flutter analyze` → **295 issues, todos dentro de
+  `database.g.dart`, 0 fuera**. `dart test` (excluyendo `widget_test.dart`) →
+  **87/87 en verde**.
+- **Opciones (decisión del responsable del proyecto, no aplicada aquí):**
+  1. **Versionar `pubspec.lock`** (práctica estándar en aplicaciones) para fijar la
+     versión de drift que sí casa con el `.g.dart` → builds reproducibles.
+  2. **Acotar el rango** en `pubspec.yaml` a la serie que generó el `.g.dart`.
+  3. **Regenerar** el `.g.dart` con la versión actual (exige desbloquear
+     `build_runner`) y asumir que las máquinas con lock antiguo deben re-resolver.
+  No se aplicó ninguna: la 3 podría **romper la máquina del autor** (que hoy compila)
+  y las 1–2 tocan la política de dependencias. Requiere decisión explícita.
+- **Archivos:** `lib/services/database/database.g.dart`, `pubspec.yaml:38`,
+  `.gitignore:17`.
 
 ### 🟠 F21 · Siembra de conocimiento no atómica — *Confirmado por ejecución*
 `_seedMedicalKnowledge` insertaba el documento semilla (`chunkCount: 15`) y luego

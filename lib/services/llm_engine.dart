@@ -151,8 +151,8 @@ class LLMEngine {
       includedChunks++;
     }
     if (includedChunks < ragContext.length) {
-      _log.info('[PIPE] Contexto RAG acotado: ${includedChunks}/'
-          '${ragContext.length} chunks (${usedChars}/$_maxContextChars chars) '
+      _log.info('[PIPE] Contexto RAG acotado: $includedChunks/'
+          '${ragContext.length} chunks ($usedChars/$_maxContextChars chars) '
           'para limitar el prefill.');
     }
     buffer.writeln('FIN DEL CONTEXTO.');

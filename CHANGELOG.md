@@ -197,6 +197,25 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
 
 ### Corregido
+- **Lints resueltos: 0 issues fuera de `*.g.dart` (verificado por ejecución):** con el
+  toolchain instalado (Flutter 3.38.10 / Dart 3.10.9) `flutter analyze` pasó de 298 a
+  **295 issues, todos dentro de `database.g.dart`**. Corregidos los 3 de fuera:
+  `unnecessary_brace_in_string_interps` ×2 en `llm_engine.dart:154-155` (introducidos
+  al añadir el log de contexto acotado) y `prefer_interpolation_to_compose_strings` en
+  `structured/json_schema.dart:98`. Sin cambio de comportamiento.
+- **Hallazgo F22 · la premisa "los ~295 errores son por diferencia de toolchain" es
+  FALSA:** con el toolchain **exacto** del proyecto los 295 errores **persisten**. La
+  causa real es un desajuste de **Drift**: el `database.g.dart` commiteado usa la API
+  antigua de composers (`$state`/`ComposerState`, 172 usos) y `drift: ^2.15.0` resuelve
+  hoy **2.31.0** (API nueva). Lo amplifica que **`pubspec.lock` esté gitignoreado**
+  (`.gitignore:17`): la máquina del autor conserva un lock antiguo que sí casa,
+  mientras que **un clon limpio no compila**. Consecuencia verificada: `flutter test`
+  falla al **compilar** `widget_test.dart` (no por el gate nativo de sqlite3, como se
+  documentaba). `pub downgrade` no lo salva (suelo = drift 2.28.0, ya con API nueva) y
+  `build_runner` está bloqueado por los *build hooks* de Dart 3.10.9. **No se aplicó
+  ninguna corrección**: las opciones (versionar el lock, acotar el rango, o regenerar)
+  afectan la política de dependencias o podrían romper la máquina del autor → requiere
+  decisión explícita. Detalle en `docs/09-known-issues.md` · **F22**.
 - **Timeout "sin producir tokens" en gama baja: contexto RAG acotado (prefill
   limitado):** en un Samsung A24 (4 GB, CPU-only), consultas cuya recuperación traía
   chunks densos de un PDF grande (Harrison) devolvían `TimeoutException` a los 120 s
