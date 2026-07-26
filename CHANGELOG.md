@@ -197,6 +197,22 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
 
 ### Corregido
+- **Bucles de repetición en la generación (`000000…`, listas que no terminan y se
+  truncan): penalización por repetición activada.** Con el streaming ya funcionando,
+  el dispositivo mostró dos degeneraciones: (1) una respuesta que acababa en un token
+  numérico repetido sin fin (`10000000…`), y (2) enumeraciones que divagaban y se
+  **cortaban a mitad** al llegar a `_maxResponseTokens=512`. Causa (confirmada leyendo
+  la cadena nativa de `fllama`): la `completion` no pasaba `penalty_repeat`, y el
+  default es **`1.0` = penalización desactivada** (`LlamaContext.kt:107`); combinado con
+  `temperature=0.3` (muestreo casi-avaro) produce bucles. El nativo **sí** aplica el
+  parámetro (`jni.cpp:296` → `sparams.penalty_repeat`). Se añade `_penaltyRepeat=1.1`
+  (valor clásico de llama.cpp) y `_penaltyLastN=256` (ventana que cubre repeticiones
+  estructurales) a `_FllamaEngine.complete`. **No** toca temperatura, plantilla, stops
+  ni contenido clínico. **Pendiente de validación en dispositivo.**
+  - **Límite honesto:** esto corrige la **degeneración** (repetición/divagación/corte),
+    **no** la exactitud médica. Un modelo de 1.5B seguirá cometiendo errores clínicos
+    (p. ej. describir mal la coartación de aorta); eso es capacidad del modelo, no un
+    parámetro de sampling, y no se corrige aquí (ver `docs/12` · estrategia por gamas).
 - **Muerte del proceso en segundo plano por OOM (gama baja): liberación de contextos
   del LLM.** Evidencia de dispositivo (Samsung A24, 4 GB): al pasar la app a segundo
   plano, `[LIFECYCLE] hidden` → `paused` con `rss=480MB max=1154MB`, luego

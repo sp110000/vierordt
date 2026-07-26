@@ -644,6 +644,20 @@ class _FllamaEngine implements InferenceEngine {
   /// producía texto con invenciones/divagaciones. 0.3 enfoca la generación.
   static const double _temperature = 0.3;
 
+  /// Penalización por repetición. **Imprescindible con `_temperature` baja:** sin
+  /// ella (`fllama` la deja en `1.0` = desactivada) el muestreo casi-avaro entra en
+  /// **bucles de repetición** —observado en dispositivo: un token numérico que se
+  /// repetía sin fin (`000000…`) y listas que no convergían y se truncaban al llegar
+  /// a `_maxResponseTokens`—. `1.1` es el valor clásico de llama.cpp: corta la
+  /// degeneración sin dañar la fluidez. Verificado que el nativo la aplica:
+  /// `jni.cpp:296` → `sparams.penalty_repeat`.
+  static const double _penaltyRepeat = 1.1;
+
+  /// Ventana (nº de tokens recientes) sobre la que actúa la penalización. 256 cubre
+  /// repeticiones **estructurales** (p. ej. una lista que se repite), más allá de las
+  /// inmediatas que atraparían los 64 por defecto.
+  static const int _penaltyLastN = 256;
+
   @override
   Future<String?> complete(double contextId, String prompt,
       {void Function(String token)? onToken}) async {
@@ -679,6 +693,8 @@ class _FllamaEngine implements InferenceEngine {
         prompt: prompt,
         nPredict: _maxResponseTokens,
         temperature: _temperature,
+        penaltyRepeat: _penaltyRepeat, // evita bucles de repetición (000…, listas)
+        penaltyLastN: _penaltyLastN,
         stop: _stopSequences,
         emitRealtimeCompletion: onToken != null, // streaming token a token
       );
