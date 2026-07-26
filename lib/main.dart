@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'services/database_service.dart';
 import 'services/diagnostics.dart';
+import 'services/model_manager.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/knowledge_screen.dart';
@@ -85,6 +86,13 @@ class _DiagnosticsObserver with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _log.info('[LIFECYCLE] ${state.name}');
     logMemory('lifecycle:${state.name}');
+    // En segundo plano se liberan los contextos del LLM (~1,1 GB cada uno). Sin
+    // esto, Android mata el proceso al primer apretón de memoria y se pierde la
+    // sesión ("Lost connection to device"). La recarga es bajo demanda.
+    if (state == AppLifecycleState.paused) {
+      unawaited(ModelManager.instance
+          .releaseAllContexts(reason: 'app en segundo plano'));
+    }
   }
 
   @override
@@ -92,6 +100,9 @@ class _DiagnosticsObserver with WidgetsBindingObserver {
     Logger('MEMORY').warning(
         '[MEMORY] ⚠️ PRESIÓN DE MEMORIA del sistema (posible OOM inminente)');
     logMemory('memory-pressure');
+    // Señal fuerte del sistema: liberar YA todo lo que no esté generando.
+    unawaited(ModelManager.instance
+        .releaseAllContexts(reason: 'presión de memoria del sistema'));
   }
 }
 

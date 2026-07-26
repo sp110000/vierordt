@@ -454,9 +454,15 @@ class ModelManager extends ChangeNotifier {
   }
 
   // TAREA 4f: Descarga de memoria
-  Future<void> unloadModel(ModelId id) async {
+  ///
+  /// Con [force] se libera también un modelo `isRequired`. `isRequired` significa
+  /// "debe estar **disponible**" (descargado en disco), **no** "no puede salir de
+  /// RAM": `getContext` lo vuelve a cargar solo cuando haga falta (estado
+  /// `downloaded` → `loadModel`). Se usa al ir a segundo plano o bajo presión de
+  /// memoria, donde retener ~1,1 GB hace que Android mate el proceso.
+  Future<void> unloadModel(ModelId id, {bool force = false}) async {
     if (getState(id) != ModelState.ready) return;
-    if (models[id]!.isRequired) {
+    if (models[id]!.isRequired && !force) {
       _log.info('No se puede descargar el modelo general requerido.');
       return;
     }
@@ -474,6 +480,38 @@ class ModelManager extends ChangeNotifier {
       _log.severe('Error al descargar ${id.name}', e, stackTrace);
       _setState(id, ModelState.error, error: e.toString());
     }
+  }
+
+  /// Libera de RAM **todos** los contextos cargados (incluido el general).
+  ///
+  /// Pensado para dos señales del sistema en gama baja (4 GB): la app pasa a
+  /// segundo plano y la advertencia de presión de memoria. Un contexto de
+  /// Qwen2.5-1.5B ocupa ~1,1 GB; si se retiene mientras la app está en segundo
+  /// plano, Android mata el proceso (síntoma observado en A24: `lifecycle:paused`
+  /// con `rss≈480MB max≈1154MB` → `memory-pressure` → *Lost connection to device*).
+  ///
+  /// **Nunca** interrumpe una generación en curso (`_isGenerating`): abortar la
+  /// `completion` nativa liberando su contexto provocaría un fallo nativo. Los
+  /// modelos omitidos se liberarán en el siguiente ciclo de auto-unload.
+  /// La recarga es transparente: `getContext` vuelve a cargar bajo demanda.
+  Future<void> releaseAllContexts({String reason = 'sin especificar'}) async {
+    final loaded = ModelId.values
+        .where((id) => getState(id) == ModelState.ready)
+        .toList();
+    if (loaded.isEmpty) return;
+
+    final skipped = <String>[];
+    for (final id in loaded) {
+      if (_isGenerating[id] == true) {
+        skipped.add(id.name);
+        continue;
+      }
+      await unloadModel(id, force: true);
+    }
+    _log.info('[MEMORY] Contextos liberados ($reason): '
+        '${loaded.length - skipped.length}/${loaded.length}'
+        '${skipped.isEmpty ? '' : ' — omitidos por generación en curso: '
+            '${skipped.join(", ")}'}');
   }
 
   // TAREA 4g: Carga bajo demanda

@@ -197,6 +197,34 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
 
 ### Corregido
+- **Muerte del proceso en segundo plano por OOM (gama baja): liberación de contextos
+  del LLM.** Evidencia de dispositivo (Samsung A24, 4 GB): al pasar la app a segundo
+  plano, `[LIFECYCLE] hidden` → `paused` con `rss=480MB max=1154MB`, luego
+  `⚠️ PRESIÓN DE MEMORIA del sistema` y **`Lost connection to device`** — Android mata
+  el proceso porque retiene el contexto del modelo (~1,1 GB con Qwen2.5-1.5B). Causa
+  (confirmada por lectura): `_DiagnosticsObserver` (`main.dart:84-95`) **solo
+  registraba**; no liberaba nada ni en `paused` ni ante `didHaveMemoryPressure`. Y
+  `unloadModel` **rechazaba** descargar el motor general por `isRequired: true`
+  (`model_manager.dart:459`), de modo que ~1,1 GB quedaban residentes para siempre.
+  - **Corrección:** `isRequired` pasa a significar "debe estar **disponible** (en
+    disco)", **no** "no puede salir de RAM" — `getContext` ya recarga bajo demanda
+    (`downloaded` → `loadModel`). Se añade `unloadModel(id, force: true)` y
+    `ModelManager.releaseAllContexts(reason:)`, que libera **todos** los contextos y
+    **nunca interrumpe una generación en curso** (guard `_isGenerating`: abortar la
+    `completion` nativa liberando su contexto provocaría un fallo nativo; los modelos
+    omitidos caen en el siguiente ciclo de auto-unload). El observer ahora la invoca en
+    `AppLifecycleState.paused` y en `didHaveMemoryPressure`.
+  - **Efecto esperado:** en segundo plano la huella baja de ~1,1 GB al RSS base, lo que
+    reduce mucho la probabilidad de que Android mate el proceso. Coste: al volver, el
+    modelo se recarga bajo demanda (unos segundos).
+  - **Nota de riesgo (4 motores):** `loadModel` **no desaloja** otros modelos antes de
+    cargar y el auto-unload solo actúa cada 5 min sobre lo inactivo 10 min
+    (`model_manager.dart:524-542`), así que varios motores pueden coexistir en RAM. Con
+    los 4 apuntando al mismo Qwen 1.5B eso son hasta ~4,4 GB en un equipo de 4 GB. Se
+    recomienda mantener solo `general.gguf` (el *fallback* de `llm_engine.dart:59-68`
+    cubre el resto). Un desalojo "un solo contexto vivo" queda **pendiente**.
+  - **Pendiente de validación en dispositivo.** `flutter analyze`: 0 issues fuera de
+    `*.g.dart`; `dart test`: 87/87.
 - **Lints resueltos: 0 issues fuera de `*.g.dart` (verificado por ejecución):** con el
   toolchain instalado (Flutter 3.38.10 / Dart 3.10.9) `flutter analyze` pasó de 298 a
   **295 issues, todos dentro de `database.g.dart`**. Corregidos los 3 de fuera:
