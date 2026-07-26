@@ -110,15 +110,50 @@ class LLMEngine {
     return _offlineDemoStream(userMessage, ragContext);
   }
 
+  /// Presupuesto máximo de caracteres del CONTEXTO RAG inyectado en el prompt.
+  ///
+  /// Acota el tiempo de **prefill** (evaluación del prompt) en gama baja. En un
+  /// Samsung A24 (4 GB, inferencia CPU-only) un contexto de ~3 chunks de 1024
+  /// chars hacía que el prefill de un prompt de ~1400 tokens superase el
+  /// watchdog de inactividad de 120 s **antes** de emitir el primer token →
+  /// `TimeoutException` "sin producir tokens". ~2000 chars ≈ 500 tokens deja
+  /// margen holgado para el *system prompt* (~430 tokens) + la respuesta dentro
+  /// de `nCtx=2048` y mantiene el prefill manejable sin GPU (prompt total
+  /// ≈ 1050 tokens en vez de ~1400).
+  ///
+  /// FUTURO (docs/10): escalar este presupuesto por **gama de dispositivo**
+  /// (más contexto en PC con modelos de frontera; menos en gama baja).
+  static const int _maxContextChars = 2000;
+
   /// Construye el mensaje completo para el LLM, incluyendo el contexto RAG.
+  ///
+  /// El contexto se **acota** a [_maxContextChars] respetando el orden de
+  /// relevancia (RRF): se incluyen los chunks mejor rankeados hasta agotar el
+  /// presupuesto y, si un chunk cruza el límite, se trunca. Así el *prefill* no
+  /// crece sin control con documentos densos (p. ej. Harrison) en gama baja.
   static String _buildFullMessage(
       String userMessage, List<KnowledgeChunk> ragContext) {
     if (ragContext.isEmpty) return userMessage;
 
     final buffer = StringBuffer();
     buffer.writeln('CONTEXTO MÉDICO DE APOYO:');
+    var usedChars = 0;
+    var includedChunks = 0;
     for (int i = 0; i < ragContext.length; i++) {
-      buffer.writeln('Fragmento ${i + 1}: ${ragContext[i].content}');
+      if (usedChars >= _maxContextChars) break; // presupuesto agotado
+      var content = ragContext[i].content;
+      final remaining = _maxContextChars - usedChars;
+      if (content.length > remaining) {
+        content = '${content.substring(0, remaining)}…'; // trunca el que cruza
+      }
+      buffer.writeln('Fragmento ${includedChunks + 1}: $content');
+      usedChars += content.length;
+      includedChunks++;
+    }
+    if (includedChunks < ragContext.length) {
+      _log.info('[PIPE] Contexto RAG acotado: ${includedChunks}/'
+          '${ragContext.length} chunks (${usedChars}/$_maxContextChars chars) '
+          'para limitar el prefill.');
     }
     buffer.writeln('FIN DEL CONTEXTO.');
     buffer.writeln();

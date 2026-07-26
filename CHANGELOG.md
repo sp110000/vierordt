@@ -186,6 +186,22 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
 
 ### Corregido
+- **Timeout "sin producir tokens" en gama baja: contexto RAG acotado (prefill
+  limitado):** en un Samsung A24 (4 GB, CPU-only), consultas cuya recuperación traía
+  chunks densos de un PDF grande (Harrison) devolvían `TimeoutException` a los 120 s
+  **sin un solo token**, mientras que otras consultas del mismo modelo respondían bien
+  (evidencia: log de conversación del usuario — "atresia pulmonar" respondió completo;
+  "vasculitis anca"/"neutrofilos" dieron timeout). Diagnóstico (confirmado por
+  lectura): `_buildFullMessage` (`llm_engine.dart`) concatenaba **el contenido
+  completo** de los ~3 chunks (`take(topK=3)`, `chunkSize=1024`) **sin límite** →
+  prompt de ~1400 tokens → el **prefill** (evaluación del prompt) en CPU superaba el
+  watchdog de inactividad **antes** del primer token. No era "modelo demasiado
+  pesado" (el modelo generaba en otras consultas): era el **prompt sin acotar**.
+  Ahora el contexto se limita a `_maxContextChars = 2000` (~500 tokens) respetando el
+  orden de relevancia (RRF) y truncando el chunk que cruza el presupuesto → prompt
+  total ≈ 1050 tokens, prefill manejable sin GPU. Cambio mínimo y localizado; la lista
+  de "Fuentes" no cambia (los documentos siguen citándose). Relacionado con **F9** y
+  con el objetivo de cobertura multi-gama (ver `docs/10`).
 - **Streaming nativo: filtro de `contextId` por valor numérico (diagnóstico de
   `TimeoutException` en dispositivo):** en el A24, una consulta con Qwen2.5 1.5B
   (~1.1 GB) devolvía `TimeoutException` a los 120 s "sin producir tokens". El

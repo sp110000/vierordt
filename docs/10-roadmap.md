@@ -113,6 +113,8 @@ flowchart LR
 | 🟡 Inferencia ONNX descargada a **isolate** (`OrtRunIsolate`) — sesión creada en el principal (patrón `OrtIsolateSession`), `run` por dirección; *fallback* en-hilo; **validar rendimiento en dispositivo (A24)** | Rendimiento (Fase 4E) |
 | ✅ Verificación por checksum (SHA-256) de los modelos descargados | F2 |
 | ⏳ Evaluar cifrado de la base de auditoría | F15 |
+| ⏳ **Inferencia adaptativa por gama de dispositivo** (cobertura "todas las gamas" ↔ "frontera en PC"): detectar RAM/plataforma y escalar `_maxContextChars`, `nCtx`, `nThreads`, `topK` y el modelo por defecto. Hoy son constantes fijas conservadoras para gama baja (`llm_engine.dart:_maxContextChars=2000`, `model_manager.dart:nCtx=2048/nThreads=4`). Palancas: presupuesto de contexto ↑ y modelo mayor (Qwen2.5-7B/14B, Llama) en PC; ↓ en gama baja. Considerar *offload* GPU (`nGpuLayers`) donde el backend lo soporte. | Rendimiento / F9 |
+| ⏳ **Watchdog consciente del *prefill***: hoy el temporizador de inactividad (120 s) incluye la evaluación del prompt; en gama baja un prompt grande puede agotar los 120 s antes del primer token. Alternativa: presupuesto de *primer token* separado del inter-token, o barra "procesando prompt…". Mitigado de raíz acotando el contexto, pero conviene formalizarlo. | Rendimiento / F9 |
 
 ## Refactor grande (1–2 semanas)
 
