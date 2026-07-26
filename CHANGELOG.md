@@ -8,6 +8,17 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
+- **`docs/12-analisis-smhea.md` · análisis de la propuesta SMHEA:** informe técnico
+  que analiza, evalúa la viabilidad y compara con la arquitectura actual la propuesta
+  **SMHEA** (Qwen3 4B/8B + LoRA-especialistas con router causal + motor fisiológico
+  Neural ODE/PINN + grafo causal SNOMED/UMLS + agente orquestador). Estructura
+  uniforme por componente (descripción · estado del arte · viabilidad on-device ·
+  encaje · riesgos · veredicto), comparativa punto por punto, eje de seguridad
+  clínica/regulatoria, y **hoja de ruta integrada por tiers** (gama baja ↔ frontera en
+  PC) con criterios de salida. Conclusión: SMHEA es el **horizonte** del enfoque
+  actual, no un sustituto; adoptable por capas en orden valor/riesgo (grafo causal →
+  selección de modelo por gama → LoRA → simulador → agente). Las afirmaciones que
+  dependen de datos externos o de ejecución se marcan **[requiere verificación]**.
 - **Núcleo de salida estructurada (fundamento, sin cablear al flujo clínico):**
   base para forzar respuestas del modelo en **JSON estricto** en lugar de texto
   libre. Dos utilidades Dart puras: (1) `buildGbnf` genera una **gramática GBNF**

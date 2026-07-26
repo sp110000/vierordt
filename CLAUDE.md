@@ -18,6 +18,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
   - `docs/09-known-issues.md` · problemas conocidos (IDs `Fx`)
   - `docs/10-roadmap.md` · prioridades
   - `docs/11-development-rules.md` · convenciones y plantillas
+  - `docs/12-analisis-smhea.md` · análisis/comparativa de la propuesta SMHEA y hoja de ruta por gamas
 
 ## Reglas de comportamiento
 
