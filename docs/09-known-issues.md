@@ -253,7 +253,21 @@ Sin referencias externas: `home_screen.dart`, `widgets/simple_markdown.dart`; de
 - **Resuelto (verificado por lectura):** eliminados los 22 ejecutables CLI (~85.8 MiB / ≈90 MB de peso de repo). Evidencia:
   - Son ELF ejecutables sin prefijo `lib`/sin extensión `.so`; el empaquetador de Android (`MergeNativeLibsTask`) solo incluye en el APK ficheros que casan `**/*.so`, así que **nunca estaban en el APK** → 0 MB de ahorro de APK, pero ~90 MB menos de peso de repo/clon.
   - `grep` sobre `android/` y `lib/` no arroja ninguna referencia a esos nombres; no hay `Process.run/start` que los invoque.
-- **Pendiente (no demostrable solo por lectura):** las `.so` `libllama-common.so` (~77.8 MiB) y `libmtmd.so` (~9.3 MiB) son candidatas a borrado. El grafo `DT_NEEDED` (`readelf -d`) muestra que **nada dentro de `jniLibs/` depende de ellas** (`libllama-common.so` depende *de* `libllama.so`; `libmtmd.so` es multimodal y este proyecto es solo texto). Pero el consumidor real por JNI es `libfllama.so`, que ships dentro del AAR del plugin `fllama` (no está en el repo, no verificable aquí). No borrar hasta comprobar en la máquina de build: `readelf -d <ruta>/libfllama.so | grep NEEDED` — si no listan `libllama-common.so`/`libmtmd.so`, son eliminables.
+- **Resuelto del todo (verificado sobre el código fuente de `fllama`):** las **13 `.so`**
+  (166 MB) también eran peso muerto y se eliminaron. `fllama` **no consume** librerías
+  precompiladas: **compila llama.cpp desde sus propias fuentes**
+  (`fllama-0.0.1/android/src/main/CMakeLists.txt` → `ios/Cpp/*.cpp`: `ggml.c`,
+  `llama.cpp`, `common.cpp`, `sampling.cpp`, …) y genera `.so` **autocontenidas** por
+  microarquitectura. Evidencia triple:
+  1. `LlamaContext.kt:200-222` hace `System.loadLibrary()` **solo** de `fllama*`
+     (`fllama_v8_4_fp16_dotprod_i8mm`, `fllama_v8_2_fp16`, `fllama_v8`, `fllama`, …).
+     **Nunca** carga `llama`, `ggml`, `mtmd` ni `llama-common`.
+  2. `CMakeLists.txt:61` — `target_link_libraries` solo enlaza `LOG_LIB` y `android`:
+     `libfllama*.so` **no** depende de las `.so` de `jniLibs/`.
+  3. Sin `dlopen`/`System.load` de esos nombres en `fllama`, ni referencias en
+     `lib/` o `android/` del proyecto.
+  A diferencia de los CLI, estas **sí** se empaquetaban en el APK (`**/*.so`), así que
+  el ahorro es **real en el APK**: −166 MB.
 - **Archivos:** `android/app/src/main/jniLibs/arm64-v8a/`.
 
 ### ⚪ F16 · `token_type_ids` y XLM-R — *Hipótesis (no demostrable por lectura)*

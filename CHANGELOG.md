@@ -446,6 +446,19 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   superaba el umbral de similitud (hallazgo **F3**). Se conserva el aviso por log.
 
 ### Eliminado
+- **Fase 7 (cierre) · `jniLibs` vaciado: −166 MB adicionales, ahora también del APK.**
+  Verificado sobre el **código fuente real de `fllama`** (ya disponible en pub-cache):
+  el plugin **no usa librerías precompiladas**, sino que **compila llama.cpp desde sus
+  propias fuentes** (`fllama-0.0.1/android/src/main/CMakeLists.txt` → `ios/Cpp/*.cpp`)
+  produciendo `.so` **autocontenidas** por microarquitectura. Evidencia triple: (1)
+  `LlamaContext.kt:200-222` hace `System.loadLibrary()` **solo** de `fllama*`, nunca de
+  `llama`/`ggml`/`mtmd`/`llama-common`; (2) `CMakeLists.txt:61` enlaza únicamente
+  `LOG_LIB` y `android` → `libfllama*.so` no depende de las `.so` de `jniLibs/`; (3) sin
+  `dlopen` de esos nombres ni referencias en `lib/`/`android/`. Se eliminan las **13
+  `.so`** (`libllama-common.so` 77.8 MB, `libllama.so` 29.2 MB, `libmtmd.so` 9.3 MB,
+  `libggml*.so` ×10 49.7 MB). **A diferencia de los CLI, estas sí se empaquetaban en el
+  APK**, así que el ahorro es real también para el usuario final. `jniLibs/` pasa de
+  **252 MB a 12 KB** (solo `LICENSE`). Cierra **F12**.
 - **Fase 7 · Limpieza de `jniLibs` (~85.8 MiB / ≈90 MB de peso de repo):** eliminados
   los 22 ejecutables CLI de llama.cpp en `android/app/src/main/jniLibs/arm64-v8a/`
   (`llama-cli`, `llama-server`, `llama-bench`, `llama-tts`, `llama-imatrix`,
