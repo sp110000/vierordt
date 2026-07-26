@@ -61,7 +61,7 @@
 | F4 | `'IV'`/`'IM'` en mayúsculas nunca casan (TF-IDF) | ✅ Resuelto/obsoleto (TF-IDF de vocab fijo retirado) | 🟢 Baja | 9/10 |
 | F10 | `flutter_downloader` en manifest, no en pubspec | Confirmado por lectura | 🟢 Baja | 9/10 |
 | F11 | Código muerto (HomeScreen, SimpleMarkdown, deps) | Confirmado por lectura | 🟢 Baja | 9/10 |
-| F12 | Ejecutables `llama-*` en `jniLibs` | Resuelto (CLI eliminados); `.so` pendiente de verificar | 🟢 Baja | 8/10 |
+| F12 | Ficheros de `jniLibs` | ❌ **Revertido**: el borrado rompía el arranque (probado en dispositivo). NO tocar | 🔴 Crítica | 10/10 |
 | F16 | `token_type_ids` rechazado por XLM-R | Hipótesis (no demostrable por lectura) | ⚪ Abierta | 4/10 |
 | — | Versionado incoherente (1.1.0 / v1.2 / v1.5) | ✅ Resuelto (fuente única `kAppVersion` en `lib/app_version.dart`) | 🟢 Baja | 9/10 |
 
@@ -248,7 +248,30 @@ Declarado en `AndroidManifest.xml` (receiver) pero ausente de `pubspec.yaml`.
 ### 🟢 F11 · Código muerto — *Confirmado por lectura*
 Sin referencias externas: `home_screen.dart`, `widgets/simple_markdown.dart`; dependencias sin uso en `lib/`: `shared_preferences`, `syncfusion_flutter_pdfviewer`.
 
-### 🟢 F12 · Ejecutables `llama-*` en `jniLibs` — *Resuelto (CLI) · `.so` pendiente de verificación*
+### 🔴 F12 · Ficheros de `jniLibs` — *REVERTIDO: el borrado rompe el arranque (confirmado por ejecución en dispositivo)*
+
+> ⚠️ **Estado actual: `jniLibs/` está intacto (36 ficheros, 252 MB). NO volver a
+> borrarlos sin una prueba en dispositivo que lo respalde.**
+>
+> **Qué pasó.** El análisis estático concluyó que los 22 ejecutables CLI y las 13
+> `.so` eran peso muerto (razonamiento abajo). Se borraron en dos commits
+> (`b138e17`, `aff0568`). **En el dispositivo real (Samsung A24, macOS host)
+> `flutter run` dejó de arrancar**: se quedaba colgado en la fase de
+> descubrimiento de dispositivo (`adb shell getprop`). Un A/B limpio lo demostró:
+> `git checkout 370c9dc` (con los binarios) → **funciona**; con ellos borrados →
+> **no**. Se restauró el directorio completo.
+>
+> **Lección metodológica.** El análisis estático era coherente y aun así **falso en
+> la práctica**: leer `CMakeLists.txt`/`System.loadLibrary` de `fllama` **no basta**
+> para concluir que un binario del APK es prescindible. Cualquier cambio sobre
+> `jniLibs/` exige **verificación en dispositivo antes de commitear**, no después.
+> El mecanismo exacto del fallo **no está determinado**; no se debe presentar
+> ninguna explicación como confirmada hasta reproducirlo y aislarlo.
+
+<details>
+<summary>Análisis estático original (resultó insuficiente — conservado como registro)</summary>
+
+
 `jniLibs/arm64-v8a` incluía 22 binarios CLI (`llama-server`, `llama-cli`, `llama-bench`, …) que `fllama` no usa: carga las librerías `.so` vía JNI, no ejecutables.
 - **Resuelto (verificado por lectura):** eliminados los 22 ejecutables CLI (~85.8 MiB / ≈90 MB de peso de repo). Evidencia:
   - Son ELF ejecutables sin prefijo `lib`/sin extensión `.so`; el empaquetador de Android (`MergeNativeLibsTask`) solo incluye en el APK ficheros que casan `**/*.so`, así que **nunca estaban en el APK** → 0 MB de ahorro de APK, pero ~90 MB menos de peso de repo/clon.
@@ -269,6 +292,13 @@ Sin referencias externas: `home_screen.dart`, `widgets/simple_markdown.dart`; de
   A diferencia de los CLI, estas **sí** se empaquetaban en el APK (`**/*.so`), así que
   el ahorro es **real en el APK**: −166 MB.
 - **Archivos:** `android/app/src/main/jniLibs/arm64-v8a/`.
+
+</details>
+
+**Estado final:** borrado **revertido** (`git checkout 370c9dc -- android/app/src/main/jniLibs/`).
+El directorio vuelve a tener sus **36 ficheros / 252 MB** originales. La reducción de
+tamaño del APK queda **descartada** hasta que exista una prueba en dispositivo que
+identifique qué ficheros son realmente prescindibles.
 
 ### ⚪ F16 · `token_type_ids` y XLM-R — *Hipótesis (no demostrable por lectura)*
 Depende de las entradas que declare el grafo del `.onnx` (aquí un puntero LFS). Explícitamente **no demostrado**.

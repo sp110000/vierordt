@@ -446,7 +446,18 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   superaba el umbral de similitud (hallazgo **F3**). Se conserva el aviso por log.
 
 ### Eliminado
-- **Fase 7 (cierre) · `jniLibs` vaciado: −166 MB adicionales, ahora también del APK.**
+> ⚠️ **REVERTIDO (ambas entradas de `jniLibs` de abajo).** El borrado de ficheros de
+> `android/app/src/main/jniLibs/` **rompía el arranque**: en el Samsung A24 (host
+> macOS) `flutter run` se quedaba colgado en el descubrimiento de dispositivo
+> (`adb shell getprop`). A/B limpio: `git checkout 370c9dc` (con los binarios) →
+> **funciona**; con ellos borrados → **no**. Se restauró el directorio completo (36
+> ficheros, 252 MB) y **no hay ahorro** ni de repo ni de APK. El análisis estático
+> (`CMakeLists.txt` + `System.loadLibrary` de `fllama`) era coherente pero **falso en
+> la práctica**; el mecanismo exacto del fallo **queda sin determinar**. Regla que
+> queda: cualquier cambio en `jniLibs/` se valida **en dispositivo antes** de
+> commitear. Se conservan las entradas como registro del error. Ver `docs/09` · F12.
+
+- ~~**Fase 7 (cierre) · `jniLibs` vaciado: −166 MB adicionales, ahora también del APK.**~~ *(revertido)*
   Verificado sobre el **código fuente real de `fllama`** (ya disponible en pub-cache):
   el plugin **no usa librerías precompiladas**, sino que **compila llama.cpp desde sus
   propias fuentes** (`fllama-0.0.1/android/src/main/CMakeLists.txt` → `ios/Cpp/*.cpp`)
@@ -459,7 +470,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `libggml*.so` ×10 49.7 MB). **A diferencia de los CLI, estas sí se empaquetaban en el
   APK**, así que el ahorro es real también para el usuario final. `jniLibs/` pasa de
   **252 MB a 12 KB** (solo `LICENSE`). Cierra **F12**.
-- **Fase 7 · Limpieza de `jniLibs` (~85.8 MiB / ≈90 MB de peso de repo):** eliminados
+- ~~**Fase 7 · Limpieza de `jniLibs` (~85.8 MiB / ≈90 MB de peso de repo):**~~ *(revertido)* eliminados
   los 22 ejecutables CLI de llama.cpp en `android/app/src/main/jniLibs/arm64-v8a/`
   (`llama-cli`, `llama-server`, `llama-bench`, `llama-tts`, `llama-imatrix`,
   `llama-tokenize`, `llama-quantize`, `llama-perplexity`, `rpc-server`, `llama-*-cli`,

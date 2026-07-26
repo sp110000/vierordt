@@ -98,7 +98,7 @@ flowchart LR
 
 | Acción | Referencia |
 |--------|-----------|
-| ✅ Purgar ejecutables `llama-*` de `jniLibs` (22 CLI, ~90 MB de repo); `.so` intactas | F12 |
+| ❌ **Purgar ficheros de `jniLibs` — REVERTIDO**: el borrado rompía el arranque (probado en A24). Directorio intacto (252 MB). Requiere prueba en dispositivo antes de reintentar | F12 |
 | ✅ Corregir URL/nombre del modelo general (descarga reanudable + checksum) | F2 |
 | ✅ Persistir el `path` real de los PDFs y copiarlos a almacenamiento propio | F7 |
 | ✅ Unificar la clasificación de intención en un único `IntentClassifier` | (Fase 2) |
