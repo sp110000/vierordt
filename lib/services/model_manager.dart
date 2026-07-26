@@ -13,8 +13,9 @@ import 'package:fllama/fllama.dart';
 
 import 'model_downloader.dart';
 import 'generation_coordinator.dart';
+import 'generation_trace.dart';
 import 'diagnostics.dart';
-import 'stream_event_util.dart';
+import 'token_bus.dart';
 
 // TAREA 4a: Registro de modelos
 enum ModelId { general, diagnostico, tratamiento, protocolo }
@@ -167,7 +168,15 @@ class ModelManager extends ChangeNotifier {
     },
     onStopError: (e, st) =>
         _log.warning('stopCompletion falló al abortar la generación', e, st),
+    // Traza estructurada por generación: es la que permite localizar la primera
+    // divergencia (carga · prefill · primer token · ritmo) sin adivinar.
+    traceFactory: GenerationTrace.start,
   );
+
+  /// Contadores del bus de tokens, para incluirlos en la traza al cerrar una
+  /// generación: si el bus vio eventos pero ninguno tenía destinatario, el motor
+  /// nativo estaba emitiendo y el fallo está en el enrutado, no en el modelo.
+  TokenBusStats get tokenBusStats => _FllamaEngine.tokenStats;
 
   /// Modelo dueño de un `contextId` (o `null` si no está cargado).
   ModelId? _modelIdForContext(double contextId) {
@@ -402,8 +411,14 @@ class ModelManager extends ChangeNotifier {
     try {
       final path = await getModelPath(id);
       final sizeMb = await _fileSizeMb(path);
+      // La RUTA importa para el diagnóstico, no es adorno: el modelo se mapea
+      // con `mmap` (useMmap por defecto) y en modo debug vive en almacenamiento
+      // **externo** (`_modelsDir`, más abajo), que en Android es un volumen
+      // emulado por FUSE. Los fallos de página del prefill a través de FUSE son
+      // mucho más caros que sobre el almacenamiento interno, así que el tiempo
+      // hasta el primer token depende de dónde esté el fichero.
       _log.info('[MODEL] Cargando ${id.name} (${sizeMb}MB) nCtx=$_contextSize '
-          'useMlock=false');
+          'useMlock=false ruta=$path');
       logMemory('antes-de-cargar:${id.name}');
       final sw = Stopwatch()..start();
 
@@ -496,9 +511,8 @@ class ModelManager extends ChangeNotifier {
   /// modelos omitidos se liberarán en el siguiente ciclo de auto-unload.
   /// La recarga es transparente: `getContext` vuelve a cargar bajo demanda.
   Future<void> releaseAllContexts({String reason = 'sin especificar'}) async {
-    final loaded = ModelId.values
-        .where((id) => getState(id) == ModelState.ready)
-        .toList();
+    final loaded =
+        ModelId.values.where((id) => getState(id) == ModelState.ready).toList();
     if (loaded.isEmpty) return;
 
     final skipped = <String>[];
@@ -547,7 +561,9 @@ class ModelManager extends ChangeNotifier {
   /// serializa por contexto y aborta con `stopCompletion` al cancelar (evita el
   /// error nativo "context is busy").
   Stream<String> generateStream(
-      {required dynamic contextId, required String prompt}) {
+      {required dynamic contextId,
+      required String prompt,
+      GenerationTrace? trace}) {
     if (contextId == null) {
       final c = StreamController<String>();
       c
@@ -556,7 +572,7 @@ class ModelManager extends ChangeNotifier {
       return c.stream;
     }
     final contextIdDouble = (contextId as num).toDouble();
-    return _generation.generate(contextIdDouble, prompt);
+    return _generation.generate(contextIdDouble, prompt, trace: trace);
   }
 
   // TAREA 4h: Auto-unload por inactividad
@@ -658,33 +674,35 @@ class _FllamaEngine implements InferenceEngine {
   /// inmediatas que atraparían los 64 por defecto.
   static const int _penaltyLastN = 256;
 
+  /// Bus **único** de tokens para todo el proceso, demultiplexado por
+  /// `contextId`.
+  ///
+  /// ⚠️ No volver a suscribirse/desuscribirse del `EventChannel` por generación
+  /// (lo que hacía la versión anterior): en Flutter el manejador de un
+  /// `EventChannel` es **global por nombre de canal**, así que el `cancel`
+  /// tardío de una generación anterior desmonta el de la generación en curso y
+  /// anula el `eventSink` nativo (`FllamaPlugin.kt:157-159`). La consecuencia
+  /// observable es exactamente el fallo que se estaba investigando: cero tokens
+  /// y `TimeoutException` a los 120 s, de forma **permanente** hasta reiniciar.
+  /// Ver `token_bus.dart` para el detalle y `test/token_bus_test.dart` para la
+  /// prueba de regresión.
+  static final TokenBus _tokens = TokenBus(
+    source: () => Fllama.instance()?.onTokenStream,
+    onLog: (String message, [Object? e, StackTrace? st]) =>
+        _log.severe(message, e, st),
+  );
+
+  /// Contadores del bus (diagnóstico).
+  static TokenBusStats get tokenStats => _tokens.stats;
+
   @override
   Future<String?> complete(double contextId, String prompt,
       {void Function(String token)? onToken}) async {
-    StreamSubscription<Map<Object?, dynamic>>? sub;
+    TokenSink? sink;
 
     if (onToken != null) {
-      sub = Fllama.instance()?.onTokenStream?.listen((event) {
-        // Un fallo aquí dejaría el streaming mudo y la generación acabaría en
-        // `TimeoutException` "sin producir tokens" sin ninguna pista del motivo.
-        // Se registra en vez de propagarse en silencio.
-        try {
-          if (event['function'] != 'completion') return;
-          if (!eventMatchesContext(event['contextId'], contextId)) {
-            return; // otro contexto
-          }
-          final result = event['result'];
-          if (result is Map) {
-            final token = result['token'];
-            if (token is String && token.isNotEmpty) onToken(token);
-          }
-        } catch (e, st) {
-          _log.severe('[STREAM] Error procesando el evento de token '
-              '(el streaming quedaría mudo)', e, st);
-        }
-      }, onError: (Object e, StackTrace st) {
-        _log.severe('[STREAM] Error en onTokenStream', e, st);
-      });
+      sink = (String token) => onToken(token);
+      _tokens.register(contextId, sink);
     }
 
     try {
@@ -693,14 +711,17 @@ class _FllamaEngine implements InferenceEngine {
         prompt: prompt,
         nPredict: _maxResponseTokens,
         temperature: _temperature,
-        penaltyRepeat: _penaltyRepeat, // evita bucles de repetición (000…, listas)
+        penaltyRepeat:
+            _penaltyRepeat, // evita bucles de repetición (000…, listas)
         penaltyLastN: _penaltyLastN,
         stop: _stopSequences,
         emitRealtimeCompletion: onToken != null, // streaming token a token
       );
       return result?['text'] as String?;
     } finally {
-      await sub?.cancel();
+      // Contabilidad en Dart: NO toca el canal de plataforma, así que un
+      // desregistro tardío nunca puede dejar muda a la generación siguiente.
+      if (sink != null) _tokens.unregister(contextId, sink);
     }
   }
 

@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:logging/logging.dart';
 import '../models/knowledge_chunk.dart';
 // import 'llm_native.dart'; // Reemplazado por ModelManager
+import 'generation_trace.dart';
 import 'model_manager.dart'; // Importar el nuevo gestor
 
 /// NOTA: Esta clase ahora asume que ModelManager está disponible.
@@ -50,7 +51,9 @@ class LLMEngine {
     required String userMessage,
     required List<KnowledgeChunk> ragContext,
     required String intent,
+    GenerationTrace? trace,
   }) async {
+    final gtrace = trace ?? GenerationTrace.disabled();
     final fullMessage = _buildFullMessage(userMessage, ragContext);
     final manager = ModelManager.instance;
     final targetModelId = _intentToModelId(intent);
@@ -72,8 +75,15 @@ class LLMEngine {
 
     // 1. Intentar usar un motor nativo (general o especializado)
     try {
-      // getContext se encarga del lazy-loading
+      // getContext se encarga del lazy-loading. Se traza aparte porque una
+      // carga en frío (mmap de ~1 GB) puede dominar el tiempo percibido y no
+      // debe confundirse con un prefill lento.
+      final estadoPrevio = manager.getState(effectiveId);
+      gtrace.phase('modelo.contexto.inicio',
+          data: {'modelo': effectiveId.name, 'estado': estadoPrevio.name});
       final context = await manager.getContext(effectiveId);
+      gtrace.phase('modelo.contexto.listo',
+          data: {'cargaEnFrio': estadoPrevio != ModelState.ready});
 
       // Marcar como usado para el auto-unload
       manager.markUsed(effectiveId);
@@ -90,18 +100,23 @@ class LLMEngine {
       _log.info('[PIPE] LLM: motor NATIVO ${effectiveId.name}, '
           'promptLen=${prompt.length}, contextoIncluido=${ragContext.isNotEmpty}');
 
-      // Aquí iría la llamada real a llama.cpp usando el 'context' obtenido
-      // return _streamFromLlamaCpp(context, prompt);
+      // El coste del prefill lo fija el TAMAÑO DEL PROMPT, así que se registra
+      // en la traza junto con una estimación de tokens: es el número con el que
+      // se interpreta después el tiempo hasta el primer token.
+      gtrace.phase('prompt', data: {
+        'chars': prompt.length,
+        'estTokens': estimarTokens(prompt),
+        'ragChunks': ragContext.length,
+      });
 
-      // Placeholder para la llamada real al stream de llama.cpp
-      // Reemplaza esto con tu implementación de LlmNative.generateStream adaptada
       return manager.generateStream(
-          contextId: context['contextId'], prompt: prompt);
+          contextId: context['contextId'], prompt: prompt, trace: gtrace);
     } catch (e, stackTrace) {
       _log.severe(
           'Error al obtener contexto para ${effectiveId.name}. Reintentando con heurístico.',
           e,
           stackTrace);
+      gtrace.phase('motor.fallback-heuristico', data: {'error': e.runtimeType});
       // Si todo falla, caemos al motor de respaldo
     }
 

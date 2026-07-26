@@ -5,11 +5,14 @@
 // Dart puro y testeable con un motor falso.
 //
 // Motivación: cada contexto de llama.cpp admite **una sola** `completion` a la
-// vez (el binding lanza "context is busy" si ya está generando) y la generación
-// nativa **no se cancela** al cerrar el stream Dart. Este coordinador garantiza
-// una generación por contexto y una cancelación determinista vía `stop`.
+// vez (el binding lanza "Context is busy" si ya está generando,
+// `FLlama.kt:243-244`) y la generación nativa **no se cancela** al cerrar el
+// stream Dart. Este coordinador garantiza una generación por contexto y una
+// cancelación determinista vía `stop`.
 
 import 'dart:async';
+
+import 'generation_trace.dart';
 
 /// Motor de inferencia nativo abstracto. Una implementación por librería (hoy
 /// fllama); mañana podrían coexistir varias bajo un mismo `ModelManager`.
@@ -36,115 +39,187 @@ class GenerationCoordinator {
     this._engine, {
     this.onStateChange,
     this.onStopError,
-    Duration inactivityTimeout = const Duration(seconds: 120),
-  }) : _inactivityTimeout = inactivityTimeout;
+    this.traceFactory,
+    Duration firstTokenTimeout = const Duration(seconds: 180),
+    Duration interTokenTimeout = const Duration(seconds: 45),
+    Duration contextReleaseTimeout = const Duration(seconds: 20),
+  })  : _firstTokenTimeout = firstTokenTimeout,
+        _interTokenTimeout = interTokenTimeout,
+        _contextReleaseTimeout = contextReleaseTimeout;
 
   final InferenceEngine _engine;
 
-  /// Vigilancia de inactividad: si el motor no produce **ningún token** (ni
-  /// termina) dentro de este intervalo, la generación se aborta y el stream
-  /// emite un [TimeoutException] en lugar de colgar la UI indefinidamente.
+  /// Presupuesto para el **primer token** (es decir, para el *prefill*).
   ///
-  /// Motivación real: un modelo demasiado pesado para el dispositivo (p. ej.
-  /// Phi-3 con paginación por memoria) puede dejar la `completion` nativa sin
-  /// resolver nunca; sin este watchdog el botón de "enviar" queda cargando para
-  /// siempre. El temporizador se **reinicia con cada token**, así que una
-  /// generación sana (que emite tokens) nunca lo dispara.
-  final Duration _inactivityTimeout;
+  /// El prefill evalúa el prompt entero antes de que llama.cpp pueda muestrear
+  /// nada: el primer `doCompletion()` arrastra todo el `llama_decode` del prompt
+  /// (`fllama.hpp:363-385`). Con un prompt RAG de ~1,1k tokens, un modelo
+  /// mapeado por `mmap` sin `mlock` y un SoC de gama media, ese primer tramo
+  /// tarda **órdenes de magnitud más** que los tokens siguientes: es lento, pero
+  /// es sano.
+  ///
+  /// ⚠️ Mezclar este presupuesto con el de inactividad —lo que hacía la versión
+  /// anterior con un único watchdog de 120 s armado antes de la llamada nativa—
+  /// convierte un prefill legítimo en un falso "el modelo es demasiado pesado".
+  final Duration _firstTokenTimeout;
+
+  /// Presupuesto de **silencio entre tokens**, una vez que la generación ya
+  /// arrancó. Aquí sí: si el motor emitió tokens y luego calla durante este
+  /// intervalo, la generación está realmente colgada. Se reinicia con cada
+  /// token, así que una generación sana nunca lo dispara.
+  final Duration _interTokenTimeout;
+
+  /// Tope de espera a que el contexto nativo quede libre antes de arrancar una
+  /// generación nueva sobre él. Si se agota, se asume que la `completion`
+  /// anterior quedó colgada sin remedio, se suelta la reserva y se deja que el
+  /// motor nativo reporte el error real ("Context is busy") en vez de que la UI
+  /// se quede esperando en silencio.
+  final Duration _contextReleaseTimeout;
 
   /// Notifica el cambio de estado `(contextId, generando)` para efectos externos
   /// (p. ej. el auto-unload por inactividad del `ModelManager`).
+  ///
+  /// **`false` solo se emite cuando la llamada nativa ha terminado de verdad**,
+  /// no cuando se cierra el stream de cara al usuario: liberar el contexto de
+  /// llama.cpp mientras la `completion` sigue viva es un fallo nativo seguro.
   final void Function(double contextId, bool generating)? onStateChange;
 
   /// Registro de errores no fatales (p. ej. fallo de `stop`). Inyectable para no
   /// acoplar el coordinador a un logger concreto.
   final void Function(Object error, StackTrace stack)? onStopError;
 
+  /// Fábrica de trazas. Inyectable para tests; por defecto no instrumenta.
+  final GenerationTrace Function()? traceFactory;
+
   final Map<double, _ActiveGeneration> _active = {};
 
   /// Inicia una generación sobre [contextId]. El stream emite el texto (o un
   /// error) y se cierra al terminar. Cancelar la suscripción **aborta** la
   /// generación nativa.
-  Stream<String> generate(double contextId, String prompt) {
+  ///
+  /// [trace] permite continuar la traza que abrió la capa superior (RAG y
+  /// construcción del prompt), de modo que una sola línea de tiempo cubra la
+  /// petición entera. Si no se pasa, se abre una nueva con [traceFactory].
+  Stream<String> generate(double contextId, String prompt,
+      {GenerationTrace? trace}) {
     final controller = StreamController<String>();
+    final gtrace = trace ?? traceFactory?.call() ?? GenerationTrace.disabled();
 
     controller.onListen = () async {
-      // 1. Serialización: aborta y ESPERA cualquier generación previa en este
-      //    contexto → el contexto nativo queda libre antes de arrancar.
-      await _abort(contextId);
+      // 1. Serialización: aborta y ESPERA a que el contexto nativo quede libre.
+      await _awaitContextFree(contextId, gtrace);
       if (controller.isClosed) return; // cancelado mientras esperábamos
 
       final gen = _ActiveGeneration();
       _active[contextId] = gen;
       onStateChange?.call(contextId, true);
 
-      var emittedAny = false;
-      var finalized = false;
+      final rate = GenerationRate();
+      var streamClosed = false;
       Timer? watchdog;
 
-      // Cierre idempotente: libera el estado del contexto y cierra el stream.
-      // Puede invocarlo tanto el `finally` (fin natural/abortado) como el
-      // watchdog (la `completion` nativa nunca resolvió). Los guards evitan
-      // dobles notificaciones si ambos lo llaman.
-      void finalize() {
-        if (finalized) return;
-        finalized = true;
+      // Cierra el stream de cara al usuario **sin** liberar la reserva del
+      // contexto: la llamada nativa puede seguir viva y solo su `finally` sabe
+      // cuándo el contexto vuelve a estar disponible.
+      void closeStream({Object? error, StackTrace? stack}) {
+        if (streamClosed) return;
+        streamClosed = true;
+        watchdog?.cancel();
+        if (!controller.isClosed) {
+          if (error != null) controller.addError(error, stack);
+          controller.close();
+        }
+      }
+
+      // Libera la reserva del contexto. Lo llama SOLO el `finally` de la
+      // llamada nativa: a partir de aquí otra generación puede usar el contexto.
+      void releaseContext() {
+        if (gen.released) return;
+        gen.released = true;
         watchdog?.cancel();
         onStateChange?.call(contextId, false);
         if (identical(_active[contextId], gen)) _active.remove(contextId);
         if (!gen.done.isCompleted) gen.done.complete();
-        if (!controller.isClosed) controller.close();
       }
 
-      // (Re)arma el watchdog de inactividad. Se llama al iniciar y con cada
-      // token; si expira sin actividad, aborta y hace que la UI se recupere.
-      void resetWatchdog() {
+      // (Re)arma el watchdog con el presupuesto que toca según la fase.
+      void armWatchdog() {
         watchdog?.cancel();
-        watchdog = Timer(_inactivityTimeout, () {
-          if (finalized || gen.cancelled) return;
+        final waitingFirstToken = rate.tokens == 0;
+        final budget =
+            waitingFirstToken ? _firstTokenTimeout : _interTokenTimeout;
+        watchdog = Timer(budget, () {
+          if (streamClosed || gen.cancelled) return;
           gen.cancelled = true;
-          if (!controller.isClosed) {
-            controller.addError(TimeoutException(
-              'La generación superó el tiempo de espera sin producir tokens. '
-              'El modelo puede ser demasiado pesado para este dispositivo.',
-              _inactivityTimeout,
-            ));
-          }
+          gtrace.phase(
+            waitingFirstToken ? 'timeout.prefill' : 'timeout.inactividad',
+            data: {'budgetMs': budget.inMilliseconds, ...rate.toTraceData()},
+          );
+          closeStream(
+            error: TimeoutException(
+              waitingFirstToken
+                  // Diagnóstico honesto: NO se recibió ningún token, así que lo
+                  // que se agotó fue el prefill (evaluación del prompt).
+                  ? 'El modelo no produjo el primer token en '
+                      '${budget.inSeconds} s. La evaluación del prompt '
+                      '(${prompt.length} caracteres) es demasiado lenta para '
+                      'este dispositivo: reduce el contexto recuperado o usa un '
+                      'modelo más ligero.'
+                  // Aquí sí hubo tokens: el motor arrancó y se quedó mudo.
+                  : 'La generación se detuvo tras ${rate.tokens} token(s) y '
+                      'estuvo ${budget.inSeconds} s sin actividad.',
+              budget,
+            ),
+          );
           // Aborta el contexto en segundo plano: `stop`/stopCompletion puede
           // bloquear (task.join espera a la completion nativa colgada); NO lo
-          // esperamos para no re-colgar la recuperación de la UI.
-          unawaited(_safeStop(contextId));
-          finalize();
+          // esperamos para no re-colgar la recuperación de la UI. La reserva se
+          // mantiene hasta que la llamada nativa termine de verdad.
+          unawaited(_safeStop(contextId, gtrace));
         });
       }
 
-      resetWatchdog();
+      gtrace.phase('native.call',
+          data: {'ctx': contextId.toInt(), 'promptChars': prompt.length});
+      armWatchdog();
       try {
         final text = await _engine.complete(
           contextId,
           prompt,
           onToken: (tok) {
             // Streaming token a token: emite cada token en cuanto llega.
-            if (!controller.isClosed && !gen.cancelled && tok.isNotEmpty) {
-              emittedAny = true;
-              resetWatchdog(); // hay actividad → reinicia la cuenta atrás
-              controller.add(tok);
+            if (streamClosed || gen.cancelled || tok.isEmpty) return;
+            final isFirst = rate.tokens == 0;
+            rate.onToken(gtrace.elapsedMs);
+            if (isFirst) {
+              gtrace
+                  .phase('first-token', data: {'prefillMs': gtrace.elapsedMs});
             }
+            armWatchdog(); // hay actividad → reinicia la cuenta atrás
+            if (!controller.isClosed) controller.add(tok);
           },
         );
         // Fallback si el motor NO hizo streaming: emitir el texto completo.
-        if (!emittedAny && !controller.isClosed && !gen.cancelled) {
+        if (rate.tokens == 0 && !streamClosed && !gen.cancelled) {
           if (text != null && text.isNotEmpty) {
-            controller.add(text);
+            gtrace
+                .phase('sin-streaming.fallback', data: {'chars': text.length});
+            if (!controller.isClosed) controller.add(text);
           } else {
-            controller
-                .addError(Exception('Respuesta nula del motor de inferencia.'));
+            closeStream(
+                error: Exception('Respuesta nula del motor de inferencia.'));
           }
         }
+        gtrace.end('done', data: rate.toTraceData());
+        closeStream();
       } catch (e, st) {
-        if (!controller.isClosed && !gen.cancelled) controller.addError(e, st);
+        gtrace.end('error',
+            data: {'error': e.runtimeType, ...rate.toTraceData()});
+        closeStream(error: e, stack: st);
       } finally {
-        finalize();
+        // La llamada nativa ha terminado (con éxito, error o abortada): ahora, y
+        // solo ahora, el contexto vuelve a estar libre.
+        releaseContext();
       }
     };
 
@@ -152,7 +227,8 @@ class GenerationCoordinator {
       final gen = _active[contextId];
       if (gen != null && !gen.cancelled) {
         gen.cancelled = true;
-        await _safeStop(contextId);
+        gtrace.phase('cancel');
+        await _safeStop(contextId, gtrace);
       }
     };
 
@@ -160,30 +236,51 @@ class GenerationCoordinator {
   }
 
   /// Aborta la generación activa de [contextId] (si la hay) y espera a que el
-  /// contexto quede libre.
-  Future<void> _abort(double contextId) async {
+  /// contexto nativo quede realmente libre, con un tope de tiempo.
+  Future<void> _awaitContextFree(
+      double contextId, GenerationTrace gtrace) async {
     final active = _active[contextId];
     if (active == null) return;
+
+    gtrace.phase('espera-contexto', data: {'ctx': contextId.toInt()});
     if (!active.cancelled) {
       active.cancelled = true;
-      await _safeStop(contextId);
+      await _safeStop(contextId, gtrace);
     }
     try {
-      await active.done.future;
-    } catch (_) {/* la generación abortada ya quedó gestionada */}
+      await active.done.future.timeout(_contextReleaseTimeout);
+      gtrace.phase('contexto-libre');
+    } on TimeoutException {
+      // La `completion` anterior no soltó el contexto dentro del tope. Se suelta
+      // la reserva para no dejar la UI esperando: el motor nativo reportará el
+      // estado real en el siguiente intento en vez de un silencio de minutos.
+      gtrace.phase('contexto-no-liberado',
+          data: {'topeMs': _contextReleaseTimeout.inMilliseconds});
+      if (identical(_active[contextId], active)) _active.remove(contextId);
+      onStateChange?.call(contextId, false);
+    } catch (_) {
+      /* la generación abortada ya quedó gestionada */
+    }
   }
 
-  Future<void> _safeStop(double contextId) async {
+  Future<void> _safeStop(double contextId, GenerationTrace gtrace) async {
     try {
+      gtrace.phase('stop.begin');
       await _engine.stop(contextId);
+      gtrace.phase('stop.end');
     } catch (e, st) {
-      onStopError?.call(e, st); // best-effort: un fallo de stop no debe bloquear
+      gtrace.phase('stop.error', data: {'error': e.runtimeType});
+      onStopError?.call(
+          e, st); // best-effort: un fallo de stop no debe bloquear
     }
   }
 }
 
 /// Estado de una generación nativa en curso sobre un contexto concreto.
 class _ActiveGeneration {
+  /// Se completa cuando la llamada nativa ha terminado y el contexto de
+  /// llama.cpp vuelve a estar libre (no cuando se cierra el stream Dart).
   final Completer<void> done = Completer<void>();
   bool cancelled = false;
+  bool released = false;
 }

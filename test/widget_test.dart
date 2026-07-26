@@ -9,7 +9,10 @@
 //
 // Ejecutar: flutter test test/widget_test.dart
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:vierordt/main.dart';
@@ -19,10 +22,32 @@ import 'package:vierordt/app_state.dart';
 import 'package:vierordt/widgets/message_bubble.dart';
 
 void main() {
+  late Directory tempDir;
+
   setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+
+    // `path_provider` es un plugin: en el entorno de test (VM, sin plataforma)
+    // su MethodChannel no tiene implementación y `getApplicationDocumentsDirectory`
+    // lanza `MissingPluginException`, que impedía siquiera abrir la BD. Se
+    // resuelve a un directorio temporal, así los tests son herméticos y no
+    // tocan datos reales.
+    tempDir = await Directory.systemTemp.createTemp('vierordt_test_');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => tempDir.path,
+    );
+
     // Inicializa la base de datos (Drift/NativeDatabase). Requiere el binario
     // nativo de sqlite3 disponible en el entorno de test.
     await DatabaseService.instance.initialize();
+  });
+
+  tearDownAll(() async {
+    try {
+      await tempDir.delete(recursive: true);
+    } catch (_) {/* limpieza best-effort */}
   });
 
   setUp(() async {
@@ -33,6 +58,11 @@ void main() {
     // Reiniciar testMode para cada test
     AppState.testMode = true;
   });
+
+  // `ElevatedButton.icon` construye una subclase privada
+  // (`_ElevatedButtonWithIcon`) y `find.byType` compara el tipo EXACTO en
+  // tiempo de ejecución, así que no la encuentra. Se busca por jerarquía.
+  final botonElevado = find.byWidgetPredicate((w) => w is ElevatedButton);
 
   Future<void> launchApp(WidgetTester tester) async {
     AppState.testMode = true;
@@ -54,7 +84,7 @@ void main() {
     await launchApp(tester);
 
     expect(find.text('Sin consultas aún'), findsOneWidget);
-    final botonNueva = find.byType(ElevatedButton);
+    final botonNueva = botonElevado;
     expect(botonNueva, findsOneWidget);
     await tester.tap(botonNueva);
     await tester.pumpAndSettle();
@@ -73,7 +103,7 @@ void main() {
     await launchApp(tester);
 
     expect(find.text('Sin consultas aún'), findsOneWidget);
-    final botonNueva = find.byType(ElevatedButton);
+    final botonNueva = botonElevado;
     expect(botonNueva, findsOneWidget);
     await tester.tap(botonNueva);
     await tester.pumpAndSettle();
@@ -143,7 +173,7 @@ void main() {
     await launchApp(tester);
 
     // 1. Crear una nueva conversación
-    await tester.tap(find.byType(ElevatedButton));
+    await tester.tap(botonElevado);
     await tester.pumpAndSettle();
 
     // 2. Enviar un mensaje

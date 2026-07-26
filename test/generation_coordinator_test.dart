@@ -51,17 +51,47 @@ class FakeEngine implements InferenceEngine {
 /// sobre una completion colgada — para probar el peor caso.
 class HangingEngine implements InferenceEngine {
   int stopCalls = 0;
+  int completeCalls = 0;
   final Completer<String?> _never = Completer<String?>();
 
   @override
   Future<String?> complete(double contextId, String prompt,
       {void Function(String token)? onToken}) {
+    completeCalls++;
     return _never.future; // no emite tokens, no retorna nunca
   }
 
   @override
   Future<void> stop(double contextId) async {
     stopCalls++;
+  }
+}
+
+/// Motor que se cuelga hasta que `stop()` lo aborta: modela el comportamiento
+/// nativo **correcto** (`abortCompletion` pone `is_interrupted` y el bucle de
+/// `startCompletion` sale, con lo que la llamada retorna y el contexto queda
+/// libre — `fllama.hpp:578`, `LlamaContext.kt:137-139`).
+class AbortableHangingEngine implements InferenceEngine {
+  int completeCalls = 0;
+  int stopCalls = 0;
+  Completer<String?>? _pending;
+
+  @override
+  Future<String?> complete(double contextId, String prompt,
+      {void Function(String token)? onToken}) {
+    completeCalls++;
+    if (_pending != null) throw Exception('Context is busy'); // contrato nativo
+    final c = Completer<String?>();
+    _pending = c;
+    return c.future;
+  }
+
+  @override
+  Future<void> stop(double contextId) async {
+    stopCalls++;
+    final c = _pending;
+    _pending = null;
+    if (c != null && !c.isCompleted) c.complete(''); // el bucle nativo sale
   }
 }
 
@@ -160,7 +190,8 @@ void main() {
       expect(fake.busyErrors, 0);
     });
 
-    test('streaming: emite tokens incrementales (no un único bloque)', () async {
+    test('streaming: emite tokens incrementales (no un único bloque)',
+        () async {
       final fake = FakeEngine(streaming: true);
       final coord = GenerationCoordinator(fake);
       final chunks = <String>[];
@@ -195,12 +226,14 @@ void main() {
     });
   });
 
-  group('GenerationCoordinator (watchdog de inactividad)', () {
-    test('generación colgada: el stream emite TimeoutException y se cierra',
+  group('GenerationCoordinator (watchdog: prefill vs inactividad)', () {
+    test(
+        'prefill agotado: TimeoutException que culpa al PROMPT, no al silencio',
         () async {
       final hang = HangingEngine();
       final coord = GenerationCoordinator(hang,
-          inactivityTimeout: const Duration(milliseconds: 50));
+          firstTokenTimeout: const Duration(milliseconds: 50),
+          interTokenTimeout: const Duration(milliseconds: 500));
       Object? error;
       var done = false;
       coord.generate(1, 'q').listen(
@@ -212,49 +245,60 @@ void main() {
       expect(error, isA<TimeoutException>()); // no cuelga: recupera la UI
       expect(done, isTrue); // el stream se cerró (isLoading vuelve a false)
       expect(hang.stopCalls, 1); // intentó abortar el contexto
+      // El mensaje debe señalar la evaluación del prompt: es la información que
+      // permite actuar (recortar contexto RAG / usar un modelo más ligero).
+      final mensaje = (error as TimeoutException).message!;
+      expect(mensaje, contains('primer token'));
+      expect(mensaje, contains('prompt'));
     });
 
-    test('el watchdog libera el estado del contexto (onStateChange → false)',
+    test('silencio tras varios tokens: el mensaje dice CUÁNTOS tokens llegaron',
         () async {
-      // El watchdog debe COMPLETAR el ciclo de estado aunque la completion
-      // nativa siga colgada: onStateChange emite true al arrancar y false al
-      // abortar, dejando el contexto libre para futuras generaciones.
-      final hang = HangingEngine();
-      final states = <bool>[];
-      final coord = GenerationCoordinator(hang,
-          inactivityTimeout: const Duration(milliseconds: 50),
-          onStateChange: (_, g) => states.add(g));
-      coord.generate(1, 'q').listen((_) {}, onError: (_) {});
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-      expect(states.first, isTrue); // arrancó
-      expect(states.last, isFalse); // el watchdog liberó el estado
-    });
-
-    test('el watchdog se reinicia con actividad: solo dispara tras el silencio',
-        () async {
-      // Emite un token de inmediato (reinicia el watchdog) y luego se cuelga.
-      // El error debe llegar por el silencio POSTERIOR, no antes de recibir el
-      // primer token.
       final stall = StallAfterFirstEngine();
       final coord = GenerationCoordinator(stall,
-          inactivityTimeout: const Duration(milliseconds: 60));
+          firstTokenTimeout: const Duration(seconds: 10),
+          interTokenTimeout: const Duration(milliseconds: 60));
       final chunks = <String>[];
       Object? error;
-      coord.generate(1, 'q').listen(
-            chunks.add,
-            onError: (e) => error = e,
-          );
+      coord.generate(1, 'q').listen(chunks.add, onError: (e) => error = e);
+
       await pump(2);
       expect(chunks, isNotEmpty); // recibió el primer token
-      expect(error, isNull); // aún no ha saltado el watchdog
-      await Future<void>.delayed(const Duration(milliseconds: 120));
-      expect(error, isA<TimeoutException>()); // saltó tras el silencio
+      expect(error, isNull); // el presupuesto de prefill no aplica ya
+
+      await Future<void>.delayed(const Duration(milliseconds: 140));
+      expect(error, isA<TimeoutException>());
+      final msg = (error as TimeoutException).message!;
+      expect(msg, contains('1 token'));
+      expect(msg, isNot(contains('primer token')),
+          reason: 'hubo tokens: culpar al prefill sería un diagnóstico falso');
+    });
+
+    test('un prefill LENTO pero exitoso no dispara el watchdog de inactividad',
+        () async {
+      // El caso que la versión anterior confundía con un cuelgue: el primer
+      // token tarda más que el presupuesto de inactividad, pero llega.
+      final slow = _SlowPrefillEngine(
+          prefill: const Duration(milliseconds: 120), tokens: 5);
+      final coord = GenerationCoordinator(slow,
+          firstTokenTimeout: const Duration(milliseconds: 400),
+          interTokenTimeout: const Duration(milliseconds: 40));
+      final chunks = <String>[];
+      Object? error;
+      await coord
+          .generate(1, 'q')
+          .listen(chunks.add, onError: (e) => error = e)
+          .asFuture<void>()
+          .catchError((_) {});
+      expect(error, isNull, reason: 'prefill lento ≠ generación colgada');
+      expect(chunks.length, 5);
     });
 
     test('generación sana normal: el watchdog NUNCA dispara', () async {
       final fake = FakeEngine(streaming: true);
       final coord = GenerationCoordinator(fake,
-          inactivityTimeout: const Duration(milliseconds: 100));
+          firstTokenTimeout: const Duration(milliseconds: 200),
+          interTokenTimeout: const Duration(milliseconds: 100));
       final chunks = <String>[];
       Object? error;
       await coord.generate(1, 'q').forEach(chunks.add).catchError((e) {
@@ -264,4 +308,117 @@ void main() {
       expect(chunks, isNotEmpty);
     });
   });
+
+  group('GenerationCoordinator (la reserva del contexto sigue a la nativa)',
+      () {
+    test(
+        'el watchdog NO declara libre el contexto mientras la completion nativa '
+        'sigue viva', () async {
+      // Regresión: la versión anterior emitía onStateChange(false) al disparar
+      // el watchdog. Eso permitía que `releaseAllContexts` (presión de memoria /
+      // segundo plano) liberase un contexto de llama.cpp con una `completion`
+      // en curso → fallo nativo.
+      final hang = HangingEngine();
+      final states = <bool>[];
+      final coord = GenerationCoordinator(hang,
+          firstTokenTimeout: const Duration(milliseconds: 40),
+          contextReleaseTimeout: const Duration(seconds: 10),
+          onStateChange: (_, g) => states.add(g));
+      coord.generate(1, 'q').listen((_) {}, onError: (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      expect(states, [true],
+          reason: 'la nativa sigue corriendo: el contexto NO está libre');
+    });
+
+    test(
+        'tras un timeout, la consulta siguiente ESPERA a que la nativa aborte '
+        '(0 "Context is busy")', () async {
+      final engine = AbortableHangingEngine();
+      final coord = GenerationCoordinator(engine,
+          firstTokenTimeout: const Duration(milliseconds: 40),
+          contextReleaseTimeout: const Duration(seconds: 5));
+
+      // Consulta 1: se cuelga y muere en el watchdog.
+      Object? error1;
+      coord.generate(1, 'q1').listen((_) {}, onError: (e) => error1 = e);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(error1, isA<TimeoutException>());
+
+      // Consulta 2: debe arrancar limpia sobre el mismo contexto. Este motor
+      // vuelve a colgarse (así que también acabará en watchdog), pero lo que se
+      // comprueba aquí es OTRA cosa: que la llamada nativa se hizo y que NO
+      // rebotó con "Context is busy", que es lo que ocurría cuando el watchdog
+      // declaraba el contexto libre antes de tiempo.
+      Object? error2;
+      final chunks = <String>[];
+      coord.generate(1, 'q2').listen(chunks.add, onError: (e) => error2 = e);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      expect(engine.completeCalls, 2, reason: 'la segunda consulta sí arrancó');
+      expect('$error2', isNot(contains('busy')));
+      expect(error2, isA<TimeoutException>());
+    });
+
+    test(
+        'si la nativa nunca suelta el contexto, la espera está ACOTADA (la UI no '
+        'se cuelga)', () async {
+      final hang = HangingEngine(); // `stop()` no desbloquea nunca
+      final coord = GenerationCoordinator(hang,
+          firstTokenTimeout: const Duration(milliseconds: 40),
+          contextReleaseTimeout: const Duration(milliseconds: 80));
+
+      coord.generate(1, 'q1').listen((_) {}, onError: (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(hang.completeCalls, 1);
+
+      final sw = Stopwatch()..start();
+      coord.generate(1, 'q2').listen((_) {}, onError: (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      sw.stop();
+
+      // Arrancó la segunda pasada el tope, en vez de esperar indefinidamente.
+      expect(hang.completeCalls, 2);
+      expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(80));
+    });
+
+    test('el contexto se declara libre cuando la nativa termina de verdad',
+        () async {
+      final engine = AbortableHangingEngine();
+      final states = <bool>[];
+      final coord = GenerationCoordinator(engine,
+          firstTokenTimeout: const Duration(milliseconds: 40),
+          onStateChange: (_, g) => states.add(g));
+      coord.generate(1, 'q').listen((_) {}, onError: (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      // stop() abortó la nativa → su `finally` liberó la reserva.
+      expect(states, [true, false]);
+      expect(engine.stopCalls, greaterThanOrEqualTo(1));
+    });
+  });
+}
+
+/// Motor con un **prefill** lento (silencio inicial largo) seguido de una
+/// generación fluida. Modela el caso sano de gama baja: el primer token tarda,
+/// los siguientes no.
+class _SlowPrefillEngine implements InferenceEngine {
+  _SlowPrefillEngine({required this.prefill, required this.tokens});
+
+  final Duration prefill;
+  final int tokens;
+
+  @override
+  Future<String?> complete(double contextId, String prompt,
+      {void Function(String token)? onToken}) async {
+    await Future<void>.delayed(prefill); // evaluación del prompt
+    for (var i = 0; i < tokens; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      onToken?.call('t$i ');
+    }
+    return 'ok';
+  }
+
+  @override
+  Future<void> stop(double contextId) async {}
 }

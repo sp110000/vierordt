@@ -20,6 +20,7 @@ import 'services/intent_classifier.dart';
 import 'services/conversation_exporter.dart';
 import 'services/favorites_store.dart';
 import 'services/diagnostics.dart';
+import 'services/generation_trace.dart';
 
 /// Gestor de estado global de la aplicación.
 ///
@@ -76,6 +77,31 @@ class AppState extends ChangeNotifier {
 
   /// Suscripción al stream de texto de la IA para permitir cancelación inmediata.
   StreamSubscription<String>? _currentStreamSubscription;
+
+  /// ¿Se ha destruido ya este `AppState`?
+  ///
+  /// `init()` y `_migrateEmbeddingsInBackground()` se lanzan sin `await` desde
+  /// el `create` del provider, y la generación de una respuesta puede durar
+  /// minutos. Si el árbol de widgets se desmonta antes (el usuario cierra la
+  /// app, o un test termina), esas tareas siguen vivas y su `notifyListeners()`
+  /// lanza «A AppState was used after being disposed».
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    unawaited(_currentStreamSubscription?.cancel());
+    streamingText.dispose();
+    super.dispose();
+  }
+
+  /// Notificación segura: tras `dispose()` se ignora en vez de lanzar. Las
+  /// tareas en vuelo terminan solas sin tumbar nada.
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
 
   /// Inicializa los servicios base: Base de datos, RAG y Modelos Nativos.
   Future<void> init() async {
@@ -285,6 +311,11 @@ class AppState extends ChangeNotifier {
     isLoading = true;
     notifyListeners();
 
+    // Traza única para TODA la petición: RAG → prompt → carga de modelo →
+    // prefill → tokens. Una sola línea de tiempo (`[GEN#n]`) evita tener que
+    // correlacionar marcas de reloj de logs distintos al diagnosticar.
+    final trace = GenerationTrace.start();
+
     try {
       const uuid = Uuid();
 
@@ -322,8 +353,17 @@ class AppState extends ChangeNotifier {
       _log.info('[PIPE] sendMessage query="$text" intent="$currentIntent"');
 
       // 2. RAG filtrado por categoría/intención
+      trace.phase('rag.inicio', data: {
+        'intent': currentIntent,
+        'onnx': RagService.instance.isOnnxActive,
+        'rssMb': currentRssMb(),
+      });
       final ragChunks = await RagService.instance
           .retrieve(text, topK: 3, category: currentIntent);
+      trace.phase('rag.fin', data: {
+        'chunks': ragChunks.length,
+        'chars': ragChunks.fold<int>(0, (a, c) => a + c.content.length),
+      });
 
       // DEBUG: Ver qué está recuperando el RAG
       _log.info(
@@ -377,6 +417,7 @@ class AppState extends ChangeNotifier {
         userMessage: text,
         ragContext: ragChunks,
         intent: currentIntent!,
+        trace: trace,
       );
 
       String accumulated = '';
@@ -399,6 +440,10 @@ class AppState extends ChangeNotifier {
           }
         },
         onDone: () async {
+          trace.phase('ui.done', data: {
+            'chars': accumulated.length,
+            'bus': ModelManager.instance.tokenBusStats,
+          });
           try {
             final idx = activeMessages.indexWhere((m) => m.id == aiMsgId);
             if (idx != -1) {
@@ -425,6 +470,13 @@ class AppState extends ChangeNotifier {
         },
         onError: (error, stackTrace) {
           _log.severe('Error en el stream de generación', error, stackTrace);
+          // Los contadores del bus deciden de qué lado está el fallo: si el bus
+          // vio eventos pero ninguno tenía destinatario, el motor nativo SÍ
+          // emitía y el problema es de enrutado, no del modelo.
+          trace.phase('ui.error', data: {
+            'chars': accumulated.length,
+            'bus': ModelManager.instance.tokenBusStats,
+          });
           try {
             final idx = activeMessages.indexWhere((m) => m.id == aiMsgId);
             if (idx != -1) {
@@ -442,6 +494,7 @@ class AppState extends ChangeNotifier {
       );
     } catch (e, stackTrace) {
       _log.severe('Error general en sendMessage', e, stackTrace);
+      trace.end('sendMessage.error', data: {'error': e.runtimeType});
       _cleanupGenerationState();
     }
   }

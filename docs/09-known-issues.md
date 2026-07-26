@@ -6,11 +6,16 @@
 
 ## Estado de correcciones (rama de trabajo)
 
-> Aplicadas en la rama del PR #1. **Verificación ejecutada** (Flutter 3.38.10 /
-> Dart 3.10.9): `flutter analyze` → **0 issues fuera de `*.g.dart`**;
-> `dart test` (todo salvo `widget_test.dart`) → **87/87 en verde**.
-> `test/widget_test.dart` **no compila** por **F22** (`database.g.dart` obsoleto),
-> no por el gate nativo de sqlite3.
+> **Verificación ejecutada** (Flutter 3.38.0 / Dart 3.10.0, sesión del informe
+> `docs/14-informe-timeout-generacion.md`): `flutter analyze` → **No issues
+> found!** (0 issues, *incluidos* los `*.g.dart`, tras regenerar drift);
+> `flutter test` → **117 en verde**, 4 fallos acotados y diagnosticados (**T8**).
+> `test/widget_test.dart` **ya compila** (F22 resuelto) y sus tests V1/V4/V5/V8
+> pasan.
+>
+> ⚠️ **No se ejecutó en dispositivo Android**: no hay Samsung A24 en el entorno.
+> Lo que depende de medir el teléfono está marcado **[requiere dispositivo]** y
+> el protocolo para obtenerlo está en `docs/14` §6.2.
 >
 > ⚠️ **Cómo contar issues correctamente:** el formato de `flutter analyze` es
 > `severidad • mensaje • archivo • regla`, así que el patrón `'• (error|warning|info) •'`
@@ -19,6 +24,14 @@
 
 | ID | Estado | Commit |
 |----|--------|--------|
+| **T1** | ✅ Corregido y **verificado por ejecución** (suscripción por generación al `EventChannel` → cero tokens permanentes; `TokenBus` único + 8 tests, incluida la reproducción del fallo) | (esta rama) |
+| **T2** | ✅ Corregido y **verificado por ejecución** (la reserva del contexto sigue a la llamada nativa, no al cierre del stream) | (esta rama) |
+| **T3** | ✅ Corregido y **verificado por ejecución** (presupuestos separados de prefill e inactividad; mensajes de error veraces) | (esta rama) |
+| **T4** | ⏳ **Documentado, parche listo, NO aplicado** (fuga de referencias locales JNI en `fllama`; ver `third_party/fllama/0001-jni-local-ref-overflow.patch`) | — |
+| F9 | ✅ **Cerrado**: el motor nativo **sí** emite token a token (`jni.cpp:409-414`); el fallo estaba en el enrutado en Dart (T1) | (esta rama) |
+| F22 | ✅ Corregido y **verificado por ejecución** (`build_runner`; `flutter analyze` → **No issues found!**, 0 issues incluidos los `*.g.dart`) | (esta rama) |
+| BD doble | ✅ Corregido (`DatabaseService.initialize()` idempotente: evitaba abrir dos `AppDatabase` sobre el mismo fichero con PHI) | (esta rama) |
+| AppState post-dispose | ✅ Corregido (`notifyListeners()` se ignora tras `dispose()`) | (esta rama) |
 | F1 | ✅ Corregido y **verificado a nivel SQL** (rowid entero + JOIN + migración v2) | (esta rama) |
 | F2 | ✅ Corregido (descarga reanudable + checksum + URLs configurables; **tests en verde**) | (esta rama) |
 | F6 / F17 | ✅ Corregido (tokenizer SentencePiece/Unigram real; **validado idéntico a la referencia**, 140/140) | (esta rama) |
@@ -43,7 +56,15 @@
 
 | ID | Problema | Categoría | Prioridad | Confianza |
 |----|----------|-----------|-----------|:---:|
-| F22 | `database.g.dart` obsoleto (drift): no compila desde clon limpio | Confirmado por ejecución | 🔴 Crítica | 10/10 |
+| T4 | Fuga de referencias locales JNI en `fllama` con streaming → **abort del proceso** hacia el token ~128 | Confirmado por lectura (nativo) | 🔴 Crítica | 9/10 |
+| T1 | Suscripción por generación al `EventChannel` → cero tokens de forma permanente | ✅ Resuelto y **reproducido** (`test/token_bus_test.dart`) | 🔴 Crítica | 10/10 |
+| T2 | El watchdog declaraba libre un contexto con inferencia nativa viva | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
+| T3 | Watchdog único: confunde prefill lento con cuelgue y miente en el mensaje | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
+| T5 | `history` se calcula y se descarta: la app **no tiene memoria conversacional** | Confirmado por lectura (`llm_engine.dart:50`) | 🟠 Alta | 10/10 |
+| T6 | `OnnxEmbedder.encode` materializa ~49k dobles en el isolate de UI por llamada | Confirmado por lectura (`onnx_embedder.dart:150-179`) | 🟠 Alta | 8/10 |
+| T7 | `isDownloaded` valida por tamaño mínimo, no por cabecera GGUF: un modelo de 4 GB pasa | Confirmado por lectura (`model_manager.dart:302`) | 🟡 Media | 9/10 |
+| T8 | 4 tests de widget en rojo: `pumpAndSettle` no ejecuta la E/S real de SQLite (V2/V3/V7) y expectativa obsoleta de UI (V6) | Confirmado por ejecución | 🟡 Media | 9/10 |
+| F22 | `database.g.dart` obsoleto (drift): no compila desde clon limpio | ✅ Resuelto y verificado (`build_runner`; analyze en 0) | 🔴 Crítica | 10/10 |
 | F21 | Siembra de conocimiento no atómica → partial write permanente | Confirmado por ejecución | 🟠 Alta | 8/10 |
 | F20 | `OnnxEmbedder.encode` filtra `OrtRunOptions`/tensores nativos | ✅ Resuelto (try/finally, `onnx_embedder.dart:183-191`) | 🟠 Alta | 8/10 |
 | F18 | `searchFts` pasa texto sin sanitizar a `MATCH` (crash con `?`, `:`, `*`…) | Confirmado por ejecución | 🔴 Crítica | 9/10 |
@@ -55,7 +76,7 @@
 | F5 | Embeddings 46-dim (semilla) vs 384-dim (ONNX) | Confirmado por lectura (latente) | 🟠 Alta | 7/10 |
 | F14 | `migrateEmbeddings` nunca se invoca | ✅ Resuelto (invocado en `app_state.dart:95,114`) | 🟠 Alta | 9/10 |
 | F7 | `path` de PDFs no se persiste (`path=''`) | Confirmado por lectura | 🟡 Media | 8/10 |
-| F9 | `generateStream` no emite token a token | Muy probable (requiere ejecución) | 🟡 Media | 6/10 |
+| F9 | `generateStream` no emite token a token | ✅ **Cerrado**: hipótesis falsa; el nativo sí emite, el fallo era el enrutado (T1) | 🟡 Media | 10/10 |
 | F15 | `AuditLogs` con PHI sin cifrar | Confirmado por lectura | 🟡 Media | 9/10 |
 | F8 | Descuadre del contador de mensajes | Confirmado por lectura | 🟢 Baja | 6/10 |
 | F4 | `'IV'`/`'IM'` en mayúsculas nunca casan (TF-IDF) | ✅ Resuelto/obsoleto (TF-IDF de vocab fijo retirado) | 🟢 Baja | 9/10 |
@@ -197,6 +218,22 @@ segundo plano al activar el motor semántico ONNX. Re-indexa los embeddings lega
 `createDocument(fileName)` usa `path=''`; el PDF nunca se copia. No es un crash: los chunks viven en la DB y el borrado físico simplemente no aplica.
 - **Archivos:** `app_state.dart:98`, `database_service.dart:283,167-175`.
 
+### ✅ F9 · `generateStream` no es token a token — *CERRADO (resuelto: era T1)*
+
+**Resolución.** La hipótesis de partida («`fllama.completion` es one-shot») es
+**falsa**: `jni.cpp:409-414` invoca `onPartialCompletion` **por token** dentro del
+bucle de generación y `LlamaContext.kt:31-37` lo reenvía al `EventChannel` cuando
+`emit_realtime_completion` es `true`, que es lo que la app envía
+(`model_manager.dart:718`). El motor nativo **sí** emite token a token.
+
+Lo que fallaba era el **enrutado en el lado Dart** (hallazgo **T1**): la
+suscripción por generación al `EventChannel` hacía que el `cancel` tardío de una
+generación desmontase el manejador —global por nombre de canal— de la siguiente.
+Corregido con `TokenBus`; ver `docs/14-informe-timeout-generacion.md` §3.1 y
+`test/token_bus_test.dart`.
+
+<details><summary>Análisis histórico (previo al cierre)</summary>
+
 ### 🟡 F9 · `generateStream` no es token a token — *Muy probable (requiere ejecución) · sigue pendiente*
 `fllama.completion` devuelve el texto completo; el "stream" emite un único chunk.
 - **Archivos:** `model_manager.dart:402-417`.
@@ -222,6 +259,8 @@ segundo plano al activar el motor semántico ONNX. Re-indexa los embeddings lega
   incrementalmente (o que los logs revelen otra causa: p. ej. paginación de memoria si
   el modelo es demasiado pesado para el A24, que sería un one-shot nativo real sin
   tokens).
+
+</details>
 
 ### 🟡 F15 · PHI sin cifrar — *Confirmado por lectura*
 `AuditLogs` guarda consulta y respuesta clínicas en SQLite sin cifrado.

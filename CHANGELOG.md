@@ -7,7 +7,81 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Corregido
+- **`TimeoutException` en la generación — causa raíz encontrada y corregida.**
+  El error *"La generación superó el tiempo de espera sin producir tokens"* no
+  era un fallo único sino tres defectos en la ruta de generación. Informe
+  completo con evidencia en **`docs/14-informe-timeout-generacion.md`**.
+  - **Suscripción al `EventChannel` por generación (causa del fallo permanente).**
+    En Flutter, `EventChannel.receiveBroadcastStream()` instala el manejador
+    **global del canal** al suscribirse y lo pone a `null` al cancelar, **sin
+    comprobar quién lo instaló**. Como la `completion` nativa sigue viva después
+    de que el watchdog cierre el stream de Dart, su `cancel` tardío desmontaba el
+    de la generación siguiente y anulaba el `eventSink` nativo
+    (`FllamaPlugin.kt:157-159`): la consulta siguiente recibía **cero tokens** y
+    moría en el watchdog, y como cada fallo dejaba otra suscripción solapada, la
+    app quedaba **inservible hasta reiniciarla**. Nuevo `TokenBus`
+    (`lib/services/token_bus.dart`): una **única** suscripción de por vida,
+    demultiplexada por `contextId`; registrar/desregistrar es contabilidad en
+    Dart y no toca el canal de plataforma. Reproducido y verificado en
+    `test/token_bus_test.dart` con un doble fiel a la semántica real del
+    `EventChannel`.
+  - **La reserva del contexto ahora sigue a la llamada nativa.** El watchdog
+    eliminaba la reserva y emitía `onStateChange(false)` con la `completion`
+    nativa todavía viva: la consulta siguiente arrancaba sobre un contexto
+    ocupado (`Context is busy`, `FLlama.kt:243-244`) y `releaseAllContexts`
+    (segundo plano / presión de memoria) podía liberar un contexto en uso. Se
+    separan "stream cerrado" (la UI se recupera) de "contexto nativo libre"
+    (solo lo declara el `finally` de la llamada nativa), con un tope de espera
+    para que un cuelgue irrecuperable no bloquee la UI.
+  - **Dos presupuestos en vez de uno.** Un único watchdog de 120 s armado
+    **antes** de la llamada nativa mezclaba el *prefill* —que en gama baja es
+    legítimamente lento: el primer token no llega hasta evaluar el prompt entero,
+    `fllama.hpp:363-385`— con el silencio entre tokens, y siempre culpaba al
+    modelo de ser "demasiado pesado". Ahora `firstTokenTimeout` (180 s) y
+    `interTokenTimeout` (45 s) son independientes, y los mensajes de error dicen
+    lo que realmente pasó (cuántos tokens llegaron, qué revisar).
+- **`DatabaseService.initialize()` es idempotente.** Una segunda llamada
+  construía **otro `AppDatabase` sobre el mismo fichero** —riesgo de corrupción
+  documentado por drift, sobre una base que contiene información clínica (PHI)—
+  antes de lanzar `LateInitializationError` dentro del `FutureProvider` de
+  `main.dart`, dejando la app sin arrancar.
+- **`AppState` usado después de `dispose()`.** `init()` y la migración de
+  embeddings se lanzan sin `await`, y una generación puede durar minutos: si el
+  árbol de widgets se desmontaba antes, su `notifyListeners()` lanzaba. Ahora se
+  ignora tras `dispose()`, se cancela la suscripción y se libera `streamingText`.
+- **F22 · el repositorio no compilaba desde un clon limpio.** `database.g.dart`
+  estaba desfasado respecto a drift: 295 errores de `flutter analyze`.
+  Regenerado con `build_runner`; `flutter analyze` → **No issues found!** (0
+  issues, *incluidos* los `*.g.dart`).
+- **`test/widget_test.dart` no podía abrir la base de datos:** `path_provider` no
+  tiene implementación en el entorno de test (`MissingPluginException`). Se
+  simula su `MethodChannel` contra un directorio temporal. Además,
+  `find.byType(ElevatedButton)` no encontraba los botones creados con
+  `ElevatedButton.icon` (Flutter construye una subclase privada y `byType`
+  compara el tipo **exacto**).
+
 ### Añadido
+- **Traza de generación `[GEN]` (`lib/services/generation_trace.dart`):**
+  instrumentación estructurada de una petición completa —RAG, carga de modelo,
+  tamaño del prompt, llamada nativa, **tiempo hasta el primer token (prefill)**,
+  tokens/s, cancelaciones, `stop`, contadores del bus de tokens y RSS— con un id
+  correlativo por generación (`[GEN#7] first-token t=48231ms …`) para poder
+  aislar una consulta con un solo `grep`. Los **tokens/s excluyen el prefill** a
+  propósito: incluirlo hace parecer roto un motor sano.
+  - **La traza sobrevive en release.** `Logger.root.level` era `Level.WARNING` en
+    release, lo que descartaba en silencio **toda** la instrumentación existente
+    (`[PIPE]`, `[MODEL]`, `[MEMORY]` son `info`): los diagnósticos solo existían
+    en debug, justo el modo en el que el modelo se carga desde almacenamiento
+    externo y los tiempos no son representativos. Ahora se filtra por logger.
+- **`third_party/fllama/0001-jni-local-ref-overflow.patch`:** diagnóstico y
+  parche de una **fuga de referencias locales JNI en `fllama` 0.0.1** que
+  **aborta el proceso** hacia el token ~128 cuando el streaming está activo
+  (`local reference table overflow (max=512)`; ~4 referencias fugadas por token
+  en `jni.cpp`, que no retorna hasta acabar la generación). Explica los "Lost
+  connection to device" que se habían atribuido a presión de memoria.
+  **No aplicado**: exige vendorizar el plugin y recompilar el nativo con el NDK,
+  y no es verificable sin dispositivo.
 - **`docs/12-analisis-smhea.md` · análisis de la propuesta SMHEA:** informe técnico
   que analiza, evalúa la viabilidad y compara con la arquitectura actual la propuesta
   **SMHEA** (Qwen3 4B/8B + LoRA-especialistas con router causal + motor fisiológico

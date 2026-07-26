@@ -19,6 +19,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
   - `docs/10-roadmap.md` · prioridades
   - `docs/11-development-rules.md` · convenciones y plantillas
   - `docs/12-analisis-smhea.md` · análisis/comparativa de la propuesta SMHEA y hoja de ruta por gamas
+  - `docs/14-informe-timeout-generacion.md` · **investigación del `TimeoutException` de generación**: mapa del pipeline extremo a extremo, causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción en dispositivo, auditoría técnica y arquitectura de próxima generación
 
 ## Reglas de comportamiento
 
@@ -59,9 +60,29 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
 - Añade o actualiza pruebas para lógica pura (tokenizer, chunking, RRF, descargas). Los tests están en `test/`. La lógica sin Flutter corre con `dart test` (p. ej. `unigram_tokenizer_test.dart`, `model_downloader_test.dart`); `flutter test` (widgets/DB) requiere que el backend nativo de `sqlite3` se pueda construir.
 - No introduzcas `assert` para controlar flujo de runtime (ver `docs/09` F3).
 
+### Diagnosticar un fallo de generación
+
+La ruta de generación está instrumentada con una traza estructurada por
+petición. Para aislar una consulta basta un `grep`:
+
+```bash
+adb logcat | grep -E "GEN|MODEL|MEMORY|local reference"
+# [GEN#7] first-token t=48231ms prefillMs=48231   ← tiempo hasta el primer token
+# [GEN#7] done t=91004ms tokens=387 tokPerSec=9.05  ← tokens/s SIN contar el prefill
+```
+
+Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
+- **el primer token no llega hasta evaluar el prompt entero** (`fllama.hpp:363-385`),
+  así que `prefillMs` mide el prefill, no un cuelgue;
+- el volcado `bus=…` dice si el motor nativo emitía: `sinSink>0` con la
+  generación muerta significa problema de **enrutado**, no de modelo;
+- mide en **release**: en debug el modelo se carga desde almacenamiento externo
+  (FUSE) y los tiempos no son representativos.
+
 ### Estado de las correcciones (Fase 1 cerrada)
 - Resueltos y verificados: **F1** (FTS5 `rowid` — verificado a nivel SQL), **F2** (descarga reanudable + checksum — tests en verde), **F3**, **F6/F17** (tokenizer SentencePiece/Unigram — paridad 140/140 con la referencia), **F10**, **F11**. El proyecto pasa `flutter analyze` con **0 issues**.
-- Pendiente de ejecución: **F9** (el "streaming" nativo de `fllama` es one-shot). No afirmes que está resuelto sin una verificación real; si no puedes ejecutar, indícalo.
+- **F9 cerrado:** la hipótesis de que el streaming de `fllama` era one-shot es **falsa**. El nativo emite token a token (`jni.cpp:409-414`); el fallo estaba en el enrutado en Dart (**T1**, ver `docs/14`).
+- **Pendiente y crítico: T4** — fuga de referencias locales JNI en `fllama` que **aborta el proceso** hacia el token ~128 con el streaming activo. Parche listo y **no aplicado** en `third_party/fllama/`: exige vendorizar el plugin y recompilar el nativo.
 - Fuente de verdad del estado: `CHANGELOG.md` y la tabla en `docs/09-known-issues.md`.
 
 ## Comandos útiles

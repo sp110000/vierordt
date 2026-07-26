@@ -1,0 +1,105 @@
+Fuga de referencias locales JNI en el streaming token a token de fllama 0.0.1
+=============================================================================
+
+Afecta a: fllama 0.0.1 · android/src/main/jni.cpp · startCompletion()
+Se manifiesta solo con `emit_realtime_completion = true` (lo que Vierordt
+activa para tener streaming real; ver `model_manager.dart`, `_FllamaEngine`).
+
+SÍNTOMA
+-------
+La app **aborta el proceso** (SIGABRT) a mitad de una respuesta larga. En
+`adb logcat`:
+
+    JNI ERROR (app bug): local reference table overflow (max=512)
+    art::JavaVMExt::JniAbort(...)
+
+En el escritorio se ve como `Lost connection to device`, que es fácil de
+confundir con un OOM por presión de memoria (así se catalogó al principio en
+`docs/09-known-issues.md`).
+
+CAUSA (confirmada por lectura del código)
+-----------------------------------------
+El bucle de generación de `startCompletion` (jni.cpp:354-414) crea referencias
+locales JNI **por cada token emitido** y no las libera. `startCompletion` es una
+única llamada nativa que no retorna hasta que termina la generación completa, y
+las referencias locales solo se liberan al retornar del método nativo, así que
+se acumulan todas:
+
+  * `futils::createMap(env)`            → utils.h:229 `FindClass` (jclass) + el
+                                          `HashMap` devuelto        → 2 refs
+  * `futils::putString(env, ...)`       → utils.h:56  `FindClass` (jclass)
+                                          (las dos jstring sí se borran) → 1 ref
+  * `env->GetObjectClass(callback)`     → jni.cpp:410 (jclass)        → 1 ref
+
+≈ **4 referencias locales por token**. El límite de la tabla de referencias
+locales de ART es **512**, de modo que el desbordamiento llega en torno al token
+**~128**. Con `nPredict = 512` (el tope de Vierordt) cualquier respuesta clínica
+de longitud normal cruza ese umbral.
+
+Con `n_probs > 0` la fuga es mucho peor (`tokenProbsToMap` crea un mapa por
+token y por candidato), pero Vierordt no usa `nProbs`.
+
+CORRECCIÓN
+----------
+Un **marco de referencias locales por token** (`PushLocalFrame`/`PopLocalFrame`).
+Es la solución idiomática en JNI para bucles largos: acota el consumo a lo que
+usa una iteración, sin tener que rastrear cada referencia a mano.
+
+--- a/android/src/main/jni.cpp
++++ b/android/src/main/jni.cpp
+@@ -378,6 +378,16 @@
+         if (
+                 stop_pos == std::string::npos ||
+                 // Send rest of the text if we are at the end of the generation
+                 (!llama->has_next_token && !is_stop_full && stop_pos > 0)
+                 ) {
++            // Las referencias locales JNI creadas aquí (el HashMap del token, la
++            // jclass de FllamaData, la jclass del callback…) NO se liberan hasta
++            // que startCompletion retorna, y esta funcion no retorna hasta que
++            // acaba la generacion COMPLETA. Sin un marco por iteracion se
++            // acumulan ~4 referencias por token y la tabla de referencias
++            // locales de ART (max=512) desborda hacia el token ~128, lo que
++            // ABORTA el proceso. Un marco local por token acota el consumo.
++            if (env->PushLocalFrame(32) != 0) {
++                break; // sin memoria para el marco: se corta la generacion
++            }
+             const std::string to_send = llama->generated_text.substr(pos, std::string::npos);
+ 
+             sent_count += to_send.size();
+@@ -409,6 +419,7 @@
+             if(completion_callback!=nullptr){
+                 jclass cb_class = env->GetObjectClass(completion_callback);
+                 jmethodID onPartialCompletion = env->GetMethodID(cb_class, "onPartialCompletion",
+                                                                  "(Ljava/util/HashMap;)V");
+                 env->CallVoidMethod(completion_callback, onPartialCompletion, tokenResult);
+             }
++            env->PopLocalFrame(nullptr);
+         }
+     }
+
+CÓMO APLICARLO
+--------------
+`jni.cpp` vive dentro del paquete de pub, así que no se puede parchear desde la
+app: hay que **vendorizar** el plugin.
+
+    1. git clone / copiar fllama 0.0.1 en third_party/fllama/src/
+    2. aplicar este parche sobre android/src/main/jni.cpp
+    3. en pubspec.yaml sustituir  `fllama: ^0.0.1`  por
+           fllama:
+             path: third_party/fllama/src
+    4. flutter clean && flutter pub get && flutter build apk
+       (recompila la parte nativa: requiere NDK 28.0.12433566, tarda)
+
+VERIFICACIÓN EN DISPOSITIVO
+---------------------------
+Antes: `adb logcat | grep -i "local reference"` muestra el abort en una respuesta
+que pase de ~128 tokens.
+Después: la misma consulta llega a `nPredict = 512` sin abortar, y la traza de
+generación cierra con `[GEN#n] done ... tokens=N`.
+
+ESTADO: **NO aplicado**. Cambia el sistema de compilación (build nativo con NDK)
+y no se puede verificar sin dispositivo, así que la decisión queda en manos del
+responsable del producto. Mientras no se aplique, el riesgo se limita acotando
+`_maxResponseTokens` en `_FllamaEngine` por debajo del umbral de desbordamiento,
+lo que **recorta respuestas** y no se ha hecho por no degradar la utilidad
+clínica de forma silenciosa.

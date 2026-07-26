@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'services/database_service.dart';
 import 'services/diagnostics.dart';
+import 'services/generation_trace.dart';
 import 'services/model_manager.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
@@ -107,14 +108,33 @@ class _DiagnosticsObserver with WidgetsBindingObserver {
 }
 
 /// Configura la salida de logs. En debug muestra todo (incluido el trazado
-/// `[PIPE]` del pipeline de IA); en release solo avisos y errores.
+/// `[PIPE]` del pipeline de IA); en release, solo avisos y errores **más la
+/// traza de generación**.
+///
+/// ⚠️ El nivel raíz en release era `Level.WARNING`, lo que descartaba en
+/// silencio **toda** la instrumentación del pipeline (todos los `_log.info`,
+/// incluidos `[PIPE]`, `[MODEL]` y `[MEMORY]`). Es decir: los diagnósticos solo
+/// existían en debug, justo el modo en el que el modelo se carga desde
+/// almacenamiento externo y los tiempos no son representativos. Para poder
+/// diagnosticar un fallo de generación sobre una build real, el nivel raíz se
+/// baja a `INFO` y se filtra por logger: la traza `[GEN]` siempre pasa; el resto
+/// del ruido `info` se descarta en release.
 void _setupLogging() {
-  Logger.root.level = kDebugMode ? Level.ALL : Level.WARNING;
+  // El nivel raíz debe dejar pasar los `info` para que el filtro por logger
+  // pueda decidir; el recorte real se hace abajo.
+  Logger.root.level = Level.INFO;
   Logger.root.onRecord.listen((record) {
+    final isTrace = record.loggerName == kGenerationTraceLoggerName;
+    // En release solo se emiten la traza de generación y los avisos/errores.
+    if (!kDebugMode && !isTrace && record.level < Level.WARNING) return;
     final err = record.error != null ? ' | ${record.error}' : '';
     debugPrint('[${record.level.name}] ${record.loggerName}: '
         '${record.message}$err');
   });
+
+  // Conecta la traza estructurada de generación con el sistema de logs.
+  final traceLog = Logger(kGenerationTraceLoggerName);
+  GenerationTrace.sink = traceLog.info;
 }
 
 class VierordtApp extends StatelessWidget {

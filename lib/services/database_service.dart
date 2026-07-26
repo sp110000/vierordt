@@ -23,7 +23,22 @@ class DatabaseService {
 
   late final drift.AppDatabase _db;
 
-  Future<void> initialize() async {
+  /// Inicialización en curso o terminada. Hace [initialize] **idempotente**.
+  ///
+  /// Sin esto, una segunda llamada construía un `AppDatabase` **nuevo sobre el
+  /// mismo fichero** antes de fallar al reasignar el `late final`. Drift avisa
+  /// de ello por un motivo serio: dos instancias sobre el mismo ejecutor
+  /// producen condiciones de carrera que pueden **corromper la base de datos**,
+  /// que aquí contiene información clínica (PHI). Además, la reasignación
+  /// lanzaba `LateInitializationError` dentro del `FutureProvider` de
+  /// `main.dart`, dejando la app sin arrancar.
+  Future<void>? _initialization;
+
+  /// Abre la base de datos y siembra el conocimiento médico si hace falta.
+  /// Llamarla varias veces es seguro: devuelve siempre la misma inicialización.
+  Future<void> initialize() => _initialization ??= _initializeOnce();
+
+  Future<void> _initializeOnce() async {
     _db = drift.AppDatabase();
     // Comprobar si el conocimiento semilla ya existe para evitar duplicados.
     final countExp = _db.documents.id.count();
@@ -270,7 +285,8 @@ class DatabaseService {
   Future<List<KnowledgeChunk>> searchRelevantChunks(String query,
       {int topK = 3, String? category}) async {
     final rankedIds = await _db.knowledgeDao.searchFts(query);
-    _log.info('[PIPE] searchRelevantChunks: BM25 candidatos=${rankedIds.length}');
+    _log.info(
+        '[PIPE] searchRelevantChunks: BM25 candidatos=${rankedIds.length}');
     if (rankedIds.isEmpty) return [];
 
     final topIds = rankedIds.take(topK * 5).toList();
@@ -281,7 +297,8 @@ class DatabaseService {
 
     // Reordenar por el ranking BM25 de FTS5 y limitar a topK.
     final result = orderByIds(chunks, topIds, (c) => c.id).take(topK).toList();
-    _log.info('[PIPE] searchRelevantChunks -> ${result.length} chunk(s) por BM25');
+    _log.info(
+        '[PIPE] searchRelevantChunks -> ${result.length} chunk(s) por BM25');
     return result;
   }
 
