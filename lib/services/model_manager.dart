@@ -14,6 +14,7 @@ import 'package:fllama/fllama.dart';
 import 'model_downloader.dart';
 import 'generation_coordinator.dart';
 import 'diagnostics.dart';
+import 'stream_event_util.dart';
 
 // TAREA 4a: Registro de modelos
 enum ModelId { general, diagnostico, tratamiento, protocolo }
@@ -649,30 +650,26 @@ class _FllamaEngine implements InferenceEngine {
     StreamSubscription<Map<Object?, dynamic>>? sub;
 
     if (onToken != null) {
-      var loggedMismatch = false;
       sub = Fllama.instance()?.onTokenStream?.listen((event) {
-        if (event['function'] != 'completion') return;
-        // El `contextId` del evento puede llegar como int o como double; se
-        // compara **numéricamente** (igual que `_modelIdForContext`) para que un
-        // "12345.0" del evento no deje de casar con un id entero. La comparación
-        // por string anterior podía fallar ese caso, dejando el streaming sin
-        // fluir: caía a modo one-shot y el watchdog de inactividad abortaba la
-        // generación "sin producir tokens" (F9).
-        final evCtx = (event['contextId'] as num?)?.toDouble();
-        if (evCtx != contextId) {
-          if (!loggedMismatch) {
-            loggedMismatch = true;
-            _log.fine('[STREAM] evento completion con contextId='
-                '${event['contextId']} (${event['contextId'].runtimeType}); '
-                'esperado=$contextId. Si nunca casa, el streaming no fluye.');
+        // Un fallo aquí dejaría el streaming mudo y la generación acabaría en
+        // `TimeoutException` "sin producir tokens" sin ninguna pista del motivo.
+        // Se registra en vez de propagarse en silencio.
+        try {
+          if (event['function'] != 'completion') return;
+          if (!eventMatchesContext(event['contextId'], contextId)) {
+            return; // otro contexto
           }
-          return; // otro contexto
+          final result = event['result'];
+          if (result is Map) {
+            final token = result['token'];
+            if (token is String && token.isNotEmpty) onToken(token);
+          }
+        } catch (e, st) {
+          _log.severe('[STREAM] Error procesando el evento de token '
+              '(el streaming quedaría mudo)', e, st);
         }
-        final result = event['result'];
-        if (result is Map) {
-          final token = result['token'];
-          if (token is String && token.isNotEmpty) onToken(token);
-        }
+      }, onError: (Object e, StackTrace st) {
+        _log.severe('[STREAM] Error en onTokenStream', e, st);
       });
     }
 

@@ -260,7 +260,26 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   total ≈ 1050 tokens, prefill manejable sin GPU. Cambio mínimo y localizado; la lista
   de "Fuentes" no cambia (los documentos siguen citándose). Relacionado con **F9** y
   con el objetivo de cobertura multi-gama (ver `docs/10`).
-- **Streaming nativo: filtro de `contextId` por valor numérico (diagnóstico de
+- **REGRESIÓN PROPIA CORREGIDA · el filtro de `contextId` numérico dejaba el
+  streaming mudo (causa del `TimeoutException` "sin producir tokens").** El cambio
+  anterior de esta misma lista (filtrar los eventos comparando `contextId`
+  **numéricamente**) era **incorrecto** y provocaba el fallo que pretendía arreglar.
+  Verificado ahora sobre el **código fuente de `fllama` 0.0.1**: el id del contexto es
+  un **entero** (`LlamaContext.kt:9`, `private val id: Int`) y el evento lo transporta
+  como **String** (`LlamaContext.kt:22`, `event["contextId"] = id.toString()`).
+  Castearlo con `as num?` lanza **`TypeError` dentro del listener** en **cada** evento →
+  `onToken` no se invoca **nunca** → cero tokens → el watchdog aborta a los 120 s con
+  `TimeoutException`. La comparación **en forma de texto original era la correcta** y se
+  restaura.
+  - **Endurecido:** el listener envuelve el procesado en `try/catch` y añade `onError`,
+    ambos con log `severe`. Un fallo ahí ya no puede volver a dejar el streaming mudo
+    sin dejar rastro — que fue lo que hizo tan difícil de ver este error.
+  - **Test de regresión:** la lógica se aísla en `lib/services/stream_event_util.dart`
+    (`eventMatchesContext`, Dart puro) y se cubre en
+    `test/stream_context_match_test.dart` (5 casos, incluido el formato **real** del
+    nativo y la no-propagación de `TypeError`). Suite: **92/92**.
+  - Relacionado con **F9**.
+- ~~**Streaming nativo: filtro de `contextId` por valor numérico (diagnóstico de**~~ *(revertido: introducía la regresión de arriba)*
   `TimeoutException` en dispositivo):** en el A24, una consulta con Qwen2.5 1.5B
   (~1.1 GB) devolvía `TimeoutException` a los 120 s "sin producir tokens". El
   watchdog de `GenerationCoordinator` se reinicia con cada token, así que saltar
