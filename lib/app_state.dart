@@ -67,7 +67,8 @@ class AppState extends ChangeNotifier {
   /// Intención detectada para la consulta actual, visible para la UI.
   String? currentIntent;
 
-  /// Indica si el modelo Phi-3 (GGUF) se cargó correctamente en el dispositivo.
+  /// Indica si el modelo GGUF nativo (Qwen2.5 1.5B) se cargó correctamente en el
+  /// dispositivo.
   bool nativeModelAvailable = false;
 
   /// Variable de control para tests unitarios.

@@ -95,6 +95,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   backend de la BD; no se aplica a ciegas para no arriesgar dejar la BD sin abrir).
 
 ### Cambiado
+- **Motor general → Qwen2.5-1.5B-Instruct (Fase 6 · modelo apto para gama media):**
+  el modelo por defecto pasa de **Phi-3 Mini (3.8B)** a **Qwen2.5-1.5B-Instruct**
+  (~1 GB en Q4_K_M). Motivo: Phi-3 era demasiado pesado para gama media (Samsung
+  A24) —con `useMlock=true` daba OOM y sin él paginaba y se colgaba (la causa raíz
+  tras el watchdog)—; Qwen2.5 1.5B corre con holgura y mantiene buen español
+  clínico. **Cambio coordinado de tres piezas** (un modelo nuevo no es solo
+  cambiar el GGUF): (1) **plantilla de chat** a **ChatML** de Qwen
+  (`<|im_start|>{rol}\n…<|im_end|>`), no `<|end|>` de Phi-3; con la plantilla
+  incorrecta el modelo no reconoce los límites de turno y divaga; (2) **secuencias
+  de parada** a `<|im_end|>` / `<|endoftext|>` / `<|im_start|>`; (3) **config del
+  modelo** (URL de referencia al repo oficial de Qwen, `displayName`). El uso
+  primario sigue siendo **sideload** de `general.gguf` (cualquier cuantización);
+  `estimatedSizeMb` se mantiene bajo como suelo anti-truncado. `nCtx=2048` y
+  `useMlock=false` se conservan (holgura de sobra con 1.5B). `flutter analyze`
+  limpio; tests puros 34/34.
+  > ⚠️ Validar en el Samsung A24: calidad de respuesta en español clínico,
+  > ausencia de divagación (plantilla correcta) y fluidez (modelo ligero).
 - **Streaming de grano fino: fin de la "tormenta de reconstrucciones" (Fase 4E ·
   rendimiento):** durante la generación se llamaba a `notifyListeners()` **por
   cada token**, lo que reconstruía **todas** las pantallas montadas —el chat y

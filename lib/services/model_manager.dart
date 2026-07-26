@@ -70,9 +70,10 @@ class ModelManager extends ChangeNotifier {
 
   final _log = Logger('ModelManager');
 
-  /// Tamaño de contexto (tokens) al cargar el modelo. Se reduce de 4096 a 2048
-  /// para acotar la memoria del KV cache en móvil (Phi-3 a 4096 reservaba
-  /// ~1.5 GB). 2048 cubre el prompt RAG (~1.1k tokens) + la respuesta (512).
+  /// Tamaño de contexto (tokens) al cargar el modelo. Acotado a 2048 para
+  /// contener la memoria del KV cache en móvil (2048 cubre el prompt RAG
+  /// ~1.1k tokens + la respuesta 512). Con Qwen2.5 1.5B (~1 GB) hay holgura de
+  /// sobra en gama media; el límite se mantiene por prudencia de memoria.
   static const int _contextSize = 2048;
 
   // --- Configuración de modelos ---
@@ -88,16 +89,19 @@ class ModelManager extends ChangeNotifier {
     ModelId.general: const ModelConfig(
       id: ModelId.general,
       fileName: 'general.gguf',
-      // Phi-3 Mini (4k) Q4 — GGUF oficial de Microsoft. La plantilla de chat y
-      // los stops del motor están afinados para Phi-3 (ver LLMEngine).
+      // Qwen2.5-1.5B-Instruct (GGUF). La plantilla de chat (ChatML) y los stops
+      // del motor están afinados para Qwen (ver LLMEngine). Modelo ligero (~1 GB
+      // en Q4_K_M): apto para gama media (p. ej. Samsung A24), a diferencia de
+      // Phi-3 Mini (3.8B) que saturaba la memoria. La URL es de referencia (repo
+      // oficial de Qwen); el uso primario es **sideload** de `general.gguf`.
       url:
-          'https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/Phi-3-mini-4k-instruct-q4.gguf',
+          'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',
       sha256:
           null, // TODO(config): fijar el SHA-256 real para verificar integridad.
-      displayName: 'Motor General (Phi-3 Mini)',
+      displayName: 'Motor General (Qwen2.5 1.5B)',
       // Se mantiene un umbral bajo a propósito: `isDownloaded` solo lo usa como
       // suelo para descartar descargas truncadas; así acepta cualquier cuant.
-      // de Phi-3 ya presente (sideload) sin rechazarlo.
+      // del modelo ya presente (sideload) sin rechazarlo.
       estimatedSizeMb: 640,
       isRequired: true,
     ),
@@ -406,11 +410,11 @@ class ModelManager extends ChangeNotifier {
         path,
         nCtx: _contextSize,
         nThreads: 4,
-        // CAUSA RAÍZ DEL CRASH (OOM): con `useMlock=true` (default) se fijaban
-        // en RAM los ~2.3 GB de Phi-3 (no reclamables), y `nCtx=4096` reservaba
-        // ~1.5 GB de KV cache → ~4.5 GB residentes → Android mataba el proceso.
-        // `useMlock=false` deja paginar los pesos mmap bajo presión; `_contextSize`
-        // reduce el KV cache. Suficiente para el prompt RAG + respuesta.
+        // `useMlock=false` (no fijar los pesos en RAM) + `nCtx` acotado evitan el
+        // OOM que sí provocaba un modelo pesado como Phi-3 Mini (~2.3 GB fijados
+        // + ~1.5 GB de KV cache a 4096 → ~4.5 GB → Android mataba el proceso).
+        // Con Qwen2.5 1.5B (~1 GB) hay holgura, pero la política se mantiene por
+        // prudencia (permite paginar mmap bajo presión de memoria).
         useMlock: false,
       );
 
@@ -585,14 +589,14 @@ class _FllamaEngine implements InferenceEngine {
   /// respuesta clínica normal.
   static const int _maxResponseTokens = 512;
 
-  /// Secuencias de fin de turno de **Phi-3** (`<|end|>` / `<|endoftext|>`), más
-  /// las etiquetas de turno por seguridad. Cortan la generación en cuanto el
-  /// modelo cierra su respuesta (o intenta abrir un turno nuevo).
+  /// Secuencias de fin de turno de **Qwen2.5 (ChatML)**: `<|im_end|>` cierra el
+  /// turno del asistente; `<|endoftext|>` es el EOS del modelo; `<|im_start|>`
+  /// se añade por seguridad para cortar si el modelo intenta abrir un turno
+  /// nuevo (p. ej. simular al usuario) en vez de terminar.
   static const List<String> _stopSequences = [
-    '<|end|>',
+    '<|im_end|>',
     '<|endoftext|>',
-    '<|user|>',
-    '<|system|>',
+    '<|im_start|>',
   ];
 
   /// Temperatura baja para respuestas clínicas **factuales**: el default (0.8)
