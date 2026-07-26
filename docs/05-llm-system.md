@@ -19,16 +19,18 @@ Cada modelo se describe con un `ModelConfig` que lleva su **`url`** y su
 
 | `ModelId` | fileName | url | displayName | ~MB | isRequired |
 |-----------|----------|-----|-------------|-----|-----------|
-| `general` | general.gguf | Phi-3 Mini 4k Q4 (GGUF oficial de Microsoft) | Motor General (Phi-3 Mini) | 640¹ | ✅ |
+| `general` | general.gguf | Qwen2.5-1.5B-Instruct (GGUF, repo oficial de Qwen) | Motor General (Qwen2.5 1.5B) | 640¹ | ✅ |
 | `diagnostico` | diagnostico.gguf | *(sin configurar)* | Motor de Diagnóstico | 640 | ❌ |
 | `tratamiento` | tratamiento.gguf | *(sin configurar)* | Motor de Tratamiento | 800 | ❌ |
 | `protocolo` | protocolo.gguf | *(sin configurar)* | Motor de Protocolos | 800 | ❌ |
 
 > ¹ `estimatedSizeMb` se deja bajo a propósito: `isDownloaded` solo lo usa como
 > suelo para descartar descargas truncadas, de modo que acepta cualquier
-> cuantización de Phi-3 ya presente (incluida una cargada a mano). La **plantilla
-> de chat** y las **secuencias de parada** están afinadas para Phi-3 (`<|end|>`,
-> `<|endoftext|>`), no para TinyLlama (`</s>`) — ver `LLMEngine`.
+> cuantización ya presente (incluida una cargada a mano). La **plantilla de chat**
+> (ChatML) y las **secuencias de parada** están afinadas para **Qwen2.5**
+> (`<|im_start|>`/`<|im_end|>`, `<|endoftext|>`), no para Phi-3 (`<|end|>`) ni
+> TinyLlama (`</s>`) — ver `LLMEngine`. Qwen2.5 1.5B (~1 GB en Q4_K_M) es ligero y
+> apto para gama media (Samsung A24), a diferencia de Phi-3 Mini (3.8B).
 
 - Las URLs y checksums son **configurables**: editando `_defaultModels` o en
   runtime con `ModelManager.configureModels({...})`.
@@ -85,7 +87,7 @@ stateDiagram-v2
 - `loadModel`: `Fllama.instance()?.initContext(path, nCtx: 2048, nThreads: 4, useMlock: false)`; guarda el `context` y pasa a `ready`. **`useMlock=false` y `nCtx=2048` son críticos en móvil**: con `useMlock=true` (default) y `nCtx=4096`, Phi-3 (~2.3 GB) fijaba ~4.5 GB residentes → OOM → cierre de la app. Instrumentado con `[MODEL]` + `[MEMORY]`.
 - `getContext` (`:356-372`): *lazy-loading* — si el modelo está `downloaded`, lo carga; si está `loading`, espera hasta 30 s.
 - `generateStream`: delega en `GenerationCoordinator` (`generation_coordinator.dart`), que **serializa por `contextId`** y **aborta** con `stopCompletion` al cancelar. Cada contexto de llama.cpp solo admite una `completion` a la vez; el coordinador garantiza que nunca se lanza una nueva sobre un contexto ocupado → **evita `context is busy` (BUG 2)**. El adaptador `_FllamaEngine` implementa la interfaz `InferenceEngine`, por lo que la coordinación es testeable sin el binding nativo y está preparada para **múltiples modelos/contextos**.
-- **Watchdog de inactividad** (`generation_coordinator.dart`): un `Timer` (por defecto **120 s**) que se **reinicia con cada token**. Si la `completion` nativa no emite ningún token ni termina dentro del intervalo (síntoma de un modelo demasiado pesado que pagina por memoria), el coordinador **aborta la generación en segundo plano** y emite un `TimeoutException` por el stream, de modo que la UI se recupera (`isLoading→false`) en lugar de quedar cargando indefinidamente. Una generación sana nunca lo dispara. Es una **red de seguridad**: la causa de fondo es la elección de modelo (Phi-3 Mini 3.8B está en el límite de un móvil modesto).
+- **Watchdog de inactividad** (`generation_coordinator.dart`): un `Timer` (por defecto **120 s**) que se **reinicia con cada token**. Si la `completion` nativa no emite ningún token ni termina dentro del intervalo (síntoma de un modelo demasiado pesado que pagina por memoria), el coordinador **aborta la generación en segundo plano** y emite un `TimeoutException` por el stream, de modo que la UI se recupera (`isLoading→false`) en lugar de quedar cargando indefinidamente. Una generación sana nunca lo dispara. Es una **red de seguridad**: se añadió cuando el modelo por defecto era Phi-3 Mini (3.8B), demasiado pesado para un móvil modesto; con Qwen2.5 1.5B (~1 GB) el watchdog se mantiene como salvaguarda ante cualquier cuelgue nativo.
 
 > ⚠️ `completion` devuelve el texto **completo** de una sola vez; el "stream" emite un único chunk (no es streaming token a token). Ver defecto **F9** en `docs/09-known-issues.md`.
 

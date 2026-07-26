@@ -78,12 +78,14 @@ class LLMEngine {
       // Marcar como usado para el auto-unload
       manager.markUsed(effectiveId);
 
-      // Plantilla de chat de **Phi-3**: cada turno termina en `<|end|>`.
-      // (Phi-3 NO usa `</s>` como TinyLlama/Zephyr; con la plantilla incorrecta
-      // el modelo no distingue los límites de turno y divaga.)
-      final prompt = '<|system|>\n$_systemPrompt<|end|>\n'
-          '<|user|>\n$fullMessage<|end|>\n'
-          '<|assistant|>\n';
+      // Plantilla de chat **ChatML de Qwen2.5**: cada turno se abre con
+      // `<|im_start|>{rol}` y se cierra con `<|im_end|>`. (Qwen NO usa `<|end|>`
+      // de Phi-3 ni `</s>` de TinyLlama; con la plantilla incorrecta el modelo
+      // no distingue los límites de turno y divaga.) El turno del asistente se
+      // deja abierto para que el modelo continúe la generación.
+      final prompt = '<|im_start|>system\n$_systemPrompt<|im_end|>\n'
+          '<|im_start|>user\n$fullMessage<|im_end|>\n'
+          '<|im_start|>assistant\n';
 
       _log.info('[PIPE] LLM: motor NATIVO ${effectiveId.name}, '
           'promptLen=${prompt.length}, contextoIncluido=${ragContext.isNotEmpty}');
