@@ -364,6 +364,20 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   superaba el umbral de similitud (hallazgo **F3**). Se conserva el aviso por log.
 
 ### Eliminado
+- **Fase 7 · Limpieza de `jniLibs` (~85.8 MiB / ≈90 MB de peso de repo):** eliminados
+  los 22 ejecutables CLI de llama.cpp en `android/app/src/main/jniLibs/arm64-v8a/`
+  (`llama-cli`, `llama-server`, `llama-bench`, `llama-tts`, `llama-imatrix`,
+  `llama-tokenize`, `llama-quantize`, `llama-perplexity`, `rpc-server`, `llama-*-cli`,
+  etc.). `fllama` carga las librerías `.so` vía JNI, no ejecutables. Evidencia por
+  lectura: (1) son ELF ejecutables sin prefijo `lib`/sin `.so`, y el empaquetador
+  Android (`MergeNativeLibsTask`) solo incluye `**/*.so` en el APK → **no estaban en
+  el APK** (0 MB de ahorro de APK, ~90 MB menos de repo/clon); (2) `grep` sobre
+  `android/` y `lib/` sin referencias a esos nombres. Se **conservan intactas** todas
+  las `.so` y `LICENSE`. Hallazgo **F12** (ver `docs/09-known-issues.md`). *Pendiente
+  de verificación en máquina de build:* `libllama-common.so` (~77.8 MiB) y
+  `libmtmd.so` (~9.3 MiB) son candidatas a borrado (`readelf -d` muestra que nada en
+  `jniLibs/` depende de ellas), pero no se tocan hasta comprobar el `DT_NEEDED` de
+  `libfllama.so` (ships en el AAR del plugin, no verificable por lectura aquí).
 - Código muerto: `lib/screens/home_screen.dart` y `lib/widgets/simple_markdown.dart`
   (sin referencias) — hallazgo **F11**.
 - Métodos sin uso: `RagService.buildContext`, `DatabaseService.getTotalChunks`,

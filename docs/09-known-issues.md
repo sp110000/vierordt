@@ -50,7 +50,7 @@
 | F4 | `'IV'`/`'IM'` en mayúsculas nunca casan (TF-IDF) | Confirmado por lectura | 🟢 Baja | 9/10 |
 | F10 | `flutter_downloader` en manifest, no en pubspec | Confirmado por lectura | 🟢 Baja | 9/10 |
 | F11 | Código muerto (HomeScreen, SimpleMarkdown, deps) | Confirmado por lectura | 🟢 Baja | 9/10 |
-| F12 | Ejecutables `llama-*` en `jniLibs` | Hipótesis razonada | 🟢 Baja | 6/10 |
+| F12 | Ejecutables `llama-*` en `jniLibs` | Resuelto (CLI eliminados); `.so` pendiente de verificar | 🟢 Baja | 8/10 |
 | F16 | `token_type_ids` rechazado por XLM-R | Hipótesis (no demostrable por lectura) | ⚪ Abierta | 4/10 |
 | — | Versionado incoherente (1.1.0 / v1.2 / v1.5) | Confirmado por lectura | 🟢 Baja | 9/10 |
 
@@ -165,8 +165,13 @@ Declarado en `AndroidManifest.xml` (receiver) pero ausente de `pubspec.yaml`.
 ### 🟢 F11 · Código muerto — *Confirmado por lectura*
 Sin referencias externas: `home_screen.dart`, `widgets/simple_markdown.dart`; dependencias sin uso en `lib/`: `shared_preferences`, `syncfusion_flutter_pdfviewer`.
 
-### 🟢 F12 · Ejecutables `llama-*` en `jniLibs` — *Hipótesis razonada*
-`jniLibs/arm64-v8a` incluye binarios CLI (`llama-server`, `llama-cli`, …) que `fllama` presumiblemente no usa (carga `.so` vía JNI). No demostrable solo por lectura.
+### 🟢 F12 · Ejecutables `llama-*` en `jniLibs` — *Resuelto (CLI) · `.so` pendiente de verificación*
+`jniLibs/arm64-v8a` incluía 22 binarios CLI (`llama-server`, `llama-cli`, `llama-bench`, …) que `fllama` no usa: carga las librerías `.so` vía JNI, no ejecutables.
+- **Resuelto (verificado por lectura):** eliminados los 22 ejecutables CLI (~85.8 MiB / ≈90 MB de peso de repo). Evidencia:
+  - Son ELF ejecutables sin prefijo `lib`/sin extensión `.so`; el empaquetador de Android (`MergeNativeLibsTask`) solo incluye en el APK ficheros que casan `**/*.so`, así que **nunca estaban en el APK** → 0 MB de ahorro de APK, pero ~90 MB menos de peso de repo/clon.
+  - `grep` sobre `android/` y `lib/` no arroja ninguna referencia a esos nombres; no hay `Process.run/start` que los invoque.
+- **Pendiente (no demostrable solo por lectura):** las `.so` `libllama-common.so` (~77.8 MiB) y `libmtmd.so` (~9.3 MiB) son candidatas a borrado. El grafo `DT_NEEDED` (`readelf -d`) muestra que **nada dentro de `jniLibs/` depende de ellas** (`libllama-common.so` depende *de* `libllama.so`; `libmtmd.so` es multimodal y este proyecto es solo texto). Pero el consumidor real por JNI es `libfllama.so`, que ships dentro del AAR del plugin `fllama` (no está en el repo, no verificable aquí). No borrar hasta comprobar en la máquina de build: `readelf -d <ruta>/libfllama.so | grep NEEDED` — si no listan `libllama-common.so`/`libmtmd.so`, son eliminables.
+- **Archivos:** `android/app/src/main/jniLibs/arm64-v8a/`.
 
 ### ⚪ F16 · `token_type_ids` y XLM-R — *Hipótesis (no demostrable por lectura)*
 Depende de las entradas que declare el grafo del `.onnx` (aquí un puntero LFS). Explícitamente **no demostrado**.

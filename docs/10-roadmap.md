@@ -98,7 +98,7 @@ flowchart LR
 
 | Acción | Referencia |
 |--------|-----------|
-| ⏳ Purgar ejecutables `llama-*` de `jniLibs`, dejar solo `.so` requeridos | F12 |
+| ✅ Purgar ejecutables `llama-*` de `jniLibs` (22 CLI, ~90 MB de repo); `.so` intactas | F12 |
 | ✅ Corregir URL/nombre del modelo general (descarga reanudable + checksum) | F2 |
 | ✅ Persistir el `path` real de los PDFs y copiarlos a almacenamiento propio | F7 |
 | ✅ Unificar la clasificación de intención en un único `IntentClassifier` | (Fase 2) |
@@ -130,6 +130,7 @@ flowchart LR
 | Streaming real token a token si `fllama` lo soporta | F9 |
 | Índice vectorial nativo (p. ej. sqlite-vec) en lugar de coseno en Dart | Rendimiento |
 | Soporte multi-ABI (`armeabi-v7a`, `x86_64`) y verificación de compatibilidad | `jniLibs` solo arm64 |
+| ⚠️ **Decisión de cobertura pendiente:** `jniLibs/` solo trae `arm64-v8a`, pero `android/app/build.gradle:56` declara `abiFilters "arm64-v8a", "x86_64"`. Un APK x86_64 se generaría **sin** las `.so` nativas de llama.cpp → fallo al cargar el LLM en emuladores/dispositivos x86_64. Decidir: (a) quitar `x86_64` de `abiFilters` para reflejar la realidad, o (b) añadir las `.so` x86_64. No corre en 32 bits (`armeabi-v7a`) por diseño. | `jniLibs` solo arm64 |
 | ✅ `notifyListeners` de grano fino / `Selector` para el streaming (canal `streamingText` + `Selector` en `ChatScreen`) — validar en dispositivo | Rendimiento (Fase 4E) |
 | Objetivo estratégico declarado: fine-tuning de modelos médicos latinoamericanos | `settings_screen.dart:213` |
 | Motor remoto opcional: modelo propio de frontera en centro de datos (nueva impl. de `InferenceEngine`, híbrido con fallback on-device) — requiere Fase 4F | Ver §"Estrategia de inferencia · mediano plazo" |
