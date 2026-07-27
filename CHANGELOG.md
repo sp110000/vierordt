@@ -180,6 +180,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   backend de la BD; no se aplica a ciegas para no arriesgar dejar la BD sin abrir).
 
 ### Cambiado
+- **Motor de inferencia tras una sola interfaz (paso 1 hacia multiplataforma).**
+  El ciclo de vida del modelo (cargar/soltar contexto) estaba acoplado de forma
+  dura a `fllama` **dentro** de `ModelManager` (`Fllama.instance()?.initContext`
+  / `releaseContext` en `loadModel`, `unloadModel` y `dispose`), mientras que solo
+  la *generación* pasaba por la interfaz `InferenceEngine`. Se **ensancha
+  `InferenceEngine`** con `loadContext(...)` y `releaseContext(...)`, y ahora
+  **toda** la interacción de `ModelManager` con el backend —cargar, generar,
+  abortar, liberar— pasa por esa interfaz: las llamadas a `Fllama` quedan
+  confinadas al único adaptador `_FllamaEngine`. `_contexts` guarda el
+  `contextId` (`double`) en vez del mapa nativo, y `getContext` lo devuelve
+  directamente (`LLMEngine` ya no destructura `context['contextId']`). Sin cambio
+  de comportamiento en runtime; es la **costura** por la que una implementación
+  alternativa (p. ej. llama.cpp compilado a WASM para Flutter web, que también
+  lee GGUF) se conectaría sin tocar `ModelManager` ni `GenerationCoordinator`.
+  Tests del coordinador actualizados (los motores falsos cubren el ciclo de vida
+  con un `mixin` sin efecto). Los otros bloqueos de web (`onnxruntime`,
+  `drift`/WASM) siguen abiertos: esto abstrae **solo** el motor LLM.
 - **Fase 8 · Versión unificada (fuente única de verdad):** los números de versión
   visibles estaban descuadrados —`pubspec.yaml` `1.1.0+1`, `settings_screen.dart`
   `v1.2`, `conversations_screen.dart` `v1.5`, más una etiqueta `(v1.3 pendiente)`—.

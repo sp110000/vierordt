@@ -81,7 +81,7 @@ class LLMEngine {
       final estadoPrevio = manager.getState(effectiveId);
       gtrace.phase('modelo.contexto.inicio',
           data: {'modelo': effectiveId.name, 'estado': estadoPrevio.name});
-      final context = await manager.getContext(effectiveId);
+      final contextId = await manager.getContext(effectiveId);
       gtrace.phase('modelo.contexto.listo',
           data: {'cargaEnFrio': estadoPrevio != ModelState.ready});
 
@@ -110,7 +110,7 @@ class LLMEngine {
       });
 
       return manager.generateStream(
-          contextId: context['contextId'], prompt: prompt, trace: gtrace);
+          contextId: contextId, prompt: prompt, trace: gtrace);
     } catch (e, stackTrace) {
       _log.severe(
           'Error al obtener contexto para ${effectiveId.name}. Reintentando con heurístico.',

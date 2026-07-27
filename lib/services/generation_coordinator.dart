@@ -14,9 +14,28 @@ import 'dart:async';
 
 import 'generation_trace.dart';
 
-/// Motor de inferencia nativo abstracto. Una implementación por librería (hoy
-/// fllama); mañana podrían coexistir varias bajo un mismo `ModelManager`.
+/// Motor de inferencia abstracto: el **único** punto por el que el resto de la
+/// app habla con un backend de inferencia concreto. Cubre el ciclo completo
+/// —cargar un modelo en memoria, generar, abortar y liberarlo—, de modo que el
+/// `ModelManager` no dependa de ninguna librería nativa en particular.
+///
+/// Hoy la única implementación es `_FllamaEngine` (llama.cpp nativo, GGUF).
+/// Una futura implementación para otra plataforma (p. ej. llama.cpp compilado a
+/// WebAssembly para Flutter web) se conecta implementando esta misma interfaz,
+/// sin tocar `ModelManager` ni `GenerationCoordinator`.
 abstract class InferenceEngine {
+  /// Carga el modelo de [path] en memoria y devuelve el **identificador de
+  /// contexto** con el que luego se generará (o `null` si la carga falla).
+  ///
+  /// [nCtx] es el tamaño de contexto en tokens. [nThreads] y [useMlock] son
+  /// ajustes de tipo llama.cpp (hilos de CPU y fijar los pesos en RAM); una
+  /// implementación que no los soporte —p. ej. un backend WASM— puede ignorarlos.
+  Future<double?> loadContext(String path,
+      {required int nCtx, required int nThreads, required bool useMlock});
+
+  /// Libera de memoria el contexto [contextId] cargado por [loadContext].
+  Future<void> releaseContext(double contextId);
+
   /// Ejecuta una generación sobre [contextId] y devuelve el texto completo.
   ///
   /// Si el motor soporta streaming, invoca [onToken] con cada token incremental

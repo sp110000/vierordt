@@ -7,8 +7,23 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:vierordt/services/generation_coordinator.dart';
 
+/// Los tests del coordinador solo ejercitan `complete`/`stop`; el ciclo de vida
+/// del modelo (`loadContext`/`releaseContext`) no lo invoca el coordinador, así
+/// que los motores falsos lo cubren con esta implementación por defecto.
+mixin _NoLifecycleEngine implements InferenceEngine {
+  @override
+  Future<double?> loadContext(String path,
+          {required int nCtx,
+          required int nThreads,
+          required bool useMlock}) async =>
+      1.0;
+
+  @override
+  Future<void> releaseContext(double contextId) async {}
+}
+
 /// Motor falso fiel al contrato de llama.cpp/fllama.
-class FakeEngine implements InferenceEngine {
+class FakeEngine with _NoLifecycleEngine implements InferenceEngine {
   FakeEngine({this.streaming = false});
 
   /// Si es true, emite tokens incrementales por `onToken` (como el motor real
@@ -49,7 +64,7 @@ class FakeEngine implements InferenceEngine {
 /// pesado: la inferencia nativa queda paginando y jamás emite un token ni
 /// retorna). `stop()` tampoco la desbloquea — como el `task.join()` nativo
 /// sobre una completion colgada — para probar el peor caso.
-class HangingEngine implements InferenceEngine {
+class HangingEngine with _NoLifecycleEngine implements InferenceEngine {
   int stopCalls = 0;
   int completeCalls = 0;
   final Completer<String?> _never = Completer<String?>();
@@ -71,7 +86,7 @@ class HangingEngine implements InferenceEngine {
 /// nativo **correcto** (`abortCompletion` pone `is_interrupted` y el bucle de
 /// `startCompletion` sale, con lo que la llamada retorna y el contexto queda
 /// libre — `fllama.hpp:578`, `LlamaContext.kt:137-139`).
-class AbortableHangingEngine implements InferenceEngine {
+class AbortableHangingEngine with _NoLifecycleEngine implements InferenceEngine {
   int completeCalls = 0;
   int stopCalls = 0;
   Completer<String?>? _pending;
@@ -98,7 +113,7 @@ class AbortableHangingEngine implements InferenceEngine {
 /// Motor que emite un primer token y luego se cuelga (deja de emitir sin
 /// terminar). Sirve para comprobar que el watchdog se **reinicia** con la
 /// actividad y solo dispara tras el silencio posterior.
-class StallAfterFirstEngine implements InferenceEngine {
+class StallAfterFirstEngine with _NoLifecycleEngine implements InferenceEngine {
   final Completer<String?> _never = Completer<String?>();
 
   @override
@@ -402,7 +417,7 @@ void main() {
 /// Motor con un **prefill** lento (silencio inicial largo) seguido de una
 /// generación fluida. Modela el caso sano de gama baja: el primer token tarda,
 /// los siguientes no.
-class _SlowPrefillEngine implements InferenceEngine {
+class _SlowPrefillEngine with _NoLifecycleEngine implements InferenceEngine {
   _SlowPrefillEngine({required this.prefill, required this.tokens});
 
   final Duration prefill;

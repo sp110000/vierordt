@@ -149,10 +149,21 @@ class ModelManager extends ChangeNotifier {
   final Map<ModelId, String> _errorMessages = {};
 
   // --- Gestión de Memoria ---
-  final Map<ModelId, dynamic> _contexts = {};
+  // Contexto nativo cargado por modelo: el identificador que devuelve
+  // `_engine.loadContext` y que consumen `_engine.complete/stop/releaseContext`.
+  final Map<ModelId, double> _contexts = {};
   final Map<ModelId, DateTime> _lastUsed = {};
   final Map<ModelId, bool> _isGenerating = {};
   Timer? _autoUnloadTimer;
+
+  /// Motor de inferencia activo (hoy: llama.cpp nativo vía `_FllamaEngine`).
+  ///
+  /// **Toda** la interacción con el backend de inferencia —cargar/soltar
+  /// contexto, generar, abortar— pasa por esta interfaz [InferenceEngine]. Es la
+  /// costura por la que una implementación alternativa (p. ej. un motor WASM
+  /// para Flutter web que también lea GGUF) se conectaría **sin tocar** el resto
+  /// del `ModelManager`.
+  final InferenceEngine _engine = _FllamaEngine();
 
   /// Coordinador de generaciones **por contexto**. Serializa las `completion`
   /// nativas y las aborta de forma determinista (`stopCompletion`), evitando el
@@ -160,7 +171,7 @@ class ModelManager extends ChangeNotifier {
   /// `contextId`, por lo que distintos modelos/contextos se coordinan de forma
   /// independiente (preparado para múltiples motores bajo un mismo manager).
   late final GenerationCoordinator _generation = GenerationCoordinator(
-    _FllamaEngine(),
+    _engine,
     // Mantiene el flag de "generando" por modelo para el auto-unload.
     onStateChange: (contextId, generating) {
       final id = _modelIdForContext(contextId);
@@ -181,9 +192,7 @@ class ModelManager extends ChangeNotifier {
   /// Modelo dueño de un `contextId` (o `null` si no está cargado).
   ModelId? _modelIdForContext(double contextId) {
     for (final entry in _contexts.entries) {
-      if ((entry.value?['contextId'] as num?)?.toDouble() == contextId) {
-        return entry.key;
-      }
+      if (entry.value == contextId) return entry.key;
     }
     return null;
   }
@@ -235,15 +244,14 @@ class ModelManager extends ChangeNotifier {
   @override
   void dispose() {
     _autoUnloadTimer?.cancel();
-    // Liberar todos los contextos cargados
-    for (final id in _contexts.keys) {
+    // Liberar todos los contextos cargados (best-effort, sin await: dispose es
+    // síncrono y el proceso puede estar terminando).
+    for (final entry in _contexts.entries) {
       try {
-        // CORRECCIÓN: El contextId es un número, no un string.
-        // Se debe convertir de forma segura a double.
-        final contextId = (_contexts[id]['contextId'] as num).toDouble();
-        Fllama.instance()?.releaseContext(contextId);
+        unawaited(_engine.releaseContext(entry.value));
       } catch (e) {
-        _log.warning('Error al liberar contexto de ${id.name} en dispose: $e');
+        _log.warning(
+            'Error al liberar contexto de ${entry.key.name} en dispose: $e');
       }
     }
     super.dispose();
@@ -422,7 +430,7 @@ class ModelManager extends ChangeNotifier {
       logMemory('antes-de-cargar:${id.name}');
       final sw = Stopwatch()..start();
 
-      final context = await Fllama.instance()?.initContext(
+      final contextId = await _engine.loadContext(
         path,
         nCtx: _contextSize,
         nThreads: 4,
@@ -437,11 +445,11 @@ class ModelManager extends ChangeNotifier {
       sw.stop();
       logMemory('tras-cargar:${id.name}');
 
-      if (context == null || context['contextId'] == null) {
+      if (contextId == null) {
         throw Exception('Fallo al inicializar el contexto del modelo.');
       }
 
-      _contexts[id] = context;
+      _contexts[id] = contextId;
       _setState(id, ModelState.ready);
       _log.info('[MODEL] ${id.name} listo en ${sw.elapsedMilliseconds}ms');
     } catch (e, stackTrace) {
@@ -484,10 +492,9 @@ class ModelManager extends ChangeNotifier {
     }
     _setState(id, ModelState.unloading);
     try {
-      final context = _contexts[id];
-      if (context != null) {
-        await Fllama.instance()
-            ?.releaseContext((context['contextId'] as num).toDouble());
+      final contextId = _contexts[id];
+      if (contextId != null) {
+        await _engine.releaseContext(contextId);
       }
       _contexts.remove(id);
       _setState(id, ModelState.downloaded);
@@ -529,8 +536,8 @@ class ModelManager extends ChangeNotifier {
             '${skipped.join(", ")}'}');
   }
 
-  // TAREA 4g: Carga bajo demanda
-  Future<dynamic> getContext(ModelId id) async {
+  // TAREA 4g: Carga bajo demanda. Devuelve el `contextId` del modelo cargado.
+  Future<double?> getContext(ModelId id) async {
     switch (getState(id)) {
       case ModelState.ready:
         return _contexts[id];
@@ -694,6 +701,28 @@ class _FllamaEngine implements InferenceEngine {
 
   /// Contadores del bus (diagnóstico).
   static TokenBusStats get tokenStats => _tokens.stats;
+
+  @override
+  Future<double?> loadContext(String path,
+      {required int nCtx,
+      required int nThreads,
+      required bool useMlock}) async {
+    final context = await Fllama.instance()?.initContext(
+      path,
+      nCtx: nCtx,
+      nThreads: nThreads,
+      useMlock: useMlock,
+    );
+    // fllama devuelve un mapa con la clave numérica `contextId`; el resto de la
+    // app solo necesita ese identificador.
+    final id = context?['contextId'];
+    return (id as num?)?.toDouble();
+  }
+
+  @override
+  Future<void> releaseContext(double contextId) async {
+    await Fllama.instance()?.releaseContext(contextId);
+  }
 
   @override
   Future<String?> complete(double contextId, String prompt,
