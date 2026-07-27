@@ -24,7 +24,15 @@ dependencies:
 
   # Base de datos local
   path: ^1.9.0
-  drift: ^2.15.0
+  # ⚠️ NO bajar este suelo. `lib/services/database/database.g.dart` está
+  # versionado y acoplado de forma dura a la versión de `drift_dev` que lo
+  # generó: usa la API de referencias del manager (`BaseReferences`,
+  # `MultiTypedResultKey`, `PrefetchHooks`, `$_itemColumn`, `sqlEquals`).
+  # Mínimo REAL medido versión por versión: **2.24.0**. Por debajo no compila
+  # (2.23.1 → 12 errores; 2.19.2 → 479). El antiguo `^2.15.0` era falso y
+  # permitía resoluciones que rompían la compilación en otras máquinas.
+  # Si regeneras con `build_runner`, comprueba si el suelo debe subir.
+  drift: ^2.24.0
   sqlite3_flutter_libs: ^0.5.0
 
 
@@ -53,7 +61,9 @@ dev_dependencies:
     sdk: flutter
   test: ^1.25.0 # Permite `dart test` para lógica pura (sin gate de native-assets)
   flutter_lints: ^3.0.0
-  drift_dev: ^2.15.0
+  # Debe ir alineado con `drift` (ver la nota en dependencies): el generador y
+  # el runtime tienen que ser de la misma serie o el código generado no compila.
+  drift_dev: ^2.24.0
   build_runner: ^2.4.0
   # Herramientas de build (solo generación de assets, no en runtime)
   flutter_launcher_icons: ^0.14.4

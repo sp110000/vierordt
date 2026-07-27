@@ -42,6 +42,22 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
   ```bash
   dart run build_runner build --delete-conflicting-outputs
   ```
+- ⚠️ **El código generado está acoplado de forma dura a la versión de drift.**
+  `database.g.dart` está versionado y usa la API de referencias del manager
+  (`BaseReferences`, `MultiTypedResultKey`, `PrefetchHooks`, `$_itemColumn`,
+  `sqlEquals`), que fue apareciendo entre drift 2.20 y 2.24. Con una versión de
+  drift por debajo del suelo, ese único archivo produce **cientos** de errores en
+  cascada (medido: 2.23.1 → 12, 2.20.3 → 392, 2.19.2 → **479**) y **ninguno** en
+  código escrito a mano. Por eso:
+  - `pubspec.lock` **se versiona** (es una app, no un paquete). No lo añadas al
+    `.gitignore` otra vez.
+  - el suelo de `drift`/`drift_dev` en `pubspec.yaml` refleja el mínimo **medido**
+    que compila el `.g.dart` actual; si regeneras con un `drift_dev` más nuevo,
+    comprueba si hay que subirlo.
+  - **Si al cambiar de rama aparecen cientos de errores todos en `*.g.dart`**, no
+    es el código: es la resolución de dependencias. Ejecuta
+    `flutter pub get` (con el lock versionado se corrige solo) y, si hace falta,
+    `dart run build_runner build --delete-conflicting-outputs`.
 - Cualquier cambio de esquema exige incrementar `schemaVersion` y añadir un bloque `onUpgrade` (esquema actual: **v2**; ya existen `onCreate` + `onUpgrade` en `database.dart`).
 
 ### Convenciones (ver `docs/11-development-rules.md`)

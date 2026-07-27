@@ -14,8 +14,14 @@ Thumbs.db
 # Artefactos de compilación y dependencias de Dart/Flutter
 .dart_tool/
 .packages
-pubspec.lock
 build/
+
+# NOTA: `pubspec.lock` SÍ se versiona (guía oficial de Dart para aplicaciones;
+# esto es una app, `publish_to: 'none'`). Estuvo ignorado y provocó un fallo
+# real: cada máquina resolvía una versión distinta de `drift`, mientras que
+# `lib/services/database/database.g.dart` —que sí está versionado— solo compila
+# con la serie de `drift_dev` que lo generó. Resultado: el mismo commit
+# compilaba en una máquina y daba 479 errores en otra.
 
 # Archivos de plugins de Flutter
 .flutter-plugins
