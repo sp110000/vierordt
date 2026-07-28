@@ -73,8 +73,9 @@ class FllamaEngine implements InferenceEngine {
         _log.severe(message, e, st),
   );
 
-  /// Contadores del bus (diagnóstico).
-  static TokenBusStats get tokenStats => _tokens.stats;
+  /// Contadores del bus (diagnóstico del enrutado de tokens).
+  @override
+  TokenBusStats get tokenBusStats => _tokens.stats;
 
   @override
   Future<double?> loadContext(String path,

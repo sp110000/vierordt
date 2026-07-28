@@ -26,12 +26,16 @@
 // seguros para poder invocarlos sin condicionar por plataforma.
 
 import '../generation_coordinator.dart';
+import '../token_bus.dart';
 
 /// Motor de inferencia para el navegador. **No funcional todavía** (ver cabecera).
 class WebLlamaEngine implements InferenceEngine {
   static const String _noImplementado =
       'El motor de inferencia para web (GGUF en WebAssembly/WebGPU) todavía no '
       'está implementado. Ver lib/services/engine/web_llama_engine.dart.';
+
+  @override
+  TokenBusStats get tokenBusStats => TokenBusStats();
 
   @override
   Future<double?> loadContext(String path,

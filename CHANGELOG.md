@@ -62,6 +62,25 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   compara el tipo **exacto**).
 
 ### Añadido
+- **Almacenamiento de modelos abstraído por plataforma (paso 3 hacia multiplataforma).**
+  Se saca todo el acceso a `dart:io`/`path_provider`/`ModelDownloader` de
+  `ModelManager` detrás de una interfaz `ModelStore` (`lib/services/storage/`),
+  con la misma técnica de imports condicionales del paso 2:
+  `model_store_factory.dart` elige `IoModelStore` (ficheros en disco, lógica
+  movida **verbatim** desde `ModelManager`: rutas, umbral del 95 %, descarga
+  reanudable, escritura atómica) o `WebModelStore` (esqueleto IndexedDB/OPFS).
+  Los tipos de descarga (`DownloadStatus`/`DownloadErrorKind`/`DownloadException`)
+  se trasladan al `model_store.dart` web-safe y `model_downloader.dart` los
+  reexporta (sus tests siguen intactos). Además se hace web-safe `diagnostics.dart`
+  (variante `_io` con `ProcessInfo` / `_web` sin RSS) y se mueve `tokenBusStats`
+  **tras la interfaz `InferenceEngine`** (el motor web devuelve contadores en
+  cero), eliminando la última referencia a `FllamaEngine` desde `ModelManager`.
+  **Resultado:** `ModelManager` ya no importa `dart:io` (directa ni
+  transitivamente) — es web-compilable. Prueba de lógica pura en
+  `test/web_model_store_test.dart`. Sin cambio de comportamiento en nativo (lógica
+  movida verbatim). **La app aún no compila en web**: siguen abiertos los bloqueos
+  de `onnxruntime` (RAG), `drift` (DB) y el resto del grafo (`app_state`, pantallas)
+  — ver `docs/10`. Requiere `flutter analyze` para confirmar (no ejecutable aquí).
 - **Selección del motor de inferencia por plataforma (paso 2 hacia multiplataforma).**
   Sobre la interfaz `InferenceEngine` ensanchada (ver "Cambiado"), se añade la
   **costura de selección por plataforma** en `lib/services/engine/`:

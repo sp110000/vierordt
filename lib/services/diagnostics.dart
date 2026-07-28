@@ -1,33 +1,12 @@
 // lib/services/diagnostics.dart
 //
-// Instrumentación de diagnóstico: memoria residente (RSS) y utilidades para el
-// rastreo de crashes. Dart puro (`dart:io`), barato y seguro (nunca lanza).
-
-import 'dart:io';
-import 'package:logging/logging.dart';
-
-final Logger _memLog = Logger('MEMORY');
-
-int _mb(int bytes) => (bytes / (1024 * 1024)).round();
-
-/// Registra la memoria residente actual (RSS) y el pico (maxRss) con una
-/// etiqueta. Se usa para seguir el consumo antes/después de cargar el modelo,
-/// durante la importación y en la generación. Nunca lanza.
-void logMemory(String tag) {
-  try {
-    _memLog.info(
-        '[MEMORY] $tag  rss=${_mb(ProcessInfo.currentRss)}MB  '
-        'max=${_mb(ProcessInfo.maxRss)}MB');
-  } catch (_) {
-    // ProcessInfo puede no estar disponible en alguna plataforma: se ignora.
-  }
-}
-
-/// RSS actual en MB (o -1 si no está disponible). Para incluir en otros logs.
-int currentRssMb() {
-  try {
-    return _mb(ProcessInfo.currentRss);
-  } catch (_) {
-    return -1;
-  }
-}
+// Instrumentación de diagnóstico (memoria residente RSS y utilidades para el
+// rastreo de crashes). Selecciona por plataforma la implementación: nativa
+// (`diagnostics_io.dart`, con `dart:io`/`ProcessInfo`) o web (`diagnostics_web.dart`,
+// sin RSS). Los llamadores importan solo este archivo: `logMemory(tag)` y
+// `currentRssMb()`.
+//
+// Por defecto la variante nativa; si `dart:js_interop` está disponible (Flutter
+// web), la variante web.
+export 'diagnostics_io.dart'
+    if (dart.library.js_interop) 'diagnostics_web.dart';

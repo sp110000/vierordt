@@ -1,22 +1,19 @@
 // lib/services/model_manager.dart
 
 import 'dart:async';
-import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
 
-import 'model_downloader.dart';
 import 'generation_coordinator.dart';
 import 'generation_trace.dart';
 import 'diagnostics.dart';
 import 'token_bus.dart';
 // Selección del motor de inferencia por plataforma (nativo vs. web).
 import 'engine/engine_factory.dart';
-// Motor nativo concreto: solo para exponer sus contadores de diagnóstico
-// (`tokenStats`); la ruta de inferencia pasa por `_engine` (la interfaz).
-import 'engine/fllama_engine.dart';
+// Almacenamiento de modelos por plataforma (disco en nativo, IndexedDB/OPFS en
+// web); ver `storage/`. Provee `ModelStore` y los tipos de descarga.
+import 'storage/model_store.dart';
+import 'storage/model_store_factory.dart';
 
 // TAREA 4a: Registro de modelos
 enum ModelId { general, diagnostico, tratamiento, protocolo }
@@ -146,8 +143,13 @@ class ModelManager extends ChangeNotifier {
   // TAREA 4b: Estado de cada modelo
   final Map<ModelId, ModelState> _states = {};
   final Map<ModelId, double> _downloadProgress = {};
-  final Map<ModelId, ModelDownloader> _downloaders = {};
   final Map<ModelId, String> _errorMessages = {};
+
+  /// Almacenamiento de modelos (ficheros GGUF), **seleccionado por plataforma**
+  /// por el factory (`storage/model_store_factory.dart`): `IoModelStore` (disco)
+  /// en escritorio/móvil, `WebModelStore` en Flutter web. Encapsula todo el
+  /// acceso a `dart:io`; `ModelManager` solo orquesta la máquina de estados.
+  final ModelStore _store = createModelStore();
 
   // --- Gestión de Memoria ---
   // Contexto nativo cargado por modelo: el identificador que devuelve
@@ -189,10 +191,9 @@ class ModelManager extends ChangeNotifier {
   /// Contadores del bus de tokens, para incluirlos en la traza al cerrar una
   /// generación: si el bus vio eventos pero ninguno tenía destinatario, el motor
   /// nativo estaba emitiendo y el fallo está en el enrutado, no en el modelo.
-  // Diagnóstico específico del motor nativo (fllama). Pendiente de mover tras la
-  // interfaz cuando `ModelManager` sea compatible con web (paso 3: hoy este
-  // archivo importa `dart:io` y no compila en navegador de todos modos).
-  TokenBusStats get tokenBusStats => FllamaEngine.tokenStats;
+  /// Se obtiene del motor activo a través de la interfaz (el esqueleto web
+  /// devuelve contadores en cero).
+  TokenBusStats get tokenBusStats => _engine.tokenBusStats;
 
   /// Modelo dueño de un `contextId` (o `null` si no está cargado).
   ModelId? _modelIdForContext(double contextId) {
@@ -272,50 +273,14 @@ class ModelManager extends ChangeNotifier {
     }
   }
 
-  // TAREA 4c: Rutas de almacenamiento
-  Future<String> _modelsDir() async {
-    Directory? dir;
-    // EN MODO DEBUG, USA UNA CARPETA PÚBLICA PARA FACILITAR LAS PRUEBAS
-    if (kDebugMode) {
-      _log.warning(
-          'MODO DEBUG: Usando almacenamiento externo para modelos. NO USAR EN PRODUCCIÓN.');
-      // SOLUCIÓN ROBUSTA Y MULTIPLATAFORMA:
-      // getExternalStorageDirectory() es más fiable que getDownloadsDirectory() en móviles.
-      // En iOS, apunta a un directorio accesible a través de la app "Archivos".
-      // En Android, apunta al almacenamiento primario compartido.
-      dir = await getExternalStorageDirectory();
-    } else {
-      // EN MODO RELEASE, USA LA CARPETA PRIVADA Y SEGURA
-      dir = await getApplicationDocumentsDirectory();
-    }
-
-    if (dir != null) {
-      final modelsPath =
-          p.join(dir.path, 'VierordtModels'); // Nombre de carpeta claro
-      await Directory(modelsPath).create(recursive: true);
-      return modelsPath;
-    }
-    throw Exception("No se pudo obtener un directorio de almacenamiento.");
-  }
-
-  Future<String> getModelPath(ModelId id) async {
-    final dir = await _modelsDir();
-    return p.join(dir, models[id]!.fileName);
-  }
-
-  Future<bool> isDownloaded(ModelId id) async {
-    final path = await getModelPath(id);
-    final file = File(path);
-    if (await file.exists()) {
-      // Validación robusta contra crashes nativos por archivos incompletos.
-      // Comparamos el tamaño real con un umbral razonable del tamaño esperado.
-      // Usamos el 95% para dar un margen a posibles variaciones de compresión.
-      final expectedSizeInBytes =
-          (models[id]!.estimatedSizeMb * 1024 * 1024) * 0.95;
-      final actualSizeInBytes = await file.length();
-      return actualSizeInBytes > expectedSizeInBytes;
-    }
-    return false;
+  /// ¿Está el modelo [id] descargado con tamaño suficiente? Usa el 95 % del
+  /// tamaño estimado como suelo para descartar descargas truncadas (así acepta
+  /// cualquier cuantización ya presente por sideload). El acceso a ficheros lo
+  /// resuelve el `_store` (disco en nativo).
+  Future<bool> isDownloaded(ModelId id) {
+    final config = models[id]!;
+    final minBytes = (config.estimatedSizeMb * 1024 * 1024 * 0.95).round();
+    return _store.exists(config.fileName, minBytes: minBytes);
   }
 
   // TAREA 4d: Descarga de modelos (reanudable + verificación de checksum).
@@ -332,17 +297,13 @@ class ModelManager extends ChangeNotifier {
 
     _setState(id, ModelState.downloading);
 
-    final downloader = ModelDownloader();
-    _downloaders[id] = downloader;
-
     try {
-      final target = File(await getModelPath(id));
       _log.info('Descargando ${config.displayName} desde ${config.url}');
 
-      final status = await downloader.download(
+      final status = await _store.download(
+        config.fileName,
         url: config.url,
-        target: target,
-        expectedSha256: config.sha256,
+        sha256: config.sha256,
         // Cancelación cooperativa: cuando el estado deja de ser "downloading".
         isCancelled: () => getState(id) != ModelState.downloading,
         onProgress: (progress, received, total) {
@@ -371,8 +332,6 @@ class ModelManager extends ChangeNotifier {
         _setState(id, ModelState.error, error: e.toString());
       }
     } finally {
-      downloader.close();
-      _downloaders.remove(id);
       _downloadProgress.remove(id);
     }
   }
@@ -383,20 +342,15 @@ class ModelManager extends ChangeNotifier {
 
     // Cambiar el estado hace que isCancelled() sea true en el descargador.
     _setState(id, ModelState.notDownloaded);
-    // Cerrar el cliente aborta el stream si está bloqueado en red.
-    _downloaders[id]?.close();
-    // Se CONSERVA el fichero .part para permitir reanudar la descarga después.
+    // Aborta el cliente si está bloqueado en red (conserva el .part para reanudar).
+    _store.cancelDownload(models[id]!.fileName);
   }
 
   Future<void> deleteModel(ModelId id) async {
     await cancelDownload(id); // Detiene la descarga si está en curso.
     if (getState(id) == ModelState.ready) await unloadModel(id);
-    final path = await getModelPath(id);
-    final file = File(path);
-    if (await file.exists()) await file.delete();
-    // Elimina también cualquier descarga parcial pendiente de reanudar.
-    final partFile = File('$path.part');
-    if (await partFile.exists()) await partFile.delete();
+    // Elimina el fichero del modelo y cualquier descarga parcial pendiente.
+    await _store.delete(models[id]!.fileName);
     _setState(id, ModelState.notDownloaded);
   }
 
@@ -422,11 +376,12 @@ class ModelManager extends ChangeNotifier {
     }
     _setState(id, ModelState.loading);
     try {
-      final path = await getModelPath(id);
-      final sizeMb = await _fileSizeMb(path);
+      final fileName = models[id]!.fileName;
+      final path = await _store.locate(fileName);
+      final sizeMb = await _store.sizeMb(fileName);
       // La RUTA importa para el diagnóstico, no es adorno: el modelo se mapea
       // con `mmap` (useMmap por defecto) y en modo debug vive en almacenamiento
-      // **externo** (`_modelsDir`, más abajo), que en Android es un volumen
+      // **externo** (el `_store`), que en Android es un volumen
       // emulado por FUSE. Los fallos de página del prefill a través de FUSE son
       // mucho más caros que sobre el almacenamiento interno, así que el tiempo
       // hasta el primer token depende de dónde esté el fichero.
@@ -471,15 +426,6 @@ class ModelManager extends ChangeNotifier {
       _setState(id, ModelState.error, error: errorMessage);
       rethrow;
     }
-  }
-
-  /// Tamaño del fichero en MB (o -1 si no existe/no accesible).
-  Future<int> _fileSizeMb(String path) async {
-    try {
-      final f = File(path);
-      if (await f.exists()) return (await f.length() / (1024 * 1024)).round();
-    } catch (_) {/* ignorar */}
-    return -1;
   }
 
   // TAREA 4f: Descarga de memoria

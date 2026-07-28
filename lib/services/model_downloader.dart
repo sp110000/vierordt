@@ -16,21 +16,12 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 
-/// Resultado de una descarga que no lanzó excepción.
-enum DownloadStatus { completed, cancelled }
-
-/// Causa tipificada de un fallo de descarga.
-enum DownloadErrorKind { network, checksum, io, notConfigured }
-
-/// Excepción de descarga con causa clasificada para permitir un manejo robusto.
-class DownloadException implements Exception {
-  final DownloadErrorKind kind;
-  final String message;
-  DownloadException(this.kind, this.message);
-
-  @override
-  String toString() => 'DownloadException(${kind.name}): $message';
-}
+// Los tipos de resultado/error de descarga viven en el almacén web-safe
+// (`storage/model_store.dart`) para que el lado sin `dart:io` pueda usarlos;
+// aquí se reexportan por compatibilidad con los consumidores de este archivo.
+import 'storage/model_store.dart';
+export 'storage/model_store.dart'
+    show DownloadStatus, DownloadErrorKind, DownloadException;
 
 /// Descargador reanudable y verificable de ficheros grandes.
 class ModelDownloader {

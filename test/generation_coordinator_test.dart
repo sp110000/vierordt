@@ -6,10 +6,12 @@
 import 'dart:async';
 import 'package:test/test.dart';
 import 'package:vierordt/services/generation_coordinator.dart';
+import 'package:vierordt/services/token_bus.dart';
 
 /// Los tests del coordinador solo ejercitan `complete`/`stop`; el ciclo de vida
-/// del modelo (`loadContext`/`releaseContext`) no lo invoca el coordinador, así
-/// que los motores falsos lo cubren con esta implementación por defecto.
+/// del modelo (`loadContext`/`releaseContext`) y el diagnóstico (`tokenBusStats`)
+/// no los invoca el coordinador, así que los motores falsos los cubren con esta
+/// implementación por defecto.
 mixin _NoLifecycleEngine implements InferenceEngine {
   @override
   Future<double?> loadContext(String path,
@@ -20,6 +22,9 @@ mixin _NoLifecycleEngine implements InferenceEngine {
 
   @override
   Future<void> releaseContext(double contextId) async {}
+
+  @override
+  TokenBusStats get tokenBusStats => TokenBusStats();
 }
 
 /// Motor falso fiel al contrato de llama.cpp/fllama.

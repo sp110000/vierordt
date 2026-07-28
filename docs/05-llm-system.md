@@ -60,10 +60,18 @@ stateDiagram-v2
     error --> downloading: reintento
 ```
 
-## Descarga
+## Descarga y almacenamiento
 
-`ModelManager.downloadModel` delega en el servicio **`ModelDownloader`**
-(`services/model_downloader.dart`), responsable único de la descarga robusta:
+`ModelManager` no toca el sistema de ficheros directamente: delega en la
+interfaz **`ModelStore`** (`services/storage/model_store.dart`),
+**seleccionada por plataforma** por `model_store_factory.dart` (imports
+condicionales, igual que el motor): `IoModelStore` (disco vía `dart:io` +
+`path_provider` + `ModelDownloader`) en escritorio/móvil, `WebModelStore`
+(esqueleto IndexedDB/OPFS) en web. Gracias a esto `ModelManager` **no importa
+`dart:io`** y es web-compilable (aunque la app aún no: ver `docs/10`).
+
+En nativo, `IoModelStore` usa **`ModelDownloader`** (`services/model_downloader.dart`),
+responsable único de la descarga robusta:
 
 - **Reanudable**: escribe en `${destino}.gguf.part` y reanuda con `Range: bytes=<offset>-`
   (HTTP 206). Si el servidor ignora el Range (200), reinicia limpio.

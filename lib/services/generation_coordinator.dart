@@ -13,6 +13,7 @@
 import 'dart:async';
 
 import 'generation_trace.dart';
+import 'token_bus.dart';
 
 /// Motor de inferencia abstracto: el **único** punto por el que el resto de la
 /// app habla con un backend de inferencia concreto. Cubre el ciclo completo
@@ -49,6 +50,10 @@ abstract class InferenceEngine {
   /// Solicita **abortar** la generación en curso de [contextId] (libera el
   /// contexto de forma determinista).
   Future<void> stop(double contextId);
+
+  /// Contadores de diagnóstico del enrutado de tokens del motor. Un motor sin
+  /// bus de tokens (p. ej. el esqueleto web) devuelve contadores en cero.
+  TokenBusStats get tokenBusStats;
 }
 
 /// Serializa las generaciones **por `contextId`**: nunca lanza una nueva
