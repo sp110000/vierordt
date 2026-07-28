@@ -62,6 +62,22 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   compara el tipo **exacto**).
 
 ### Añadido
+- **Motor de inferencia web con wllama (paso 4 — ⚠️ NO VERIFICADO).**
+  `WebLlamaEngine` (`lib/services/engine/web_llama_engine.dart`) pasa de esqueleto
+  a implementación real de `InferenceEngine` sobre **wllama** (llama.cpp en
+  WebAssembly, que lee el MISMO GGUF que el motor nativo), enlazada con
+  `dart:js_interop`. Toda la lógica específica de la versión de wllama se aísla en
+  un puente JS pequeño (`web/wllama_glue.js`, expone `globalThis.vierordtWllama`),
+  para poder ajustarla sin tocar Dart. En web, `loadContext(path)` interpreta
+  `path` como la **URL** del GGUF (no una ruta de disco), y `contextId` es
+  sintético (wllama = un contexto por instancia). **Estado honesto:** este código
+  **no se ha compilado ni ejecutado** (sin toolchain/navegador aquí) y la API de
+  wllama es específica de versión — es un borrador funcional que **requiere
+  depuración en Flutter web**; supuestos y preparación (vendorizar wllama,
+  `index.html`, cabeceras COOP/COEP, gap de `WebModelStore.locate`→URL) en
+  **`docs/16-motor-web-wllama.md`**. Se retira `test/web_llama_engine_test.dart`
+  (el motor ya depende de `dart:js_interop` y solo es ejercitable en navegador; el
+  contrato de `InferenceEngine` se sigue probando en VM con los motores falsos).
 - **Almacenamiento de modelos abstraído por plataforma (paso 3 hacia multiplataforma).**
   Se saca todo el acceso a `dart:io`/`path_provider`/`ModelDownloader` de
   `ModelManager` detrás de una interfaz `ModelStore` (`lib/services/storage/`),

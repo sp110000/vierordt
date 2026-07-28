@@ -32,7 +32,8 @@ saneo ejecutable de `widget_test.dart`.
 
 **Tareas urgentes derivadas:**
 - ✅ **[Web] Retirado**: eliminada la carpeta `web/` y la plataforma en `.metadata`. Reintroducir solo si en el futuro se rediseña el motor (WASM o cliente-servidor).
-- 🟡 **[Web · motor+almacenamiento] Costura de plataforma lista (pasos 2–3)**: el motor LLM (`services/engine/engine_factory.dart`) y el almacenamiento de modelos (`services/storage/model_store_factory.dart`) se seleccionan por plataforma con imports condicionales, con esqueletos web (`WebLlamaEngine`, `WebModelStore`). `ModelManager` ya **no importa `dart:io`** (es web-compilable). **Sigue sin habilitar web**: falta (a) motor GGUF real en WASM/WebGPU + almacén IndexedDB/OPFS real, y (b) portar `onnxruntime` (RAG), `drift` (DB) y el resto del grafo (`app_state`, pantallas) a web.
+- 🟡 **[Web · motor+almacenamiento] Costura de plataforma lista (pasos 2–3)**: el motor LLM (`services/engine/engine_factory.dart`) y el almacenamiento de modelos (`services/storage/model_store_factory.dart`) se seleccionan por plataforma con imports condicionales. `ModelManager` ya **no importa `dart:io`** (es web-compilable).
+- 🟠 **[Web · motor wllama] Implementado pero NO VERIFICADO (paso 4)**: `WebLlamaEngine` sobre wllama (llama.cpp→WASM, mismo GGUF) con puente `web/wllama_glue.js` y `dart:js_interop`. **Sin compilar ni ejecutar** (borrador que requiere depuración en navegador); supuestos, preparación y gaps en **`docs/16-motor-web-wllama.md`**. **Sigue sin habilitar web**: falta (a) `WebModelStore.locate`→URL real + almacén IndexedDB/OPFS, y (b) portar `onnxruntime` (RAG), `drift` (DB) y el resto del grafo (`app_state`, pantallas) a web.
 - **[Escritorio]** Verificar por ejecución Windows/macOS/Linux (build + carga de modelo + RAG); documentar resultado.
 - **[Android]** Evaluar multi-ABI (`armeabi-v7a`, `x86_64`) — hoy solo arm64 (ver "Mejoras futuras").
 
