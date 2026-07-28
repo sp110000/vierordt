@@ -7,15 +7,16 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
-// Placeholder para tu librería de llama.cpp.
-// Asumimos que tiene métodos para inicializar, generar y liberar.
-import 'package:fllama/fllama.dart';
-
 import 'model_downloader.dart';
 import 'generation_coordinator.dart';
 import 'generation_trace.dart';
 import 'diagnostics.dart';
 import 'token_bus.dart';
+// Selección del motor de inferencia por plataforma (nativo vs. web).
+import 'engine/engine_factory.dart';
+// Motor nativo concreto: solo para exponer sus contadores de diagnóstico
+// (`tokenStats`); la ruta de inferencia pasa por `_engine` (la interfaz).
+import 'engine/fllama_engine.dart';
 
 // TAREA 4a: Registro de modelos
 enum ModelId { general, diagnostico, tratamiento, protocolo }
@@ -156,14 +157,15 @@ class ModelManager extends ChangeNotifier {
   final Map<ModelId, bool> _isGenerating = {};
   Timer? _autoUnloadTimer;
 
-  /// Motor de inferencia activo (hoy: llama.cpp nativo vía `_FllamaEngine`).
+  /// Motor de inferencia activo, **seleccionado por plataforma** por el factory
+  /// (`engine/engine_factory.dart`): `FllamaEngine` (llama.cpp nativo) en
+  /// escritorio/móvil, `WebLlamaEngine` en Flutter web.
   ///
   /// **Toda** la interacción con el backend de inferencia —cargar/soltar
   /// contexto, generar, abortar— pasa por esta interfaz [InferenceEngine]. Es la
-  /// costura por la que una implementación alternativa (p. ej. un motor WASM
-  /// para Flutter web que también lea GGUF) se conectaría **sin tocar** el resto
-  /// del `ModelManager`.
-  final InferenceEngine _engine = _FllamaEngine();
+  /// costura por la que cada plataforma conecta su implementación **sin tocar**
+  /// el resto del `ModelManager`.
+  final InferenceEngine _engine = createInferenceEngine();
 
   /// Coordinador de generaciones **por contexto**. Serializa las `completion`
   /// nativas y las aborta de forma determinista (`stopCompletion`), evitando el
@@ -187,7 +189,10 @@ class ModelManager extends ChangeNotifier {
   /// Contadores del bus de tokens, para incluirlos en la traza al cerrar una
   /// generación: si el bus vio eventos pero ninguno tenía destinatario, el motor
   /// nativo estaba emitiendo y el fallo está en el enrutado, no en el modelo.
-  TokenBusStats get tokenBusStats => _FllamaEngine.tokenStats;
+  // Diagnóstico específico del motor nativo (fllama). Pendiente de mover tras la
+  // interfaz cuando `ModelManager` sea compatible con web (paso 3: hoy este
+  // archivo importa `dart:io` y no compila en navegador de todos modos).
+  TokenBusStats get tokenBusStats => FllamaEngine.tokenStats;
 
   /// Modelo dueño de un `contextId` (o `null` si no está cargado).
   ModelId? _modelIdForContext(double contextId) {
@@ -639,123 +644,5 @@ class ModelManager extends ChangeNotifier {
     });
 
     return completer.future;
-  }
-}
-
-/// Adaptador de `fllama` a la interfaz [InferenceEngine] del coordinador.
-class _FllamaEngine implements InferenceEngine {
-  static final Logger _log = Logger('FllamaEngine');
-
-  /// Tope de tokens por respuesta. 2048 hacía que TinyLlama generase respuestas
-  /// larguísimas en el teléfono (la respuesta se muestra de una vez, así que el
-  /// usuario esperaba toda la generación). Un tope de 512 —el *system prompt* ya
-  /// pide respuestas concisas— reduce drásticamente la latencia sin recortar una
-  /// respuesta clínica normal.
-  static const int _maxResponseTokens = 512;
-
-  /// Secuencias de fin de turno de **Qwen2.5 (ChatML)**: `<|im_end|>` cierra el
-  /// turno del asistente; `<|endoftext|>` es el EOS del modelo; `<|im_start|>`
-  /// se añade por seguridad para cortar si el modelo intenta abrir un turno
-  /// nuevo (p. ej. simular al usuario) en vez de terminar.
-  static const List<String> _stopSequences = [
-    '<|im_end|>',
-    '<|endoftext|>',
-    '<|im_start|>',
-  ];
-
-  /// Temperatura baja para respuestas clínicas **factuales**: el default (0.8)
-  /// producía texto con invenciones/divagaciones. 0.3 enfoca la generación.
-  static const double _temperature = 0.3;
-
-  /// Penalización por repetición. **Imprescindible con `_temperature` baja:** sin
-  /// ella (`fllama` la deja en `1.0` = desactivada) el muestreo casi-avaro entra en
-  /// **bucles de repetición** —observado en dispositivo: un token numérico que se
-  /// repetía sin fin (`000000…`) y listas que no convergían y se truncaban al llegar
-  /// a `_maxResponseTokens`—. `1.1` es el valor clásico de llama.cpp: corta la
-  /// degeneración sin dañar la fluidez. Verificado que el nativo la aplica:
-  /// `jni.cpp:296` → `sparams.penalty_repeat`.
-  static const double _penaltyRepeat = 1.1;
-
-  /// Ventana (nº de tokens recientes) sobre la que actúa la penalización. 256 cubre
-  /// repeticiones **estructurales** (p. ej. una lista que se repite), más allá de las
-  /// inmediatas que atraparían los 64 por defecto.
-  static const int _penaltyLastN = 256;
-
-  /// Bus **único** de tokens para todo el proceso, demultiplexado por
-  /// `contextId`.
-  ///
-  /// ⚠️ No volver a suscribirse/desuscribirse del `EventChannel` por generación
-  /// (lo que hacía la versión anterior): en Flutter el manejador de un
-  /// `EventChannel` es **global por nombre de canal**, así que el `cancel`
-  /// tardío de una generación anterior desmonta el de la generación en curso y
-  /// anula el `eventSink` nativo (`FllamaPlugin.kt:157-159`). La consecuencia
-  /// observable es exactamente el fallo que se estaba investigando: cero tokens
-  /// y `TimeoutException` a los 120 s, de forma **permanente** hasta reiniciar.
-  /// Ver `token_bus.dart` para el detalle y `test/token_bus_test.dart` para la
-  /// prueba de regresión.
-  static final TokenBus _tokens = TokenBus(
-    source: () => Fllama.instance()?.onTokenStream,
-    onLog: (String message, [Object? e, StackTrace? st]) =>
-        _log.severe(message, e, st),
-  );
-
-  /// Contadores del bus (diagnóstico).
-  static TokenBusStats get tokenStats => _tokens.stats;
-
-  @override
-  Future<double?> loadContext(String path,
-      {required int nCtx,
-      required int nThreads,
-      required bool useMlock}) async {
-    final context = await Fllama.instance()?.initContext(
-      path,
-      nCtx: nCtx,
-      nThreads: nThreads,
-      useMlock: useMlock,
-    );
-    // fllama devuelve un mapa con la clave numérica `contextId`; el resto de la
-    // app solo necesita ese identificador.
-    final id = context?['contextId'];
-    return (id as num?)?.toDouble();
-  }
-
-  @override
-  Future<void> releaseContext(double contextId) async {
-    await Fllama.instance()?.releaseContext(contextId);
-  }
-
-  @override
-  Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
-    TokenSink? sink;
-
-    if (onToken != null) {
-      sink = (String token) => onToken(token);
-      _tokens.register(contextId, sink);
-    }
-
-    try {
-      final result = await Fllama.instance()?.completion(
-        contextId,
-        prompt: prompt,
-        nPredict: _maxResponseTokens,
-        temperature: _temperature,
-        penaltyRepeat:
-            _penaltyRepeat, // evita bucles de repetición (000…, listas)
-        penaltyLastN: _penaltyLastN,
-        stop: _stopSequences,
-        emitRealtimeCompletion: onToken != null, // streaming token a token
-      );
-      return result?['text'] as String?;
-    } finally {
-      // Contabilidad en Dart: NO toca el canal de plataforma, así que un
-      // desregistro tardío nunca puede dejar muda a la generación siguiente.
-      if (sink != null) _tokens.unregister(contextId, sink);
-    }
-  }
-
-  @override
-  Future<void> stop(double contextId) async {
-    await Fllama.instance()?.stopCompletion(contextId: contextId);
   }
 }

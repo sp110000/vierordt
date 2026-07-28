@@ -78,7 +78,7 @@ void main() {
       final recibidosGen1 = <String>[];
       final recibidosGen2 = <String>[];
 
-      // Generación 1: se suscribe al empezar (como hacía `_FllamaEngine`).
+      // Generación 1: se suscribe al empezar (como hacía `FllamaEngine`).
       final sub1 = channel
           .receiveBroadcastStream()
           .listen((e) => recibidosGen1.add('t'));

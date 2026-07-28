@@ -32,6 +32,7 @@ saneo ejecutable de `widget_test.dart`.
 
 **Tareas urgentes derivadas:**
 - ✅ **[Web] Retirado**: eliminada la carpeta `web/` y la plataforma en `.metadata`. Reintroducir solo si en el futuro se rediseña el motor (WASM o cliente-servidor).
+- 🟡 **[Web · motor] Costura de plataforma lista (paso 2)**: el motor LLM se selecciona por plataforma vía `services/engine/engine_factory.dart` (imports condicionales) con un `WebLlamaEngine` esqueleto (`web_llama_engine.dart`). **No habilita web**: falta (a) motor GGUF real en WASM/WebGPU, (b) hacer `ModelManager` web-compatible — hoy importa `dart:io` para almacenamiento (paso 3), y (c) portar `onnxruntime` (RAG) y `drift` (DB) a web.
 - **[Escritorio]** Verificar por ejecución Windows/macOS/Linux (build + carga de modelo + RAG); documentar resultado.
 - **[Android]** Evaluar multi-ABI (`armeabi-v7a`, `x86_64`) — hoy solo arm64 (ver "Mejoras futuras").
 

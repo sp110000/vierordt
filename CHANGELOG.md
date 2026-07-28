@@ -62,6 +62,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   compara el tipo **exacto**).
 
 ### Añadido
+- **Selección del motor de inferencia por plataforma (paso 2 hacia multiplataforma).**
+  Sobre la interfaz `InferenceEngine` ensanchada (ver "Cambiado"), se añade la
+  **costura de selección por plataforma** en `lib/services/engine/`:
+  `engine_factory.dart` elige la implementación con **imports condicionales de
+  Dart** (`export … if (dart.library.js_interop) …`), no con `kIsWeb` —que es de
+  runtime y obligaría a compilar el binding nativo también en web—. El adaptador
+  nativo `_FllamaEngine` se **extrae** a `engine/fllama_engine.dart` como
+  `FllamaEngine` (única pieza que importa `package:fllama`), y `ModelManager`
+  obtiene su motor vía `createInferenceEngine()` en vez de instanciar fllama a
+  mano. Se añade `engine/web_llama_engine.dart`: `WebLlamaEngine`, una **segunda
+  implementación real** de `InferenceEngine` (esqueleto no funcional que
+  documenta la ruta llama.cpp→WASM/WebGPU y falla con `UnimplementedError` claro
+  donde necesita un motor). Prueba de lógica pura en
+  `test/web_llama_engine_test.dart`. **No habilita web todavía**: `ModelManager`
+  sigue importando `dart:io` (almacenamiento en disco) y los bloqueos de
+  `onnxruntime`/`drift` en web siguen abiertos (paso 3+). Sin cambio de
+  comportamiento en nativo.
 - **Traza de generación `[GEN]` (`lib/services/generation_trace.dart`):**
   instrumentación estructurada de una petición completa —RAG, carga de modelo,
   tamaño del prompt, llamada nativa, **tiempo hasta el primer token (prefill)**,

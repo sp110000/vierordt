@@ -19,7 +19,9 @@ import 'generation_trace.dart';
 /// —cargar un modelo en memoria, generar, abortar y liberarlo—, de modo que el
 /// `ModelManager` no dependa de ninguna librería nativa en particular.
 ///
-/// Hoy la única implementación es `_FllamaEngine` (llama.cpp nativo, GGUF).
+/// Hoy hay dos implementaciones: `FllamaEngine` (llama.cpp nativo, GGUF) y
+/// `WebLlamaEngine` (esqueleto para web); se seleccionan por plataforma en
+/// `services/engine/engine_factory.dart`.
 /// Una futura implementación para otra plataforma (p. ej. llama.cpp compilado a
 /// WebAssembly para Flutter web) se conecta implementando esta misma interfaz,
 /// sin tocar `ModelManager` ni `GenerationCoordinator`.
