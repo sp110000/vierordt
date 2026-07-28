@@ -62,6 +62,27 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   compara el tipo **exacto**).
 
 ### Añadido
+- **Desbloqueo de `flutter build web`: abstracción de embeddings y base de datos (paso 5 — ⚠️ NO VERIFICADO).**
+  Un `flutter build web` real falló al compilar las dependencias **FFI nativas**
+  que arrastra el grafo de `main.dart` (no el código nuevo): `onnxruntime`
+  (embeddings) y `sqlite3`/`ffi` (base de datos vía drift). Se sacan de la ruta
+  de web con imports condicionales, como el motor y el almacenamiento:
+  - **Embeddings** (`lib/services/embedding/`): interfaz `Embedder` +
+    `embedder_factory.dart` → `NativeEmbedder` (envuelve `OnnxEmbedder`/ONNX) o
+    `WebEmbedder` (sin ONNX; `isAvailable=false`). `RagService` deja de importar
+    `onnx_embedder.dart` y usa el factory: en web el RAG **cae a recuperación
+    léxica (FTS5/BM25)**, su fallback ya existente.
+  - **Base de datos** (`lib/services/database/connection/`): se extrae el abridor
+    de conexión a `connection.dart` (selector) → `connection_native.dart`
+    (`drift/native`, sqlite3 FFI) o `connection_web.dart` (`drift/wasm`, sqlite3
+    en WebAssembly). `database.g.dart` (generado) **no se toca**.
+  Con esto `onnxruntime` y `sqlite3` FFI dejan de estar en el grafo de web.
+  **Aún NO compila web del todo**: quedan más `import 'dart:io'` en el grafo
+  (`app_state`, `database_service`, `conversation_exporter`, `favorites_store`,
+  `pdf_processor`) y features nativas (PDF/OCR con `google_mlkit`) que exigen
+  variante web o deshabilitarse. La variante web de la DB (`connection_web.dart`)
+  requiere assets `web/sqlite3.wasm` + `web/drift_worker.js` (ver el fichero).
+  Sin cambio de comportamiento en nativo.
 - **Motor de inferencia web con wllama (paso 4 — ⚠️ NO VERIFICADO).**
   `WebLlamaEngine` (`lib/services/engine/web_llama_engine.dart`) pasa de esqueleto
   a implementación real de `InferenceEngine` sobre **wllama** (llama.cpp en

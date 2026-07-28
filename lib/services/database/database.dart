@@ -1,10 +1,6 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
 
+import 'connection/connection.dart';
 import 'tables.dart';
 import 'daos.dart';
 
@@ -16,7 +12,7 @@ part 'database.g.dart';
     tables: [Conversations, Messages, Documents, KnowledgeChunks, AuditLogs],
     daos: [ConversationsDao, KnowledgeDao, AuditDao])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase() : super(openConnection());
 
   /// Se asegura de que la base de datos esté abierta y las migraciones se hayan ejecutado.
   Future<void> initialize() async {
@@ -90,13 +86,4 @@ class AppDatabase extends _$AppDatabase {
       'END;',
     );
   }
-}
-
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    // Cambiamos el nombre para forzar la creación de una nueva DB en blanco.
-    final file = File(p.join(dbFolder.path, 'vierordt_v2.db'));
-    return NativeDatabase(file);
-  });
 }

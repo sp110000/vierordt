@@ -23,7 +23,8 @@
 import '../models/knowledge_chunk.dart';
 import 'package:logging/logging.dart';
 import '../services/database_service.dart';
-import '../services/onnx_embedder.dart';
+import 'embedding/embedder.dart';
+import 'embedding/embedder_factory.dart';
 
 /// Servicio encargado de la Recuperación Aumentada por Generación (RAG).
 ///
@@ -36,7 +37,12 @@ class RagService {
 
   final _log = Logger('RagService');
 
-  /// Indica si el motor de embeddings ONNX está cargado y listo.
+  /// Motor de embeddings **seleccionado por plataforma** (`embedding/`):
+  /// `NativeEmbedder` (MiniLM ONNX) en escritorio/móvil, `WebEmbedder` (sin ONNX)
+  /// en web. Toda la generación de vectores pasa por esta interfaz.
+  final Embedder _embedder = createEmbedder();
+
+  /// Indica si el motor de embeddings semántico está cargado y listo.
   bool _onnxReady = false;
 
   // ─── Inicialización ─────────────────────────────────────────
@@ -45,9 +51,11 @@ class RagService {
   /// Intenta cargar el modelo ONNX desde los assets del sistema.
   Future<void> init() async {
     try {
-      await OnnxEmbedder.create();
-      _onnxReady = OnnxEmbedder.instance.isAvailable;
-      _log.info('ONNX embedder listo. Dim=384');
+      await _embedder.init();
+      _onnxReady = _embedder.isAvailable;
+      _log.info(_onnxReady
+          ? 'Embedder semántico listo. Dim=${_embedder.dimension}'
+          : 'Embedder semántico no disponible; recuperación léxica BM25 (FTS5).');
     } catch (e, stackTrace) {
       _onnxReady = false; // Fallback automático a recuperación léxica BM25
       _log.warning('ONNX no disponible, usando recuperación léxica BM25 (FTS5).',
@@ -140,8 +148,7 @@ class RagService {
     String? category,
   }) async {
     // 1. Embedding semántico de la query
-    final queryEmb =
-        await OnnxEmbedder.instance.encode(query); // 384-dim vector
+    final queryEmb = await _embedder.encode(query); // 384-dim vector
 
     // 2. OPTIMIZACIÓN: En lugar de cargar TODOS los chunks, usamos FTS5 como
     //    un primer filtro rápido para obtener un conjunto de candidatos.
@@ -199,7 +206,7 @@ class RagService {
   /// Usado por pdf_processor.dart al insertar nuevos chunks.
   Future<List<double>> encodeText(String text) async {
     if (_onnxReady) {
-      return OnnxEmbedder.instance.encode(text);
+      return _embedder.encode(text);
     }
     // Sin ONNX no hay embedding semántico. Se almacena vacío: la recuperación
     // léxica (FTS5/BM25) ya cubre estos chunks, y `migrateEmbeddings` rellena el
@@ -228,12 +235,12 @@ class RagService {
       final chunk = allChunks[i];
 
       // Solo re-indexar si el embedding NO es de 384 dims (ya migrado)
-      if (chunk.embedding.length == OnnxEmbedder.embeddingDim) {
+      if (chunk.embedding.length == _embedder.dimension) {
         onProgress?.call(i + 1, total);
         continue;
       }
 
-      final newEmb = await OnnxEmbedder.instance.encode(chunk.content);
+      final newEmb = await _embedder.encode(chunk.content);
       await DatabaseService.instance.updateChunkEmbedding(chunk.id, newEmb);
       onProgress?.call(i + 1, total);
     }
