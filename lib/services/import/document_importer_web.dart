@@ -24,7 +24,7 @@ class WebDocumentImporter implements DocumentImporter {
   Future<ImportedDocument?> pickAndExtract({
     void Function(String status)? onStatus,
   }) async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
       withData: true, // en web necesitamos los bytes (no hay ruta de disco)

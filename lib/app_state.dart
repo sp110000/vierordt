@@ -263,7 +263,7 @@ class AppState extends ChangeNotifier {
     VoidCallback? onFinish,
     void Function(String message)? onError,
   }) async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['gguf'],
       withData: true, // necesitamos los bytes para pasarlos al motor
