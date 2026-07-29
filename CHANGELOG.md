@@ -61,6 +61,18 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `ElevatedButton.icon` (Flutter construye una subclase privada y `byType`
   compara el tipo **exacto**).
 
+### Corregido
+- **Web/DB: nombre del worker de drift y assets WASM.** `connection_web.dart`
+  referenciaba `drift_worker.js`, pero el fichero que genera drift se llama
+  `drift_worker.dart.js` (corregido). Se añade el entrypoint `web/drift_worker.dart`
+  (`WasmDatabase.workerMainForOpen()`), que debe compilarse con
+  `dart compile js -O4 web/drift_worker.dart`. Falta un binario que no se puede
+  versionar: `web/sqlite3.wasm` (descargar de la release de drift que coincida con
+  `pubspec.lock`, hoy **drift 2.31.0**). Sin ese `.wasm`, el navegador falla en el
+  arranque con *"Incorrect response MIME type. Expected 'application/wasm'"* (el
+  dev-server devuelve el `index.html` de fallback). Instrucciones en
+  `connection_web.dart`.
+
 ### Cambiado
 - **`PDFProcessor` descompuesto por responsabilidad única (SRP).** El monolito
   mezclaba tres responsabilidades nativas: **lectura** de texto (syncfusion),
