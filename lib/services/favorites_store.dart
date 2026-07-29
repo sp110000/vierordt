@@ -6,11 +6,10 @@
 // dependencias nuevas.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:logging/logging.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+
+import 'favorites_persistence.dart';
 
 class FavoritesStore {
   static final FavoritesStore instance = FavoritesStore._();
@@ -19,17 +18,14 @@ class FavoritesStore {
   final _log = Logger('FavoritesStore');
   Set<String> _ids = {};
 
-  Future<File> _file() async {
-    final base = await getApplicationDocumentsDirectory();
-    return File(p.join(base.path, 'favorites.json'));
-  }
-
-  /// Carga los favoritos desde disco (idempotente; tolerante a fallos).
+  /// Carga los favoritos del almacenamiento (idempotente; tolerante a fallos).
+  /// El backend (fichero en nativo, memoria en web) lo resuelve
+  /// `favorites_persistence.dart`.
   Future<void> load() async {
     try {
-      final f = await _file();
-      if (await f.exists()) {
-        final data = jsonDecode(await f.readAsString());
+      final raw = await readFavoritesRaw();
+      if (raw != null) {
+        final data = jsonDecode(raw);
         _ids = (data as List).map((e) => e.toString()).toSet();
       }
     } catch (e, st) {
@@ -55,8 +51,7 @@ class FavoritesStore {
 
   Future<void> _save() async {
     try {
-      final f = await _file();
-      await f.writeAsString(jsonEncode(_ids.toList()));
+      await writeFavoritesRaw(jsonEncode(_ids.toList()));
     } catch (e, st) {
       _log.warning('No se pudieron guardar los favoritos.', e, st);
     }

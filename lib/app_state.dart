@@ -1,13 +1,9 @@
 // lib/app_state.dart
 // CORREGIDO: permite cancelar la generación al salir del chat
 import 'dart:async';
-import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
 import 'models/conversation.dart';
 import 'models/message.dart';
 import 'models/knowledge_chunk.dart';
@@ -15,9 +11,11 @@ import 'services/database_service.dart';
 import 'services/model_manager.dart'; // Importar el nuevo gestor
 import 'services/llm_engine.dart';
 import 'services/rag_service.dart';
-import 'services/pdf_processor.dart';
 import 'services/intent_classifier.dart';
 import 'services/conversation_exporter.dart';
+import 'services/conversation_exporter_factory.dart';
+import 'services/import/document_importer.dart';
+import 'services/import/document_importer_factory.dart';
 import 'services/favorites_store.dart';
 import 'services/diagnostics.dart';
 import 'services/generation_trace.dart';
@@ -28,6 +26,13 @@ import 'services/generation_trace.dart';
 /// de IA y la persistencia de datos, notificando a la UI sobre cambios.
 class AppState extends ChangeNotifier {
   final _log = Logger('AppState');
+
+  /// Importación de documentos y exportación de consultas, **seleccionadas por
+  /// plataforma**: reales en escritorio/móvil, no soportadas en web (PDF/OCR y
+  /// exportación a fichero son capacidades nativas). Ver `services/import/` y
+  /// `services/conversation_exporter_factory.dart`.
+  final DocumentImporter _importer = createDocumentImporter();
+  final ConversationExporter _exporter = createConversationExporter();
 
   /// Lista de conversaciones cargadas en memoria.
   List<Conversation> conversations = [];
@@ -162,59 +167,55 @@ class AppState extends ChangeNotifier {
     VoidCallback? onFinish,
     Function(String error)? onError,
   }) async {
-    File? storedFile;
+    if (!_importer.isSupported) {
+      onError?.call(
+          'La importación de documentos PDF no está disponible en esta plataforma.');
+      onFinish?.call();
+      return;
+    }
+    String? storedPath;
+    var started = false;
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
+      // Selección + copia + extracción de fragmentos. Devuelve null si el usuario
+      // cancela; informa fases por `onStatus`. Todo el `dart:io`/OCR vive en el
+      // importador seleccionado por plataforma (services/import/).
+      final imported = await _importer.pickAndExtract(
+        onStatus: (status) {
+          if (!started) {
+            started = true;
+            onStart?.call();
+          }
+          _updateImport(importing: true, status: status);
+        },
       );
+      if (imported == null) return; // cancelado (finally resetea y avisa)
 
-      if (result == null || result.files.single.path == null) {
-        onFinish?.call();
-        return;
-      }
+      storedPath = imported.storagePath;
+      final fileName = imported.fileName;
 
-      onStart?.call();
-      // Feedback inmediato: el usuario ve que su documento se está subiendo.
-      _updateImport(importing: true, status: 'Guardando documento…');
-
-      final picked = File(result.files.single.path!);
-      final fileName = result.files.single.name;
-
-      // 1. Copiar el PDF a almacenamiento propio de la app (persistente).
-      //    file_picker entrega un fichero en caché que puede desaparecer.
-      final dir = await _documentsStorageDir();
-      storedFile = await picked.copy(p.join(dir, '${const Uuid().v4()}.pdf'));
-      final sizeKb = (await storedFile.length() / 1024).round();
-
-      _log.info('[PDF] Importando "$fileName" (${sizeKb}KB)');
+      _log.info('[PDF] Importando "$fileName" (${imported.sizeKb}KB)');
       logMemory('pdf:antes-de-procesar');
       final importSw = Stopwatch()..start();
 
-      // 2. Extraer fragmentos del PDF ya almacenado.
-      _updateImport(status: 'Extrayendo texto del documento…');
-      final processingResult =
-          await PDFProcessor.processFile(storedFile, fileName);
-
       // Si el procesamiento falla, limpiar el fichero copiado y salir
       // (no se crea un documento huérfano).
-      if (processingResult.hasError) {
-        _log.severe('Fallo al procesar PDF: ${processingResult.errorMessage}');
-        await _safeDeleteFile(storedFile);
-        onError?.call(processingResult.errorMessage ??
-            'Error desconocido al procesar el PDF.');
+      if (imported.hasError) {
+        _log.severe('Fallo al procesar PDF: ${imported.errorMessage}');
+        await _importer.deleteStored(storedPath);
+        onError?.call(
+            imported.errorMessage ?? 'Error desconocido al procesar el PDF.');
         return;
       }
 
-      // 3. Registrar el documento con su ruta y tamaño reales.
-      final doc = await DatabaseService.instance
-          .createDocument(fileName, path: storedFile.path, sizeKb: sizeKb);
+      // Registrar el documento con su ruta y tamaño reales.
+      final doc = await DatabaseService.instance.createDocument(fileName,
+          path: storedPath, sizeKb: imported.sizeKb);
 
-      // 4. Generar embeddings e indexar cada fragmento (con progreso).
-      final total = processingResult.chunks.length;
+      // Generar embeddings e indexar cada fragmento (con progreso).
+      final total = imported.chunks.length;
       _updateImport(status: 'Indexando fragmentos…', progress: 0);
       for (var i = 0; i < total; i++) {
-        final chunk = processingResult.chunks[i];
+        final chunk = imported.chunks[i];
         final embedding = await RagService.instance.encodeText(chunk.content);
         await DatabaseService.instance.saveChunk(chunk.copyWith(
           documentId: doc.id,
@@ -236,7 +237,7 @@ class AppState extends ChangeNotifier {
     } catch (e, stackTrace) {
       final errorMsg = 'Error en carga de documento: $e';
       _log.severe(errorMsg, e, stackTrace);
-      await _safeDeleteFile(storedFile);
+      await _importer.deleteStored(storedPath);
       onError?.call(errorMsg);
     } finally {
       _updateImport(importing: false, status: '', progress: null);
@@ -250,22 +251,6 @@ class AppState extends ChangeNotifier {
     if (status != null) importStatus = status;
     importProgress = progress; // null en fases indeterminadas
     notifyListeners();
-  }
-
-  /// Directorio propio de la app para los PDFs importados (crea si no existe).
-  Future<String> _documentsStorageDir() async {
-    final base = await getApplicationDocumentsDirectory();
-    final dir = Directory(p.join(base.path, 'VierordtDocs'));
-    await dir.create(recursive: true);
-    return dir.path;
-  }
-
-  /// Borra un fichero de forma segura (ignora errores).
-  Future<void> _safeDeleteFile(File? file) async {
-    if (file == null) return;
-    try {
-      if (await file.exists()) await file.delete();
-    } catch (_) {/* ignorar */}
   }
 
   /// Crea una nueva consulta médica y la inserta al inicio de la lista.
@@ -514,9 +499,11 @@ class AppState extends ChangeNotifier {
     if (messages.isEmpty) {
       throw StateError('No hay mensajes que exportar todavía.');
     }
-    final file = await ConversationExporter.instance
-        .export(conv, messages, format: format);
-    return file.path;
+    if (!_exporter.isSupported) {
+      throw UnsupportedError(
+          'La exportación a fichero no está disponible en esta plataforma.');
+    }
+    return _exporter.export(conv, messages, format: format);
   }
 
   /// Registra los detalles técnicos de la inferencia para trazabilidad médica.

@@ -1,6 +1,5 @@
 // lib/services/database_service.dart
 import 'dart:convert';
-import 'dart:io';
 import 'package:uuid/uuid.dart';
 import 'package:logging/logging.dart';
 import 'package:drift/drift.dart';
@@ -10,6 +9,7 @@ import '../models/conversation.dart';
 import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
 import 'intent_classifier.dart';
+import 'platform/file_ops.dart';
 import 'vector_math.dart';
 import 'ranking_util.dart';
 import 'citation_util.dart';
@@ -167,12 +167,10 @@ class DatabaseService {
 
       final path = doc.path;
 
-      // 2. Eliminar el archivo físico si no es un recurso semilla (internal://)
+      // 2. Eliminar el archivo físico si no es un recurso semilla (internal://).
+      //    En web es un no-op (no hay ficheros en disco); ver platform/file_ops.
       if (!path.startsWith('internal://')) {
-        final file = File(path);
-        if (await file.exists()) {
-          await file.delete();
-        }
+        await deleteFileIfExists(path);
       }
 
       // 3. Eliminar de la base de datos (los chunks primero por la clave foránea)

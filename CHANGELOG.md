@@ -62,6 +62,22 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   compara el tipo **exacto**).
 
 ### Añadido
+- **Port web reducido: shell de la app sin `dart:io` (paso 6 — ⚠️ NO VERIFICADO).**
+  Se saca `dart:io` (y los plugins solo-nativos) del resto del grafo de
+  `main.dart` para que `flutter build web` compile, con features nativas
+  deshabilitadas en web mediante variantes condicionales:
+  - **Importación de documentos** (`services/import/`): interfaz
+    `DocumentImporter` + factory → `IoDocumentImporter` (file_picker + OCR) o
+    `WebDocumentImporter` (no soportado: `google_mlkit` no tiene web). `AppState`
+    ya no importa `dart:io`/`file_picker`/`pdf_processor`/`path_provider`; la
+    orquestación DB/RAG se queda, la parte nativa se delega.
+  - **Exportación de consultas** (`conversation_exporter*`): interfaz + factory;
+    nativo escribe PDF/TXT a disco (devuelve la ruta), web lanza `UnsupportedError`.
+  - **Favoritos** (`favorites_persistence*`): fichero en nativo, memoria en web.
+  - **Borrado de fichero de documento** (`platform/file_ops*`): `dart:io` en
+    nativo, no-op en web (usado por `DatabaseService`).
+  En web se deshabilitan importación PDF/OCR y exportación a fichero, y los
+  favoritos no persisten entre recargas. Sin cambio de comportamiento en nativo.
 - **Desbloqueo de `flutter build web`: abstracción de embeddings y base de datos (paso 5 — ⚠️ NO VERIFICADO).**
   Un `flutter build web` real falló al compilar las dependencias **FFI nativas**
   que arrastra el grafo de `main.dart` (no el código nuevo): `onnxruntime`

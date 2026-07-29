@@ -1,16 +1,9 @@
 // lib/services/conversation_exporter.dart
 //
-// Exporta una consulta (conversación) a fichero: PDF (con syncfusion, ya
-// presente) o texto plano. Guarda en almacenamiento propio de la app
-// (`VierordtExports/`). No añade dependencias (sin share_plus).
-
-import 'dart:io';
-import 'dart:ui' as ui;
-
-import 'package:logging/logging.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart';
+// Interfaz de exportación de una consulta (conversación) a fichero, web-safe.
+// La implementación se selecciona por plataforma en
+// `conversation_exporter_factory.dart`: nativa (escribe PDF/TXT a disco) o web
+// (no soportada — exportar a fichero es una capacidad de escritorio/móvil).
 
 import '../models/conversation.dart';
 import '../models/message.dart';
@@ -18,104 +11,16 @@ import '../models/message.dart';
 /// Formato de exportación disponible.
 enum ExportFormat { pdf, text }
 
-class ConversationExporter {
-  static final ConversationExporter instance = ConversationExporter._();
-  ConversationExporter._();
+abstract class ConversationExporter {
+  /// ¿Está disponible la exportación a fichero en esta plataforma?
+  bool get isSupported;
 
-  final _log = Logger('ConversationExporter');
-
-  /// Carpeta propia de la app para las exportaciones (crea si no existe).
-  ///
-  /// Usa el almacenamiento **externo** de la app cuando existe (Android:
-  /// `Android/data/<pkg>/files/VierordtExports`, visible en el explorador de
-  /// archivos); si no, cae al almacenamiento interno (iOS / no disponible).
-  Future<Directory> _exportsDir() async {
-    Directory base;
-    try {
-      base = await getExternalStorageDirectory() ??
-          await getApplicationDocumentsDirectory();
-    } catch (_) {
-      base = await getApplicationDocumentsDirectory();
-    }
-    final dir = Directory(p.join(base.path, 'VierordtExports'));
-    await dir.create(recursive: true);
-    return dir;
-  }
-
-  /// Nombre de fichero seguro a partir del título + marca temporal.
-  String _fileStem(Conversation conv) {
-    final ts =
-        DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
-    var title = conv.title.replaceAll(RegExp(r'[^\w\- ]'), '_').trim();
-    if (title.isEmpty) title = 'consulta';
-    return '${title}_$ts';
-  }
-
-  /// Texto plano legible de la conversación (fuente del .txt y del PDF).
-  String buildPlainText(Conversation conv, List<ChatMessage> messages) {
-    final b = StringBuffer();
-    b.writeln('Vierordt — Consulta clínica');
-    b.writeln(conv.title);
-    b.writeln('Fecha de exportación: ${DateTime.now()}');
-    b.writeln('=' * 44);
-    b.writeln();
-    for (final m in messages.where((m) => m.role != MessageRole.system)) {
-      final who = m.role == MessageRole.user ? 'Usuario' : 'Vierordt';
-      b.writeln('$who:');
-      b.writeln(m.content.trim());
-      if (m.sources != null && m.sources!.isNotEmpty) {
-        b.writeln('Fuentes: ${m.sources!.join(', ')}');
-      }
-      b.writeln();
-    }
-    b.writeln('-' * 44);
-    b.writeln('Documento generado por Vierordt (asistente de apoyo clínico). '
-        'La responsabilidad clínica es del profesional.');
-    return b.toString();
-  }
-
-  /// Exporta a fichero según [format] y devuelve el fichero creado.
-  Future<File> export(
+  /// Exporta la conversación según [format] y devuelve una descripción del
+  /// destino (la ruta del fichero en nativo). Lanza [UnsupportedError] donde no
+  /// esté soportada (web).
+  Future<String> export(
     Conversation conv,
     List<ChatMessage> messages, {
     required ExportFormat format,
-  }) {
-    return switch (format) {
-      ExportFormat.pdf => _exportPdf(conv, messages),
-      ExportFormat.text => _exportText(conv, messages),
-    };
-  }
-
-  Future<File> _exportText(
-      Conversation conv, List<ChatMessage> messages) async {
-    final dir = await _exportsDir();
-    final file = File(p.join(dir.path, '${_fileStem(conv)}.txt'));
-    await file.writeAsString(buildPlainText(conv, messages));
-    _log.info('Consulta exportada a texto: ${file.path}');
-    return file;
-  }
-
-  Future<File> _exportPdf(
-      Conversation conv, List<ChatMessage> messages) async {
-    final document = PdfDocument();
-    try {
-      final page = document.pages.add();
-      final size = page.getClientSize();
-      // Helvetica cubre el latín-1 (acentos y ñ). El .txt conserva todo en UTF-8.
-      final font = PdfStandardFont(PdfFontFamily.helvetica, 11);
-      PdfTextElement(text: buildPlainText(conv, messages), font: font).draw(
-        page: page,
-        bounds: ui.Rect.fromLTWH(24, 24, size.width - 48, size.height - 48),
-        format: PdfLayoutFormat(layoutType: PdfLayoutType.paginate),
-      );
-      final bytes = await document.save();
-      final dir = await _exportsDir();
-      final file = File(p.join(dir.path, '${_fileStem(conv)}.pdf'));
-      await file.writeAsBytes(bytes);
-      _log.info('Consulta exportada a PDF: ${file.path}');
-      return file;
-    } finally {
-      document.dispose();
-    }
-  }
+  });
 }
