@@ -1,10 +1,12 @@
 // lib/screens/chat_screen.dart
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
 import '../models/message.dart';
 import '../services/conversation_exporter.dart';
+import '../services/model_manager.dart';
 import '../widgets/message_bubble.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -133,6 +135,32 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// Deja elegir un `.gguf` local y lo carga como motor (solo web). Un modelo de
+  /// ~1 GB tarda: se muestra un aviso persistente mientras carga.
+  Future<void> _pickModel(AppState state) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var started = false;
+    String? error;
+    await state.pickAndLoadModel(
+      onStart: () {
+        started = true;
+        messenger.showSnackBar(const SnackBar(
+          content: Text('Cargando modelo… (un .gguf grande puede tardar)'),
+          duration: Duration(minutes: 10),
+        ));
+      },
+      onError: (m) => error = m,
+    );
+    if (!started) return; // el usuario canceló el selector
+    messenger.hideCurrentSnackBar();
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error!)));
+    } else if (ModelManager.instance.isModelReady(ModelId.general)) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Modelo cargado. Ya puedes chatear.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Rendimiento (Fase 4E): la "cromática" de la pantalla (AppBar, badge, botón
@@ -206,6 +234,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 ],
               ),
               actions: [
+                // En web no hay descarga automática de modelos: el usuario elige
+                // un .gguf local para probar la inferencia (wllama/WASM).
+                if (kIsWeb)
+                  IconButton(
+                    icon: const Icon(Icons.upload_file_rounded, size: 20),
+                    tooltip: 'Cargar modelo .gguf',
+                    onPressed: () => _pickModel(state),
+                  ),
                 IconButton(
                   icon: const Icon(Icons.ios_share_rounded, size: 20),
                   tooltip: 'Exportar consulta',

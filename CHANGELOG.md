@@ -93,6 +93,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   ahora los bytes del fichero.
 
 ### Añadido
+- **Web: selección de modelo `.gguf` local desde el chat, e importación de PDF funcional.**
+  Dos capacidades para poder probar la app en el navegador:
+  - **Modelo local (chat):** en web no hay descarga automática, así que se añade
+    una acción en el `AppBar` del chat (solo `kIsWeb`) para **elegir un `.gguf`**
+    del disco y cargarlo como motor. Nuevo `InferenceEngine.loadContextFromBytes`
+    (bytes→motor): `WebLlamaEngine` lo pasa al glue de wllama, que envuelve los
+    bytes en un `Blob` (`wllama.loadModel`); `FllamaEngine` lo rechaza con
+    `UnsupportedError` (en nativo los modelos se gestionan por disco).
+    `ModelManager.loadLocalModel` deja el modelo `ready`, de modo que el chat lo
+    usa por el camino normal. **NO verificado** (depende de wllama/glue).
+  - **Importación de PDF en web:** `WebDocumentImporter` deja de ser un stub y
+    **funciona** — `file_picker` da los bytes y `PDFProcessor.processBytes`
+    extrae el texto con syncfusion (Dart puro, gracias a la descomposición SRP).
+    El **OCR** de escaneados no está en web (google_mlkit es nativo): un PDF
+    escaneado devuelve un error claro. Se corrige además `FilePicker.pickFiles`
+    → `FilePicker.platform.pickFiles` (API canónica) y se muestra el error de
+    importación en un `SnackBar` (antes, en web, el botón no daba feedback).
 - **Port web reducido: shell de la app sin `dart:io` (paso 6 — ⚠️ NO VERIFICADO).**
   Se saca `dart:io` (y los plugins solo-nativos) del resto del grafo de
   `main.dart` para que `flutter build web` compile, con features nativas

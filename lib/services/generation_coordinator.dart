@@ -11,6 +11,7 @@
 // cancelación determinista vía `stop`.
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'generation_trace.dart';
 import 'token_bus.dart';
@@ -35,6 +36,14 @@ abstract class InferenceEngine {
   /// implementación que no los soporte —p. ej. un backend WASM— puede ignorarlos.
   Future<double?> loadContext(String path,
       {required int nCtx, required int nThreads, required bool useMlock});
+
+  /// Carga un modelo desde sus **bytes** en memoria (p. ej. un `.gguf` elegido
+  /// por el usuario en web, donde no hay descarga a disco) y devuelve el
+  /// identificador de contexto (o `null` si falla). No todas las plataformas lo
+  /// soportan: el motor nativo carga desde ruta de disco y lanza
+  /// [UnsupportedError].
+  Future<double?> loadContextFromBytes(Uint8List bytes,
+      {required int nCtx, required int nThreads});
 
   /// Libera de memoria el contexto [contextId] cargado por [loadContext].
   Future<void> releaseContext(double contextId);

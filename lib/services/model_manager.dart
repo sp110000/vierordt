@@ -1,6 +1,7 @@
 // lib/services/model_manager.dart
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:logging/logging.dart';
 import 'package:flutter/foundation.dart';
 
@@ -453,6 +454,39 @@ class ModelManager extends ChangeNotifier {
     } catch (e, stackTrace) {
       _log.severe('Error al descargar ${id.name}', e, stackTrace);
       _setState(id, ModelState.error, error: e.toString());
+    }
+  }
+
+  /// Carga un modelo en memoria desde sus **bytes** (p. ej. un `.gguf` que el
+  /// usuario eligió con el selector de ficheros). Pensado sobre todo para **web**,
+  /// donde no hay descarga a disco: delega en `_engine.loadContextFromBytes` y
+  /// deja el modelo [id] como `ready` con el contexto resultante. En nativo el
+  /// motor lanza [UnsupportedError] (los modelos se gestionan por disco).
+  Future<void> loadLocalModel(ModelId id, Uint8List bytes) async {
+    _setState(id, ModelState.loading);
+    try {
+      logMemory('antes-de-cargar-local:${id.name}');
+      final sw = Stopwatch()..start();
+      final contextId = await _engine.loadContextFromBytes(
+        bytes,
+        nCtx: _contextSize,
+        nThreads: 4,
+      );
+      sw.stop();
+      if (contextId == null) {
+        throw Exception('Fallo al inicializar el contexto del modelo local.');
+      }
+      _contexts[id] = contextId;
+      markUsed(id);
+      _setState(id, ModelState.ready);
+      _log.info('[MODEL] ${id.name} (local, ${bytes.length ~/ (1024 * 1024)}MB) '
+          'listo en ${sw.elapsedMilliseconds}ms');
+    } catch (e, stackTrace) {
+      _log.severe('[MODEL] Error al cargar modelo local ${id.name}', e,
+          stackTrace);
+      _setState(id, ModelState.error,
+          error: 'No se pudo cargar el modelo seleccionado.');
+      rethrow;
     }
   }
 

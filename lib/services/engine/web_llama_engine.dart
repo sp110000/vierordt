@@ -22,6 +22,7 @@
 //     `tokenBusStats` devuelve contadores en cero.
 
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import '../generation_coordinator.dart';
 import '../token_bus.dart';
@@ -35,6 +36,10 @@ external _WllamaGlue? get _glue;
 extension type _WllamaGlue._(JSObject _) implements JSObject {
   /// Carga el GGUF desde [modelUrl]; resuelve a `true` si quedó cargado.
   external JSPromise<JSBoolean> load(String modelUrl, int nCtx, int nThreads);
+
+  /// Carga el GGUF desde sus bytes (fichero elegido por el usuario).
+  external JSPromise<JSBoolean> loadFromBytes(
+      JSUint8Array bytes, int nCtx, int nThreads);
 
   /// Genera desde [prompt] invocando [onToken] por token; resuelve al texto final.
   external JSPromise<JSString> complete(String prompt, int nPredict, double temp,
@@ -82,6 +87,19 @@ class WebLlamaEngine implements InferenceEngine {
     // En web `path` es la URL del GGUF (no una ruta de disco). `useMlock` no
     // aplica en el navegador y se ignora.
     final ok = (await _requireGlue().load(path, nCtx, nThreads).toDart).toDart;
+    _loaded = ok;
+    return ok ? _webContextId : null;
+  }
+
+  @override
+  Future<double?> loadContextFromBytes(Uint8List bytes,
+      {required int nCtx, required int nThreads}) async {
+    // El usuario eligió un .gguf local: se pasan sus bytes al glue, que los
+    // envuelve en un Blob para wllama. `useMlock` no aplica en web.
+    final ok = (await _requireGlue()
+            .loadFromBytes(bytes.toJS, nCtx, nThreads)
+            .toDart)
+        .toDart;
     _loaded = ok;
     return ok ? _webContextId : null;
   }

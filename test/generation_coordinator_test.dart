@@ -4,6 +4,7 @@
 // .stopCompletion -> abortCompletion). Dart puro: `dart test`.
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:vierordt/services/generation_coordinator.dart';
 import 'package:vierordt/services/token_bus.dart';
@@ -18,6 +19,11 @@ mixin _NoLifecycleEngine implements InferenceEngine {
           {required int nCtx,
           required int nThreads,
           required bool useMlock}) async =>
+      1.0;
+
+  @override
+  Future<double?> loadContextFromBytes(Uint8List bytes,
+          {required int nCtx, required int nThreads}) async =>
       1.0;
 
   @override

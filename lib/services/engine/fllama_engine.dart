@@ -9,6 +9,8 @@
 // `engine_factory.dart`). En web se usa `WebLlamaEngine` en su lugar, que no
 // arrastra el binding nativo.
 
+import 'dart:typed_data';
+
 import 'package:logging/logging.dart';
 // Placeholder de la librería de llama.cpp: expone inicializar, generar y liberar.
 import 'package:fllama/fllama.dart';
@@ -92,6 +94,15 @@ class FllamaEngine implements InferenceEngine {
     // app solo necesita ese identificador.
     final id = context?['contextId'];
     return (id as num?)?.toDouble();
+  }
+
+  @override
+  Future<double?> loadContextFromBytes(Uint8List bytes,
+      {required int nCtx, required int nThreads}) async {
+    // El motor nativo carga desde una ruta de fichero (mmap), no desde bytes en
+    // memoria: en escritorio/móvil el modelo se gestiona vía `ModelStore` (disco).
+    throw UnsupportedError(
+        'FllamaEngine carga modelos desde disco (ruta), no desde bytes en memoria.');
   }
 
   @override

@@ -52,6 +52,22 @@ async function load(modelUrl, nCtx, nThreads) {
   return typeof wllama.isModelLoaded === 'function' ? wllama.isModelLoaded() : true;
 }
 
+/// Carga el modelo GGUF desde sus BYTES (p. ej. un fichero elegido por el
+/// usuario). Se envuelve en un Blob y se pasa a wllama.loadModel([blob]).
+async function loadFromBytes(bytes, nCtx, nThreads) {
+  if (wllama) {
+    try { await wllama.exit(); } catch (_) { /* ignorar */ }
+    wllama = null;
+  }
+  wllama = new Wllama(CONFIG_PATHS);
+  const blob = new Blob([bytes]);
+  await wllama.loadModel([blob], {
+    n_ctx: nCtx,
+    n_threads: nThreads > 0 ? nThreads : undefined,
+  });
+  return typeof wllama.isModelLoaded === 'function' ? wllama.isModelLoaded() : true;
+}
+
 /// Genera a partir de [prompt], invocando onToken(piece) por cada token.
 /// Devuelve el texto final (recortado en la primera secuencia de parada).
 async function complete(prompt, nPredict, temp, penaltyRepeat, penaltyLastN, onToken) {
@@ -109,4 +125,4 @@ async function unload() {
   }
 }
 
-globalThis.vierordtWllama = { load, complete, stop, unload };
+globalThis.vierordtWllama = { load, loadFromBytes, complete, stop, unload };

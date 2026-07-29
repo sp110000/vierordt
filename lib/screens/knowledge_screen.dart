@@ -48,7 +48,14 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: state.isImportingDocument
             ? null
-            : () => state.pickAndProcessDocument(),
+            : () => state.pickAndProcessDocument(
+                  onError: (msg) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(msg)),
+                    );
+                  },
+                ),
         backgroundColor:
             state.isImportingDocument ? AppColors.textMuted : AppColors.teal,
         icon: state.isImportingDocument

@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'package:logging/logging.dart';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
 import 'models/conversation.dart';
 import 'models/message.dart';
@@ -251,6 +252,34 @@ class AppState extends ChangeNotifier {
     if (status != null) importStatus = status;
     importProgress = progress; // null en fases indeterminadas
     notifyListeners();
+  }
+
+  /// Deja al usuario **elegir un `.gguf`** del disco y lo carga como motor
+  /// general. Pensado para **web**, donde no hay descarga automática: permite
+  /// probar la inferencia con un modelo local. En nativo el motor no soporta
+  /// carga desde bytes (los modelos se gestionan por disco).
+  Future<void> pickAndLoadModel({
+    VoidCallback? onStart,
+    VoidCallback? onFinish,
+    void Function(String message)? onError,
+  }) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['gguf'],
+      withData: true, // necesitamos los bytes para pasarlos al motor
+    );
+    if (result == null || result.files.single.bytes == null) return; // cancelado
+
+    onStart?.call();
+    try {
+      await ModelManager.instance
+          .loadLocalModel(ModelId.general, result.files.single.bytes!);
+    } catch (e) {
+      onError?.call('No se pudo cargar el modelo: $e');
+    } finally {
+      onFinish?.call();
+      notifyListeners();
+    }
   }
 
   /// Crea una nueva consulta médica y la inserta al inicio de la lista.
