@@ -1,69 +1,90 @@
-import 'dart:io';
-import 'package:vierordt/models/processing_result.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart';
+// lib/services/pdf_processor.dart
+//
+// ORQUESTADOR de la conversión PDF → fragmentos (chunks) para RAG. No toca
+// `dart:io` ni los plugins nativos directamente: delega cada responsabilidad en
+// un componente de responsabilidad única (`services/pdf/`), seleccionado por
+// plataforma:
+//   - lectura de texto embebido → `PdfTextReader` (syncfusion, agnóstico)
+//   - rasterización de páginas   → `PdfRasterizer` (pdfx, solo-nativo)
+//   - OCR de páginas escaneadas  → `OcrService`   (google_mlkit, solo-nativo)
+// La limpieza de texto y el *chunking* recursivo son lógica pura y viven aquí.
+
+import 'dart:typed_data';
+
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
-import '../models/knowledge_chunk.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:pdfx/pdfx.dart' as pdfx;
-import 'intent_classifier.dart';
 
-/// Procesador avanzado de PDFs médicos para RAG.
+import '../models/knowledge_chunk.dart';
+import '../models/processing_result.dart';
+import 'intent_classifier.dart';
+import 'pdf/ocr_service.dart';
+import 'pdf/ocr_service_factory.dart';
+import 'pdf/pdf_rasterizer.dart';
+import 'pdf/pdf_rasterizer_factory.dart';
+import 'pdf/pdf_text_reader.dart';
+
+/// Procesador de PDFs médicos para RAG.
 ///
-/// Utiliza extracción basada en capas y un algoritmo de división recursiva
-/// para preservar la coherencia semántica de los protocolos clínicos.
+/// Extracción por capas + división recursiva para preservar la coherencia
+/// semántica de los protocolos clínicos.
 class PDFProcessor {
   static final _log = Logger('PDFProcessor');
 
   // Ajustes optimizados para textos médicos densos.
-  static const int _defaultChunkSize =
-      1024; // Aumentamos para capturar más contexto.
-  static const int _defaultOverlap =
-      200; // Aumentamos para mejorar la continuidad entre chunks.
+  static const int _defaultChunkSize = 1024;
+  static const int _defaultOverlap = 200;
 
-  /// Procesa un archivo PDF y lo convierte en fragmentos optimizados para búsqueda vectorial.
-  static Future<ProcessingResult> processFile(
-      File file, String fileName) async {
+  /// Umbral de caracteres por debajo del cual una página se considera escaneada
+  /// y se intenta OCR (si está disponible).
+  static const int _ocrThreshold = 20;
+
+  /// Procesa un PDF (bytes) y lo convierte en fragmentos para búsqueda vectorial.
+  static Future<ProcessingResult> processBytes(
+      Uint8List bytes, String fileName) async {
     _log.info('Iniciando procesamiento del archivo: $fileName');
     final List<KnowledgeChunk> chunks = [];
-    PdfDocument? document;
-    pdfx.PdfDocument? renderDoc; // Documento para pdfx (rasterización OCR)
 
-    String currentSection =
-        'unknown'; // Variable para rastrear la sección actual
+    final reader = createPdfTextReader();
+    final ocr = createOcrService();
+    final rasterizer = createPdfRasterizer();
+    RasterizedPdf? raster;
+
+    String currentSection = 'unknown';
+    int globalChunkIndex = 0;
+
     try {
-      document = PdfDocument(inputBytes: await file.readAsBytes());
-      final PdfTextExtractor extractor = PdfTextExtractor(document);
-      int globalChunkIndex = 0;
+      // 1. Lectura del texto embebido de cada página (agnóstico de plataforma).
+      final pageTexts = await reader.extractPerPage(bytes);
 
-      // Abrir el documento también con pdfx para poder rasterizar
-      renderDoc = await pdfx.PdfDocument.openFile(file.path);
+      // 2. Solo abrimos el rasterizador si hay OCR y rasterización disponibles
+      //    (páginas escaneadas). En web, ambos no están → extracción de texto
+      //    directa, sin OCR.
+      final canOcr = ocr.isSupported && rasterizer.isSupported;
+      if (canOcr) raster = await rasterizer.open(bytes);
 
-      for (int i = 0; i < document.pages.count; i++) {
-        // Extraemos texto con layout para intentar preservar columnas
-        String pageText =
-            extractor.extractText(startPageIndex: i, endPageIndex: i);
+      for (int i = 0; i < pageTexts.length; i++) {
+        String pageText = pageTexts[i];
 
-        // MEJORA 3: Lógica de OCR para páginas escaneadas
-        // Heurística: si la extracción de texto normal devuelve muy poco contenido, asumimos que es una página escaneada y aplicamos OCR.
-        if (pageText.trim().length < 20) {
-          // Umbral ajustable
+        // Heurística: si la extracción normal devuelve muy poco, la página
+        // probablemente esté escaneada → OCR (rasterizar + reconocer).
+        if (pageText.trim().length < _ocrThreshold && raster != null) {
           _log.info('Página ${i + 1} parece escaneada. Aplicando OCR...');
-          final ocrText = await _runOcrOnPage(renderDoc, i + 1);
-          if (ocrText.isNotEmpty) {
-            pageText = ocrText;
-            _log.fine(
-                'OCR extrajo ${ocrText.length} caracteres de la página ${i + 1}.');
+          final png = await raster.renderPagePng(i);
+          if (png != null) {
+            final ocrText = await ocr.recognizePng(png);
+            if (ocrText.isNotEmpty) {
+              pageText = ocrText;
+              _log.fine(
+                  'OCR extrajo ${ocrText.length} caracteres de la página ${i + 1}.');
+            }
           }
         }
 
         if (pageText.trim().isEmpty) continue;
 
-        // La limpieza ahora devuelve el texto y la sección detectada
-        // PRIMERO, intentamos procesar como tabla
-        String processedText = _processTablesAsMarkdown(pageText);
-
-        // LUEGO, limpiamos y detectamos estructura en el resto del texto
+        // Primero intentamos formatear tablas; luego limpiamos y detectamos
+        // la estructura del resto del texto.
+        final String processedText = _processTablesAsMarkdown(pageText);
         final (String cleanedText, String? detectedSection) =
             _cleanAndDetectStructure(processedText);
         if (detectedSection != null) currentSection = detectedSection;
@@ -83,13 +104,14 @@ class PDFProcessor {
             content: text,
             chunkIndex: globalChunkIndex++,
             metadata: {'section': currentSection},
-            categoria: category, // TAREA 8: Asignar categoría
+            categoria: category,
             embedding: [], // Se genera en el RagService
           ));
         }
       }
-      _log.info(
-          'Procesamiento de "$fileName" completado. Se generaron ${chunks.length} fragmentos.');
+
+      _log.info('Procesamiento de "$fileName" completado. Se generaron '
+          '${chunks.length} fragmentos.');
 
       if (chunks.isEmpty) {
         return ProcessingResult(
@@ -106,57 +128,7 @@ class PDFProcessor {
           errorMessage:
               'Error al procesar el PDF. El archivo podría estar dañado, protegido con contraseña o en un formato no compatible.');
     } finally {
-      document?.dispose();
-      await renderDoc?.close();
-    }
-  }
-
-  /// Ejecuta OCR en una página de PDF.
-  ///
-  /// Rasteriza la página a PNG con pdfx y la pasa a ML Kit mediante
-  /// `InputImage.fromFilePath` (fiable en Android; la ruta de bytes crudos
-  /// `bgra8888` no es válida en Android).
-  static Future<String> _runOcrOnPage(
-      pdfx.PdfDocument renderDoc, int pageNumber) async {
-    final textRecognizer = TextRecognizer();
-    pdfx.PdfPage? page;
-    Directory? tmpDir;
-    try {
-      // 1. Abrir la página (la primera es la 1).
-      page = await renderDoc.getPage(pageNumber);
-
-      // 2. Rasterizar la página a PNG (fondo blanco para mejor OCR).
-      final pageImage = await page.render(
-        width: page.width,
-        height: page.height,
-        format: pdfx.PdfPageImageFormat.png,
-        backgroundColor: '#FFFFFF',
-      );
-      if (pageImage == null) return '';
-
-      // 3. Escribir a un fichero temporal y reconocer el texto.
-      tmpDir = await Directory.systemTemp.createTemp('vierordt_ocr');
-      final imgFile = File('${tmpDir.path}/page_$pageNumber.png');
-      await imgFile.writeAsBytes(pageImage.bytes);
-
-      final inputImage = InputImage.fromFilePath(imgFile.path);
-      final RecognizedText recognizedText =
-          await textRecognizer.processImage(inputImage);
-
-      return recognizedText.text;
-    } catch (e, stackTrace) {
-      _log.severe(
-          'Error durante el proceso de OCR en una página.', e, stackTrace);
-      return '';
-    } finally {
-      // Liberar recursos: página, reconocedor y ficheros temporales.
-      await page?.close();
-      textRecognizer.close();
-      if (tmpDir != null && await tmpDir.exists()) {
-        try {
-          await tmpDir.delete(recursive: true);
-        } catch (_) {/* ignorar */}
-      }
+      await raster?.close();
     }
   }
 
@@ -237,7 +209,7 @@ class PDFProcessor {
     return (cleanedText, detectedSection);
   }
 
-  // --- NUEVA LÓGICA DE CHUNKING RECURSIVO ---
+  // --- Chunking recursivo (lógica pura) ---
 
   /// Crea chunks a partir de un texto usando una estrategia de división recursiva.
   static List<String> _createChunks(String text,

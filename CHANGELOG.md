@@ -61,6 +61,24 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `ElevatedButton.icon` (Flutter construye una subclase privada y `byType`
   compara el tipo **exacto**).
 
+### Cambiado
+- **`PDFProcessor` descompuesto por responsabilidad única (SRP).** El monolito
+  mezclaba tres responsabilidades nativas: **lectura** de texto (syncfusion),
+  **rasterización** de páginas (pdfx) y **OCR** (google_mlkit), más `dart:io`.
+  Se separan en componentes de `lib/services/pdf/`, cada uno con su interfaz y
+  (para los solo-nativos) su factory por plataforma:
+  - `PdfTextReader` (syncfusion) — **agnóstico de plataforma**: syncfusion es
+    Dart puro y compila a web, así que la lectura no necesita variante web.
+  - `PdfRasterizer` (pdfx) — nativo / web no-soportado.
+  - `OcrService` (google_mlkit) — nativo / web no-soportado.
+  `pdf_processor.dart` queda como **orquestador** web-safe (sin `dart:io`): pasa
+  a `processBytes(Uint8List, fileName)` en vez de `processFile(File, …)`, delega
+  las tres tareas nativas y conserva la lógica pura (limpieza + chunking
+  recursivo). Nota: en este archivo **no** había generación de PDF (esa vive en
+  `conversation_exporter_io.dart`); syncfusion aquí solo **lee**. Sin cambio de
+  comportamiento en nativo (lógica movida verbatim); `document_importer_io` pasa
+  ahora los bytes del fichero.
+
 ### Añadido
 - **Port web reducido: shell de la app sin `dart:io` (paso 6 — ⚠️ NO VERIFICADO).**
   Se saca `dart:io` (y los plugins solo-nativos) del resto del grafo de
