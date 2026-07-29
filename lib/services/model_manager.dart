@@ -77,6 +77,12 @@ class ModelManager extends ChangeNotifier {
   /// sobra en gama media; el límite se mantiene por prudencia de memoria.
   static const int _contextSize = 2048;
 
+  /// URL (relativa al origen de la app) desde la que **web** intenta auto-cargar
+  /// un modelo al arrancar, para poder probar sin selección manual. Coloca tu
+  /// `.gguf` en `web/models/model.gguf` (lo sirve el propio dev-server, mismo
+  /// origen → sin CORS; se procesa 100% local en el navegador).
+  static const String _webAutoModelUrl = 'models/model.gguf';
+
   // --- Configuración de modelos ---
   //
   // Registro por defecto. Las URLs y checksums son CONFIGURABLES:
@@ -224,23 +230,32 @@ class ModelManager extends ChangeNotifier {
     const generalModelId = ModelId.general;
     final generalConfig = models[generalModelId]!;
 
-    try {
-      if (getState(generalModelId) == ModelState.downloaded) {
-        await loadModel(generalModelId);
-      } else if (getState(generalModelId) == ModelState.notDownloaded &&
-          generalConfig.isRequired) {
-        _log.info(
-            'Motor general no encontrado. Iniciando descarga automática.');
-        await downloadModel(generalModelId);
-        // Solo intentar cargar si la descarga fue exitosa.
+    if (kIsWeb) {
+      // En web no hay descarga a disco. Se intenta auto-cargar un modelo servido
+      // junto a la app (`web/models/model.gguf`) para poder probar sin selección
+      // manual; en segundo plano para no bloquear el arranque.
+      unawaited(_tryAutoLoadWebModel());
+    } else {
+      try {
         if (getState(generalModelId) == ModelState.downloaded) {
           await loadModel(generalModelId);
+        } else if (getState(generalModelId) == ModelState.notDownloaded &&
+            generalConfig.isRequired) {
+          _log.info(
+              'Motor general no encontrado. Iniciando descarga automática.');
+          await downloadModel(generalModelId);
+          // Solo intentar cargar si la descarga fue exitosa.
+          if (getState(generalModelId) == ModelState.downloaded) {
+            await loadModel(generalModelId);
+          }
         }
+      } catch (e, stackTrace) {
+        _log.severe(
+            'Fallo crítico durante la inicialización del modelo general.',
+            e,
+            stackTrace);
+        // El estado ya debería estar en 'error' por el fallo en download/load.
       }
-    } catch (e, stackTrace) {
-      _log.severe('Fallo crítico durante la inicialización del modelo general.',
-          e, stackTrace);
-      // El estado ya debería estar en 'error' por el fallo en download/load.
     }
 
     _startAutoUnloadTimer();
@@ -487,6 +502,33 @@ class ModelManager extends ChangeNotifier {
       _setState(id, ModelState.error,
           error: 'No se pudo cargar el modelo seleccionado.');
       rethrow;
+    }
+  }
+
+  /// Intenta cargar (solo **web**) un modelo servido junto a la app
+  /// ([_webAutoModelUrl]). Es best-effort: si no hay modelo ahí o wllama no está
+  /// montado, deja el estado en `notDownloaded` (no `error`) y el usuario puede
+  /// usar el botón "Cargar modelo" del chat.
+  Future<void> _tryAutoLoadWebModel() async {
+    const id = ModelId.general;
+    _setState(id, ModelState.loading);
+    try {
+      _log.info('[MODEL] Web: intentando auto-cargar "$_webAutoModelUrl"...');
+      final contextId = await _engine.loadContext(
+        _webAutoModelUrl,
+        nCtx: _contextSize,
+        nThreads: 4,
+        useMlock: false,
+      );
+      if (contextId == null) throw Exception('contexto nulo');
+      _contexts[id] = contextId;
+      markUsed(id);
+      _setState(id, ModelState.ready);
+      _log.info('[MODEL] Web: modelo auto-cargado desde "$_webAutoModelUrl".');
+    } catch (e) {
+      _setState(id, ModelState.notDownloaded);
+      _log.info('[MODEL] Web: no se auto-cargó ningún modelo ($e). Coloca un '
+          '.gguf en web/models/model.gguf, o usa el botón "Cargar modelo" del chat.');
     }
   }
 

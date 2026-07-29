@@ -43,3 +43,5 @@ build/
 *.db
 *.sqlite
 *.sqlite-journal
+# Modelos GGUF locales para probar en web (no versionar; pueden pesar GB)
+web/models/
