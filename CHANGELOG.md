@@ -62,16 +62,17 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   compara el tipo **exacto**).
 
 ### Corregido
-- **Web/DB: nombre del worker de drift y assets WASM.** `connection_web.dart`
-  referenciaba `drift_worker.js`, pero el fichero que genera drift se llama
-  `drift_worker.dart.js` (corregido). Se añade el entrypoint `web/drift_worker.dart`
-  (`WasmDatabase.workerMainForOpen()`), que debe compilarse con
-  `dart compile js -O4 web/drift_worker.dart`. Falta un binario que no se puede
-  versionar: `web/sqlite3.wasm` (descargar de la release de drift que coincida con
-  `pubspec.lock`, hoy **drift 2.31.0**). Sin ese `.wasm`, el navegador falla en el
-  arranque con *"Incorrect response MIME type. Expected 'application/wasm'"* (el
-  dev-server devuelve el `index.html` de fallback). Instrucciones en
-  `connection_web.dart`.
+- **Web/DB: assets WASM de drift.** El arranque en web fallaba con *"Incorrect
+  response MIME type. Expected 'application/wasm'"* porque faltaba `web/sqlite3.wasm`
+  (el dev-server devuelve el `index.html` de fallback). Dos assets, ambos
+  precompilados (no se versionan; los pone quien construye web):
+  - `web/drift_worker.js` — worker precompilado, de la release de **drift** que
+    coincida con `pubspec.lock` (hoy 2.31.0); `driftWorkerUri` apunta a él.
+  - `web/sqlite3.wasm` — **NO** está en las releases de drift; viene del paquete
+    `sqlite3` (`simolus3/sqlite3.dart`). Como la app usa `sqlite3` **2.x** (2.9.4),
+    el bundle compatible está en la release *legacy* `sqlite3_flutter_libs-0.5.42`
+    (las releases 3.x ya no traen wasm 2.x-compatible).
+  Instrucciones completas en `connection_web.dart`.
 
 ### Cambiado
 - **`PDFProcessor` descompuesto por responsabilidad única (SRP).** El monolito

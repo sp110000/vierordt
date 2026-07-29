@@ -4,19 +4,24 @@
 // persistencia en el navegador (OPFS/IndexedDB según soporte). No arrastra
 // `dart:io` ni el FFI de sqlite3. La selecciona `connection.dart`.
 //
-// ⚠️ Requiere DOS assets en `web/` que drift NO incluye por defecto:
-//   1) `web/sqlite3.wasm`
-//        Descargar de la release de drift que coincida con la versión del
-//        `pubspec.lock` (hoy **drift 2.31.0**):
+// ⚠️ Requiere DOS assets en `web/` (binarios, no versionados aquí):
+//   1) `web/drift_worker.js`  — worker PRECOMPILADO de drift. Descargar de la
+//      release de drift que coincida con `pubspec.lock` (hoy **drift 2.31.0**),
+//      pestaña Assets:
 //        https://github.com/simolus3/drift/releases/tag/drift-2.31.0
-//   2) `web/drift_worker.dart.js`
-//        Se genera compilando `web/drift_worker.dart` (incluido en el repo):
-//          dart compile js -O4 web/drift_worker.dart
+//      (Alternativa: autocompilar con `dart compile js -O4` un `.dart` que llame
+//       a `WasmDatabase.workerMainForOpen()`; produce `*.dart.js` → ajustar el
+//       nombre de `driftWorkerUri` abajo.)
+//   2) `web/sqlite3.wasm`  — NO está en las releases de drift; viene del paquete
+//      `sqlite3` (`simolus3/sqlite3.dart`). Descargar el asset `sqlite3.wasm` de
+//      la release que corresponda a la versión de `sqlite3` en `pubspec.lock`
+//      (hoy **2.9.4**):
+//        https://github.com/simolus3/sqlite3.dart/releases
 //
 // El dev-server de Flutter sirve `.wasm` con `Content-Type: application/wasm`
-// automáticamente; un servidor de producción debe configurarlo. Si falta el
-// `sqlite3.wasm`, el servidor devuelve el `index.html` de fallback y el navegador
-// falla con: "Incorrect response MIME type. Expected 'application/wasm'".
+// automáticamente; producción debe configurarlo. Si falta `sqlite3.wasm`, el
+// servidor devuelve el `index.html` de fallback y el navegador falla con
+// "Incorrect response MIME type. Expected 'application/wasm'".
 
 import 'package:drift/drift.dart';
 import 'package:drift/wasm.dart';
@@ -27,7 +32,7 @@ QueryExecutor openConnection() {
     final result = await WasmDatabase.open(
       databaseName: 'vierordt_v2',
       sqlite3Uri: Uri.parse('sqlite3.wasm'),
-      driftWorkerUri: Uri.parse('drift_worker.dart.js'),
+      driftWorkerUri: Uri.parse('drift_worker.js'),
     );
     return result.resolvedExecutor;
   });
