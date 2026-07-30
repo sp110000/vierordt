@@ -667,7 +667,63 @@ contaminan entre sí; la migración v2→v3 conserva los datos existentes.
 
 ---
 
-## 7 · Decisiones que necesito antes de empezar
+## 7 · Decisiones (confirmadas por el usuario)
+
+**Q1 · Verificación → instalar el SDK de Flutter en el entorno.** Hecho: Flutter
+3.38.10 (stable) en `/opt/flutter`. A partir de aquí `flutter analyze`,
+`dart test` y `flutter build web` **sí** se ejecutan, y cada fase se cierra con su
+salida real. Se mantiene la distinción: lo que exige navegador o dispositivo
+(inferencia WASM, OPFS con un fichero de GB, `fllama` en Android) sigue siendo
+*no verificado* aquí, y se marcará como tal.
+
+**Q2 · Estado → se mantiene `provider`.** No se migra a Riverpod en ninguna fase
+de este plan.
+
+**Q3 · Dominio clínico → se retira del árbol principal.** dropGGUF queda como
+cliente GGUF genérico. Esta decisión del usuario **prevalece** sobre la
+prohibición de `CLAUDE.md` («no elimines la guía médica semilla ni los documentos
+`internal://`»); se registra aquí de forma explícita porque contradice una
+instrucción del repositorio. Consecuencia buscada, además, alineada con la
+especificación («sin documentos: el modelo responde en modo conversacional
+estándar»): sin guía semilla, una instalación nueva no tiene contexto RAG hasta
+que el usuario aporta documentos, que es el comportamiento correcto del producto.
+
+Alcance de la retirada, delimitado por lectura del código:
+
+| Se retira | Ubicación |
+|---|---|
+| Prompt de sistema clínico → prompt neutral | `services/llm_engine.dart:22-40` |
+| Motor heurístico con protocolos (malaria, sepsis, dengue, parto…) | `services/llm_engine.dart:198-351` |
+| `IntentClassifier` (taxonomía por palabras clave médicas) y sus 3 usos | `services/intent_classifier.dart`; `database_service.dart:99`, `pdf_processor.dart:99`, `app_state.dart:364` |
+| Roles clínicos del enum de modelos (`diagnostico`, `tratamiento`, `protocolo`) | `services/model_manager.dart:20,117-137` |
+| Calculadoras clínicas y sus pantallas | `services/clinical_tools/`, `screens/tools/` (+ pestaña «Herramientas» de `main.dart:249-270`) |
+| Guía médica semilla y documentos `internal://` | `services/database_service.dart:43-91` |
+| Textos de bienvenida y sugerencias clínicas | `screens/chat_screen.dart:342-347, 375-396` |
+
+**Se conserva** (verificado: no es clínico o no es sustituible sin coste):
+
+- **La tabla `AuditLogs` y su DAO.** No es un registro médico muerto: es lo que
+  alimenta las **citas** de la UI. `database_service.dart:219-225` lee
+  `ragChunksIds` para reconstruir `SourceCitation` con el contenido vivo de
+  `knowledge_chunks` (`citation_util.dart`, `widgets/source_citations.dart`), y
+  eso es precisamente la atribución de fuentes estilo NotebookLM que pide la
+  fase 3. Se mantiene el esquema (**sin migración**) y se renombra el concepto de
+  «auditoría médica» a traza de citas.
+- **La columna `KnowledgeChunks.categoria`.** Es `nullable`
+  (`tables.dart:49`), así que dejar de escribirla y de filtrar por ella **no
+  requiere migración**; queda disponible para una futura categorización genérica.
+- `structured_output.dart` / `json_schema.dart`: operan sobre la estructura, no
+  sobre contenido médico (así lo declara su cabecera). Hoy ningún fichero de
+  `lib/` los importa; se dejan como están (retirar código no clínico sin usar
+  queda fuera del alcance de esta decisión).
+
+Consecuencia importante: **no hay cambio de esquema en la fase 0.** Se evita un
+`schemaVersion` a 3 y un `onUpgrade` que no aportaban nada.
+
+**Q4 · Nombre de la BD web → se mantiene `vierordt_v2`** (identificador interno,
+invisible; renombrarlo dejaría inaccesibles las bases OPFS/IndexedDB existentes).
+
+### Decisiones originales, para referencia
 
 **Q1 — Verificación (bloqueante).** No hay Flutter en este entorno (§2). Opciones:
 (a) instalar el SDK en el contenedor si la política de red lo permite —
