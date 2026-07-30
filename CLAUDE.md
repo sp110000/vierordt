@@ -26,7 +26,8 @@ Guía para Claude Code al trabajar en el repositorio **dropGGUF** (plataforma de
   - `docs/11-development-rules.md` · convenciones y plantillas
   - `docs/12-analisis-smhea.md` · análisis/comparativa de la propuesta SMHEA y hoja de ruta por gamas (histórico, del producto clínico)
   - `docs/14-informe-timeout-generacion.md` · **investigación del `TimeoutException` de generación**: mapa del pipeline extremo a extremo, causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción en dispositivo, auditoría técnica y arquitectura de próxima generación
-  - `docs/16-motor-web-wllama.md` · motor web (wllama/WASM): contrapartida de `FllamaEngine`
+  - `docs/16-motor-web-wllama.md` · motor web (wllama/WASM): contrato, memoria y lo que no está verificado
+  - `docs/18-despliegue-web.md` · build web, assets obligatorios, COOP/COEP, Cloudflare/GitHub Pages
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
 ## Reglas de comportamiento
@@ -114,11 +115,19 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Fase 0 cerrada:** higiene del repositorio, rebranding y retirada del dominio
   clínico. `flutter analyze` → 0 issues; 13 tests de lógica pura en verde;
   `flutter build web --release` en verde.
-- **Fase 1 (en curso):** núcleo web. El puente `web/wllama_glue.js` está escrito
-  contra la API de **wllama 2.x** y el paquete vendorizado es **3.5.1**, así que
-  hoy la inferencia web **no puede cargar ningún modelo**; y la ruta de carga
-  copia el `.gguf` completo en memoria tres veces, lo que hace imposible el rango
-  objetivo de 2–8 GB. Detalle y evidencia en `docs/17` §4.
+- **Fase 1 cerrada y verificada en Chromium:** puente reescrito contra la API
+  real de wllama 3.5.1, almacén OPFS por streaming, drag & drop sin materializar
+  bytes, auto-detección del modelo y cabeceras COOP/COEP. Cifras en `docs/17` §4.7.
+  Sin verificar: modelos de varios GB y navegadores distintos de Chromium.
+- ⚠️ **Para construir web usa `scripts/build_web.sh`, no `flutter build web`.**
+  Sin `--no-web-resources-cdn` el runtime pide CanvasKit a gstatic.com y la app
+  **no pinta nada** bajo COEP o sin conexión (`docs/17` §4.8).
+- ⚠️ **No quites la comprobación de la firma `GGUF`** de `web/wllama_glue.js`:
+  wllama acepta un fichero inválido sin rechazar y el fallo aparece después como
+  un `RangeError` opaco (`docs/17` §4.9).
+- ⚠️ **No uses `withData: true` / `readAsBytes` para modelos.** Es lo que hacía
+  imposible el rango de 2–8 GB; la ruta correcta es `ModelSourcePicker` →
+  `ModelStore.importFile` (streaming).
 - Identificadores internos que **no** se renombran (romperían instalaciones
   existentes): `vierordt_v2` (BD web), `VierordtModels`, `VierordtDocs`.
 

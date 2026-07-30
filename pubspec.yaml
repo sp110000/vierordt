@@ -85,3 +85,16 @@ flutter:
   assets:
     - assets/models/minilm.onnx
     - assets/models/tokenizer_spm.json
+
+  # Roboto EMPAQUETADA, no descargada. Sin esto, el motor web de Flutter la pide
+  # a fonts.gstatic.com y, si esa petición falla (usuario sin conexión, o COEP
+  # `require-corp` bloqueando un subrecurso de otro origen), CanvasKit se queda
+  # sin fuente y pinta la interfaz **entera sin texto**: solo iconos.
+  # Verificado en Chromium sobre el bundle de producción.
+  # Licencia y detalle en assets/fonts/LICENSE-Roboto.txt.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500

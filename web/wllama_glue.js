@@ -1,128 +1,365 @@
 // web/wllama_glue.js
 //
-// Puente JS entre Vierordt (Flutter web) y **wllama** (llama.cpp compilado a
-// WebAssembly, que lee el MISMO fichero GGUF). Expone una API mínima y estable
-// en `globalThis.vierordtWllama` a la que se enlaza `web_llama_engine.dart` con
-// `dart:js_interop`. Toda la parte específica de la versión de wllama vive AQUÍ,
-// para que ajustarla no toque el código Dart.
+// Puente JS entre dropGGUF (Flutter web) y **wllama** (llama.cpp compilado a
+// WebAssembly, que lee el MISMO fichero GGUF que el motor nativo). Expone una
+// API mínima y estable en `globalThis.dropGguf` a la que se enlaza
+// `web_llama_engine.dart` con `dart:js_interop`.
 //
-// ⚠️ NO VERIFICADO en navegador. Supuestos a confirmar contra la versión de
-// wllama instalada (ver README de https://github.com/ngxson/wllama):
-//   - la ruta del import ESM y de los .wasm (abajo),
-//   - la forma del objeto `sampling` de `createCompletion`,
-//   - la firma de `onNewToken(token, piece, currentText, optionals)` y si
-//     devolver `false` detiene la generación,
-//   - el mecanismo de aborto (aquí se usa detección de secuencias de parada).
+// TODO lo específico de la versión de wllama vive AQUÍ, para que ajustarlo no
+// toque el código Dart.
 //
-// PREPARACIÓN (con toolchain):
-//   1. `flutter create --platforms=web .` para generar el runner web.
-//   2. Vendorizar wllama en `web/wllama/` (los .wasm y el ESM) — offline por
-//      diseño: no cargar desde CDN en producción.
-//   3. En `web/index.html`, antes de `flutter_bootstrap.js`, añadir:
-//        <script type="module" src="wllama_glue.js"></script>
-//   4. Servir con cabeceras **COOP/COEP** (multi-hilo/SharedArrayBuffer):
-//        Cross-Origin-Opener-Policy: same-origin
-//        Cross-Origin-Embedder-Policy: require-corp
+// ── Versión ────────────────────────────────────────────────────────────────
+// Escrito contra **@wllama/wllama 3.5.1**, la versión vendorizada en
+// `web/wllama/` (idéntica byte a byte a la de `node_modules`). La versión
+// anterior de este fichero estaba escrita contra la API de wllama **2.x** y era
+// incompatible en los tres puntos que usaba (ver `docs/17-plan-dropgguf.md` §4):
+//
+//   1. `pathConfig` sin la clave `default`, que `loadModel` EXIGE
+//      (`src/wllama.ts:471-476` lanza `'"default" is missing from pathConfig'`),
+//      y apuntando a `single-thread/`/`multi-thread/`: rutas que en 3.x ya no
+//      existen, porque hay un único `.wasm` unificado.
+//   2. `createCompletion(prompt, opts)` con dos argumentos. En 3.x la API es
+//      compatible con OpenAI y toma UN objeto:
+//      `{ prompt, stream: true, onData, max_tokens, temperature, stop, … }`.
+//   3. `stop()` como no-op "porque wllama no expone abort". Sí lo expone:
+//      `RawCompletionParams.abortSignal?: AbortSignal`.
+//
+// ── Memoria (requisito duro) ───────────────────────────────────────────────
+// Los bytes de un GGUF (2–8 GB) **nunca** deben cruzar el heap de JS/Dart. Por
+// eso este puente:
+//   - guarda los `File` del drag & drop en un registro JS y entrega a Dart solo
+//     un token (`registerFile`), y
+//   - escribe a OPFS desde `file.stream()` (un `ReadableStream`), sin
+//     materializar el fichero (`importFile`).
+// `Blob`/`File` son handles perezosos: pasarlos a `wllama.loadModel([blob])` no
+// copia el contenido.
+//
+// ── Multihilo ──────────────────────────────────────────────────────────────
+// wllama 3.x detecta el soporte en runtime (`isSupportMultiThread()`, sonda de
+// `SharedArrayBuffer`) y **degrada a un hilo** si no hay aislamiento
+// cross-origin, en vez de fallar. Con COOP/COEP (ver `web/_headers`) usa varios
+// hilos; sin ellas funciona, más lento. Por eso NO se fija `n_threads`: se deja
+// que wllama aplique su heurística (`hardwareConcurrency / 2`).
 
 import { Wllama } from './wllama/esm/index.js';
 
-// Rutas de los binarios WASM de wllama (vendorizados en web/wllama/).
+/// Ruta del único `.wasm` vendorizado. La clave `default` es obligatoria en 3.x.
 const CONFIG_PATHS = {
-  'single-thread/wllama.wasm': './wllama/esm/single-thread/wllama.wasm',
-  'multi-thread/wllama.wasm': './wllama/esm/multi-thread/wllama.wasm',
+  default: './wllama/esm/wasm/wllama.wasm',
 };
 
-// Secuencias de fin de turno de Qwen2.5 (ChatML), iguales que en el motor nativo.
-const STOP_SEQUENCES = ['<|im_end|>', '<|endoftext|>', '<|im_start|>'];
+/// Prefijo de las URL sintéticas con las que se identifica en OPFS un modelo que
+/// el usuario aportó desde su disco. wllama identifica cada modelo cacheado por
+/// `metadata.originalURL`, así que necesita una URL estable; al no ser una URL
+/// real, nunca se invoca `Model.refresh()` sobre estos modelos.
+const LOCAL_URL_PREFIX = 'local://';
 
 let wllama = null;
+/// AbortController de la generación en curso (`null` si no hay ninguna).
+let currentAbort = null;
+/// Registro de `File` pendientes: token -> File. Los bytes se quedan aquí.
+const fileRegistry = new Map();
+let nextToken = 1;
 
-/// Carga el modelo GGUF desde [modelUrl]. Devuelve true si quedó cargado.
-async function load(modelUrl, nCtx, nThreads) {
-  if (wllama) {
-    try { await wllama.exit(); } catch (_) { /* ignorar */ }
-    wllama = null;
-  }
-  wllama = new Wllama(CONFIG_PATHS);
-  await wllama.loadModelFromUrl(modelUrl, {
-    n_ctx: nCtx,
-    // n_threads: 0 => que wllama decida (según núcleos disponibles).
-    n_threads: nThreads > 0 ? nThreads : undefined,
-  });
-  return typeof wllama.isModelLoaded === 'function' ? wllama.isModelLoaded() : true;
+// ───────────────────────────── Ficheros ─────────────────────────────────────
+
+/// Registra un `File` y devuelve el descriptor que ve Dart. Los bytes NO se
+/// leen: solo se retiene la referencia.
+function registerFile(file) {
+  const token = `f${nextToken++}`;
+  fileRegistry.set(token, file);
+  return { token, name: file.name, size: file.size };
 }
 
-/// Carga el modelo GGUF desde sus BYTES (p. ej. un fichero elegido por el
-/// usuario). Se envuelve en un Blob y se pasa a wllama.loadModel([blob]).
-async function loadFromBytes(bytes, nCtx, nThreads) {
-  if (wllama) {
-    try { await wllama.exit(); } catch (_) { /* ignorar */ }
-    wllama = null;
+/// Firma de un fichero GGUF: los cuatro primeros bytes son 'GGUF'.
+const GGUF_MAGIC = [0x47, 0x47, 0x55, 0x46];
+
+/// Comprueba que [blob] empieza por la firma GGUF y lanza un error legible si no.
+///
+/// ⚠️ Esta comprobación **no es defensiva de más**: wllama 3.5.1 acepta un
+/// fichero inválido sin rechazar. Verificado en Chromium con un fichero de bytes
+/// aleatorios: llama.cpp registra en consola
+///
+///   gguf_init_from_reader: invalid magic characters: '?TL?', expected 'GGUF'
+///   llama_model_load: error loading model
+///
+/// pero `loadModel()` **resuelve** y `isModelLoaded()` devuelve `true`. El fallo
+/// solo aparece en la primera generación, como un
+/// `RangeError: Invalid typed array length: 1163217991` (basura interpretada como
+/// longitud) que no dice nada al usuario. Peor aún: sin esta comprobación se
+/// copiarían varios GB a OPFS antes de descubrirlo.
+///
+/// Leer 4 bytes de un `Blob`/`File` es gratis: no materializa el fichero.
+async function assertGgufMagic(blob, nombre) {
+  const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+  const ok =
+    head.length === 4 && GGUF_MAGIC.every((b, i) => head[i] === b);
+  if (!ok) {
+    const visto = Array.from(head)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join(' ');
+    throw new Error(
+      `"${nombre}" no es un archivo GGUF: sus primeros bytes son [${visto}] ` +
+        `en lugar de la firma "GGUF". Comprueba que el fichero está completo y ` +
+        `que no es otro formato (safetensors, PyTorch…).`
+    );
   }
-  wllama = new Wllama(CONFIG_PATHS);
-  const blob = new Blob([bytes]);
-  await wllama.loadModel([blob], {
-    n_ctx: nCtx,
-    n_threads: nThreads > 0 ? nThreads : undefined,
-  });
-  return typeof wllama.isModelLoaded === 'function' ? wllama.isModelLoaded() : true;
 }
 
-/// Genera a partir de [prompt], invocando onToken(piece) por cada token.
-/// Devuelve el texto final (recortado en la primera secuencia de parada).
-async function complete(prompt, nPredict, temp, penaltyRepeat, penaltyLastN, onToken) {
+/// Abre el selector de ficheros del navegador y registra lo elegido.
+/// Devuelve `null` si el usuario cancela.
+async function pickFile(accept) {
+  // `<input type=file>` funciona en todos los navegadores y entrega el objeto
+  // `File` tal cual, que es lo único que necesitamos (nunca sus bytes).
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.style.display = 'none';
+  document.body.appendChild(input);
+  try {
+    const file = await new Promise((resolve) => {
+      input.addEventListener('change', () => resolve(input.files?.[0] ?? null), {
+        once: true,
+      });
+      // `cancel` no se dispara en todos los navegadores. Como respaldo, el
+      // regreso del foco a la ventana sin selección se trata como cancelación.
+      input.addEventListener('cancel', () => resolve(null), { once: true });
+      window.addEventListener(
+        'focus',
+        () => setTimeout(() => resolve(input.files?.[0] ?? null), 300),
+        { once: true }
+      );
+      input.click();
+    });
+    return file ? registerFile(file) : null;
+  } finally {
+    input.remove();
+  }
+}
+
+/// Instala los listeners de drag & drop en la ventana. Cada fichero soltado cuya
+/// extensión esté en [extensions] se registra y se notifica a [onDrop] con su
+/// descriptor. Se llama una sola vez desde Dart.
+function installDropTarget(extensions, onDrop) {
+  const exts = extensions.map((e) => e.toLowerCase());
+  const matches = (name) => exts.some((e) => name.toLowerCase().endsWith(e));
+
+  // `dragover` DEBE cancelarse: si no, el navegador abre el fichero soltado en
+  // la pestaña y descarta la aplicación.
+  const prevent = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+  window.addEventListener('dragover', prevent);
+  window.addEventListener('drop', (ev) => {
+    prevent(ev);
+    const files = Array.from(ev.dataTransfer?.files ?? []);
+    for (const file of files) {
+      if (matches(file.name)) onDrop(registerFile(file));
+    }
+  });
+}
+
+// ─────────────────────── Almacén OPFS (vía wllama) ──────────────────────────
+//
+// No se reimplementa OPFS: wllama 3.5.1 ya trae `CacheManager` sobre
+// `OPFSBackend`, con escritura por `ReadableStream` y listado de lo cacheado.
+// Envolverlo es menos código y es el único camino que escala a varios GB.
+
+/// Instancia auxiliar para acceder a los gestores de caché/modelos sin tener un
+/// modelo cargado. Construir `Wllama` no inicializa el WASM (eso ocurre en
+/// `loadModel`), así que es barato.
+function managers() {
+  const w = wllama ?? new Wllama(CONFIG_PATHS, { allowOffline: true });
+  return { cache: w.cacheManager, models: w.modelManager };
+}
+
+/// Importa a OPFS el fichero registrado como [token], **por streaming**.
+/// Devuelve `{ locator, name, size }`, con el que después se carga.
+async function importFile(token, onProgress) {
+  const file = fileRegistry.get(token);
+  if (!file) throw new Error(`token de fichero desconocido: ${token}`);
+
+  // Se valida ANTES de escribir: rechazar aquí evita copiar varios GB a OPFS
+  // para descubrir el problema en la primera generación.
+  await assertGgufMagic(file, file.name);
+
+  const { cache } = managers();
+  const url = `${LOCAL_URL_PREFIX}${file.name}-${file.size}`;
+  const key = await cache.getNameFromURL(url);
+
+  // Progreso sin bufferizar: se cuenta lo que pasa por el stream.
+  let written = 0;
+  const counted = file.stream().pipeThrough(
+    new TransformStream({
+      transform(chunk, controller) {
+        written += chunk.byteLength;
+        if (onProgress) onProgress(written, file.size);
+        controller.enqueue(chunk);
+      },
+    })
+  );
+
+  // `Model.validate()` exige `metadata.originalSize === tamaño real` y la
+  // identidad del modelo es `metadata.originalURL`; con estos valores el modelo
+  // aparece en `listStored()` y valida como VALID.
+  await cache.write(key, counted, {
+    etag: `local-${file.size}`,
+    originalSize: file.size,
+    originalURL: url,
+  });
+
+  fileRegistry.delete(token); // ya está en OPFS: liberar la referencia
+  return { locator: url, name: file.name, size: file.size };
+}
+
+/// Modelos válidos ya presentes en OPFS, para la auto-detección al arrancar.
+async function listStored() {
+  const { models } = managers();
+  const found = await models.getModels();
+  return found.map((m) => ({
+    locator: m.url,
+    name: m.url.startsWith(LOCAL_URL_PREFIX)
+      ? m.url.slice(LOCAL_URL_PREFIX.length).replace(/-\d+$/, '')
+      : m.url.split('/').pop(),
+    size: m.size,
+  }));
+}
+
+/// Elimina de OPFS el modelo identificado por [locator].
+async function deleteStored(locator) {
+  const { cache } = managers();
+  await cache.delete(locator);
+}
+
+// ───────────────────────────── Inferencia ───────────────────────────────────
+
+async function disposeWllama() {
+  if (!wllama) return;
+  try {
+    await wllama.exit();
+  } catch (_) {
+    // `exit()` no falla si no había modelo; y si falla por otro motivo, tampoco
+    // debe impedir cargar el siguiente.
+  }
+  wllama = null;
+}
+
+/// Carga el modelo de [locator]: una URL `local://` ya importada a OPFS, o una
+/// URL http servida junto a la app. Devuelve `true` si quedó cargado.
+async function load(locator, nCtx) {
+  await disposeWllama();
+  wllama = new Wllama(CONFIG_PATHS, { allowOffline: true });
+
+  const params = { n_ctx: nCtx };
+
+  if (locator.startsWith(LOCAL_URL_PREFIX)) {
+    // Modelo en OPFS: se abre como `Model`, cuyos shards son Blobs (handles
+    // perezosos, sin copiar el contenido a memoria).
+    const found = await wllama.modelManager.getModels();
+    const model = found.find((m) => m.url === locator);
+    if (!model) throw new Error(`modelo no encontrado en OPFS: ${locator}`);
+
+    // Segunda comprobación de la firma: cubre lo escrito por versiones
+    // anteriores del puente (cuando no se validaba al importar) y una escritura
+    // interrumpida. Son 4 bytes.
+    const shards = await model.open();
+    if (shards.length > 0) {
+      await assertGgufMagic(shards[0], locator);
+    }
+
+    await wllama.loadModel(model, params);
+  } else {
+    // URL remota o servida junto a la app: wllama descarga y cachea en OPFS.
+    await wllama.loadModelFromUrl(locator, params);
+  }
+
+  return typeof wllama.isModelLoaded === 'function'
+    ? wllama.isModelLoaded()
+    : true;
+}
+
+/// Genera a partir de [prompt] invocando `onToken(texto)` por cada fragmento.
+/// Resuelve al texto completo. Cancelable con [stop].
+async function complete(
+  prompt,
+  nPredict,
+  temp,
+  penaltyRepeat,
+  penaltyLastN,
+  stopSeqs,
+  onToken
+) {
   if (!wllama) throw new Error('wllama: no hay modelo cargado');
-  let full = '';
-  let stopped = false;
 
-  const result = await wllama.createCompletion(prompt, {
-    nPredict: nPredict,
-    sampling: {
-      temp: temp,
+  currentAbort = new AbortController();
+  let full = '';
+  try {
+    await wllama.createCompletion({
+      prompt,
+      stream: true,
+      // Las secuencias de parada las aplica wllama; la versión anterior las
+      // buscaba a mano en el texto acumulado y luego recortaba la cola.
+      stop: stopSeqs,
+      max_tokens: nPredict,
+      temperature: temp,
       penalty_repeat: penaltyRepeat,
       penalty_last_n: penaltyLastN,
-    },
-    onNewToken: (token, piece, currentText, optionals) => {
-      if (stopped) return;
-      // `piece` puede ser string o Uint8Array según la versión.
-      const text = typeof piece === 'string'
-        ? piece
-        : new TextDecoder().decode(piece);
-      full += text;
-      if (onToken) onToken(text);
-      // Parada por secuencia ChatML: abortar en cuanto aparezca.
-      if (STOP_SEQUENCES.some((s) => full.includes(s))) {
-        stopped = true;
-        if (optionals && typeof optionals.abortSignal === 'function') {
-          optionals.abortSignal();
-        }
-        return false; // algunas versiones detienen al devolver false
-      }
-    },
-  });
-
-  // Texto final sin la cola a partir de la primera secuencia de parada.
-  let out = typeof result === 'string' ? result : full;
-  for (const s of STOP_SEQUENCES) {
-    const i = out.indexOf(s);
-    if (i >= 0) out = out.slice(0, i);
+      abortSignal: currentAbort.signal,
+      onData: (chunk) => {
+        const text = chunk?.choices?.[0]?.text ?? '';
+        if (!text) return;
+        full += text;
+        if (onToken) onToken(text);
+      },
+    });
+  } catch (e) {
+    // Una cancelación deliberada no es un error: se devuelve lo generado hasta
+    // ese punto, que la UI ya ha ido pintando.
+    if (!currentAbort?.signal.aborted) throw e;
+  } finally {
+    currentAbort = null;
   }
-  return out;
+  return full;
 }
 
-/// Solicita detener la generación en curso (best-effort).
-async function stop() {
-  // wllama no siempre expone un abort directo fuera de onNewToken; la parada
-  // efectiva se hace por secuencia dentro de `complete`. `exit()` libera todo.
-  // Se deja como no-op para no descargar el modelo en una simple cancelación.
+/// Aborta la generación en curso. A diferencia de la versión anterior (un no-op
+/// que dejaba el WASM quemando CPU hasta agotar `max_tokens`), esto detiene el
+/// cómputo de verdad.
+function stop() {
+  currentAbort?.abort();
 }
 
-/// Descarga el modelo de memoria.
+/// Plantilla de chat Jinja incrustada en el GGUF, o `null` si no la trae.
+/// Permite formatear el prompt como espera CADA modelo, en vez de asumir el
+/// ChatML de Qwen. Lo consume el `PromptBuilder` de la fase 2.
+function chatTemplate() {
+  if (!wllama) return null;
+  try {
+    return wllama.getChatTemplate();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Descarga el modelo de memoria (el fichero sigue en OPFS).
 async function unload() {
-  if (wllama) {
-    try { await wllama.exit(); } catch (_) { /* ignorar */ }
-    wllama = null;
-  }
+  stop();
+  await disposeWllama();
 }
 
-globalThis.vierordtWllama = { load, loadFromBytes, complete, stop, unload };
+globalThis.dropGguf = {
+  // ficheros
+  pickFile,
+  installDropTarget,
+  // almacén OPFS
+  importFile,
+  listStored,
+  deleteStored,
+  // inferencia
+  load,
+  complete,
+  stop,
+  chatTemplate,
+  unload,
+};

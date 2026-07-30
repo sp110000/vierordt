@@ -253,8 +253,13 @@ debería estar en el árbol. Tarea de la fase 0.
 
 ## 4 · Defectos verificados en la ruta web actual
 
-Todos verificados **leyendo el código fuente de wllama 3.5.1 vendorizado**, no
-por ejecución. El paquete vendorizado en `web/wllama/esm/index.js` es idéntico
+> **Actualización: los cuatro defectos de §4.1–4.4 están CORREGIDOS y la
+> corrección está verificada en Chromium.** Se conserva el diagnóstico porque
+> explica por qué el código es como es. Resultados de la ejecución en §4.7; dos
+> defectos nuevos que solo aparecieron al ejecutar, en §4.8 y §4.9.
+
+Diagnóstico original, obtenido **leyendo el código fuente de wllama 3.5.1
+vendorizado**. El paquete vendorizado en `web/wllama/esm/index.js` es idéntico
 byte a byte a `node_modules/@wllama/wllama/esm/index.js` (`diff -q`), y
 `package.json` fija `@wllama/wllama: ^3.5.1`.
 
@@ -382,10 +387,105 @@ Consecuencia práctica, importante para el objetivo de negocio:
   simular el aislamiento.
 
 Es decir: la fase 1 puede desplegarse en ambos destinos, con rendimiento distinto
-y **sin** que GitHub Pages sea un bloqueo. Conviene además fijar `n_threads` a
-`undefined` en web para que wllama use su heurística
-(`hardwareConcurrency / 2`, `src/wllama.ts:483`) en vez del `4` que hoy le impone
-`ModelManager` (`model_manager.dart:521`).
+y **sin** que GitHub Pages sea un bloqueo. Conviene además no fijar `n_threads`
+en web, para que wllama use su heurística (`hardwareConcurrency / 2`,
+`src/wllama.ts:483`).
+
+### 4.7 Verificación en navegador real (Chromium)
+
+Con el SDK instalado (§7 Q1) se sirvió `build/web` con las cabeceras COOP/COEP de
+producción y se ejercitó con Chromium. Resultados, que convierten esta pieza de
+«hipótesis» a **confirmado por ejecución**:
+
+| Comprobación | Resultado |
+|---|---|
+| `crossOriginIsolated` / `SharedArrayBuffer` | `true` / disponible → multihilo activo |
+| `globalThis.dropGguf` | presente, 10 métodos |
+| `new Wllama({default: …})` | construye (con el `pathConfig` anterior lanzaba) |
+| `listStored()` sobre OPFS vacío | `[]`, sin lanzar |
+| Flutter monta y pinta | `flutter-view` + `flt-glass-pane`, WebGL activo |
+| `.wasm` servido | `application/wasm` |
+| Peticiones a otros orígenes | **ninguna** |
+
+**Importación por streaming**, con un fichero de 300 MB:
+
+- 6,6 s, 171 llamadas de progreso, la última exactamente `314572800`;
+- **crecimiento del heap de JS: 20 MB.** Es la prueba de que §4.4 está corregido:
+  la ruta anterior habría pedido ~900 MB (3 × 300 MB). 20 MB son los búferes
+  internos del stream y no crecen con el tamaño del fichero;
+- `navigator.storage.estimate()` → 334 MB usados: el fichero está de verdad en
+  OPFS.
+
+**Extremo a extremo con un GGUF real** (`stories260K.gguf`, 1,2 MB):
+
+```
+importFile → OPFS → load → complete
+  cargado: true
+  tokens: 24, primeros 3: [",", " there", " was"]      ← streaming token a token
+  texto: ", there was a little girl named Lily. She loved to play outside…"
+  117 ms
+
+stop() a mitad de una generación de 400 tokens
+  116 tokens al abortar → 117 finales, resuelto 14 ms después
+  se detuvo muy por debajo del tope                     ← el aborto es real
+
+tras recargar la página
+  listStored() encuentra el modelo en OPFS → load → 8 tokens generados
+                                                        ← auto-detección OK
+```
+
+Cero errores de página en todo el recorrido.
+
+### 4.8 Defecto NUEVO · el renderizador se descargaba de un CDN
+
+Solo visible al ejecutar. El build por defecto de Flutter web carga **CanvasKit**
+—el propio renderizador— de `https://www.gstatic.com`, y la fuente **Roboto** de
+`https://fonts.gstatic.com`. Es el mismo problema que las etiquetas de pdf.js
+(§4.5), pero en el camino crítico:
+
+- Sin CanvasKit, **la app no pinta nada**:
+  `TypeError: Failed to fetch dynamically imported module: …/canvaskit.js`.
+- Sin Roboto, CanvasKit no tiene con qué rasterizar glifos y pinta la interfaz
+  **entera sin texto**: solo iconos y rectángulos de color. Comprobado por
+  captura de pantalla.
+
+Ambas peticiones fallan si el usuario está sin conexión o si `COEP: require-corp`
+bloquea un subrecurso de otro origen sin cabecera CORP — es decir, justo en la
+configuración que la fase 1 necesita. Y contradicen el diseño offline del
+proyecto.
+
+Corregido:
+- `--no-web-resources-cdn` usa la copia local de CanvasKit que `flutter build` ya
+  deja en `build/web/canvaskit/`. Al ser un flag, se olvida: por eso existe
+  `scripts/build_web.sh`, que además verifica que estén todos los assets.
+- Roboto se **empaqueta** (`assets/fonts/`, Apache-2.0, tomada del propio SDK) y
+  se declara en `pubspec.yaml`.
+
+Tras la corrección: **ninguna** petición a otro origen en el arranque.
+
+### 4.9 Defecto NUEVO · wllama acepta un GGUF inválido sin rechazar
+
+También solo visible al ejecutar, y es un defecto de wllama del que hay que
+defenderse. Con un fichero de bytes aleatorios, llama.cpp registra en consola:
+
+```
+gguf_init_from_reader: invalid magic characters: '?TL?', expected 'GGUF'
+llama_model_load: error loading model
+common_init_from_params: failed to load model
+```
+
+…pero `loadModel()` **resuelve** y `isModelLoaded()` devuelve `true`. El fallo
+aparece más tarde, en la primera generación, como
+`RangeError: Invalid typed array length: 1163217991` (basura interpretada como
+longitud). Para el usuario: suelta un fichero corrupto, la app dice «Modelo
+cargado. Ya puedes chatear.» y luego revienta con un error incomprensible. Y en
+el camino se habrían copiado varios GB a OPFS.
+
+Corregido comprobando la firma `GGUF` (4 bytes, lectura gratuita sobre un `Blob`)
+**antes** de escribir en OPFS, y de nuevo al cargar desde OPFS —para cubrir lo
+escrito por versiones anteriores del puente y las escrituras interrumpidas—. El
+mensaje de error dice qué bytes se encontraron y sugiere la causa. Verificado: el
+fichero inválido se rechaza sin escribir nada.
 
 ---
 
@@ -629,9 +729,18 @@ Objetivo mínimo desplegable: entrar, soltar un `.gguf`, conversar.
    *shim* de service worker si se quiere multihilo ahí.
 6. **UI de la zona de drop** en el chat, con progreso de importación.
 
-*Criterio de aceptación:* en Chrome, soltar un `.gguf` de ≥2 GB lo importa a OPFS
-sin picos de memoria proporcionales al fichero, sobrevive a un refresco de página
-y responde en streaming. **Requiere navegador: no verificable aquí.**
+*Criterio de aceptación:* soltar un `.gguf` lo importa a OPFS sin picos de memoria
+proporcionales al fichero, sobrevive a un refresco de página y responde en
+streaming.
+
+**Estado: cumplido y verificado en Chromium** (§4.7): 300 MB importados con 20 MB
+de crecimiento del heap, generación token a token con un GGUF real, cancelación
+efectiva y auto-detección tras recargar. Lo que queda **sin** verificar es el
+extremo superior del rango de tamaños: se probó con 300 MB y con un modelo de
+1,2 MB, no con uno de 8 GB. El consumo de memoria de la importación es
+independiente del tamaño por construcción (streaming), pero la cuota de OPFS del
+navegador y el techo de memoria de WASM al cargar un modelo así **no** están
+medidos.
 
 ### Fase 2 · Multi-motor y router
 

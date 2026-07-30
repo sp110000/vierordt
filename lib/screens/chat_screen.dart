@@ -1,5 +1,4 @@
 // lib/screens/chat_screen.dart
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
@@ -30,6 +29,17 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     final state = Provider.of<AppState>(context, listen: false);
     state.loadMessages(widget.conversationId);
+    // Escucha los `.gguf` soltados sobre la ventana. Es idempotente y los
+    // listeners son de la ventana, no de este widget, así que no se cancelan al
+    // salir del chat (soltar un modelo desde otra pantalla también debe funcionar).
+    state.listenForDroppedModels(
+      onError: (m) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(m)));
+        }
+      },
+    );
     state.addListener(_onStateChange);
     // El streaming ya no dispara notifyListeners por token (grano fino, 4E), así
     // que el auto-scroll escucha directamente el canal de texto en streaming.
@@ -135,24 +145,18 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  /// Deja elegir un `.gguf` local y lo carga como motor (solo web). Un modelo de
-  /// ~1 GB tarda: se muestra un aviso persistente mientras carga.
+  /// Deja elegir un `.gguf` y lo carga como modelo activo. El progreso se pinta
+  /// en la pantalla (ver `_buildModelProgress`), no en un aviso flotante: importar
+  /// varios GB puede tardar y el usuario necesita ver que avanza.
   Future<void> _pickModel(AppState state) async {
     final messenger = ScaffoldMessenger.of(context);
     var started = false;
     String? error;
     await state.pickAndLoadModel(
-      onStart: () {
-        started = true;
-        messenger.showSnackBar(const SnackBar(
-          content: Text('Cargando modelo… (un .gguf grande puede tardar)'),
-          duration: Duration(minutes: 10),
-        ));
-      },
+      onStart: () => started = true,
       onError: (m) => error = m,
     );
     if (!started) return; // el usuario canceló el selector
-    messenger.hideCurrentSnackBar();
     if (error != null) {
       messenger.showSnackBar(SnackBar(content: Text(error!)));
     } else if (ModelManager.instance.isModelReady(ModelId.general)) {
@@ -171,7 +175,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // tiene su PROPIA vía de escucha (el `ListenableBuilder` de abajo) y es la
     // única que se reconstruye por token. Antes, un `context.watch` reconstruía
     // TODO en cada token (y duplicaba la escucha, algo que CLAUDE.md desaconseja).
-    return Selector<AppState, (bool, String?, String, int)>(
+    return Selector<AppState, (bool, String?, String, int, bool, bool)>(
       selector: (_, s) => (
         s.isLoading,
         s.conversations
@@ -180,6 +184,8 @@ class _ChatScreenState extends State<ChatScreen> {
             ?.title,
         s.engineLabel,
         s.activeMessages.length,
+        s.isLoadingModel,
+        s.nativeModelAvailable,
       ),
       builder: (context, _, __) {
         final state = context.read<AppState>();
@@ -235,11 +241,12 @@ class _ChatScreenState extends State<ChatScreen> {
               actions: [
                 // En web no hay descarga automática de modelos: el usuario elige
                 // un .gguf local para probar la inferencia (wllama/WASM).
-                if (kIsWeb)
+                if (state.supportsModelPicker)
                   IconButton(
                     icon: const Icon(Icons.upload_file_rounded, size: 20),
                     tooltip: 'Cargar modelo .gguf',
-                    onPressed: () => _pickModel(state),
+                    onPressed:
+                        state.isLoadingModel ? null : () => _pickModel(state),
                   ),
                 IconButton(
                   icon: const Icon(Icons.ios_share_rounded, size: 20),
@@ -319,6 +326,104 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  /// Zona prominente para aportar el modelo. En web y escritorio invita a
+  /// arrastrar el fichero (los listeners de drop los instala el propio puente
+  /// sobre la ventana, así que no hace falta un `DragTarget`); en móvil, a
+  /// seleccionarlo.
+  Widget _buildModelDropZone(AppState state) {
+    final canDrag = state.supportsModelDragAndDrop;
+    return InkWell(
+      onTap: () => _pickModel(state),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.teal.withValues(alpha: 0.45)),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              canDrag
+                  ? Icons.file_download_outlined
+                  : Icons.upload_file_rounded,
+              color: AppColors.teal,
+              size: 34,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              canDrag
+                  ? 'Arrastra aquí un archivo .gguf'
+                  : 'Selecciona un archivo .gguf',
+              style: const TextStyle(
+                  color: AppColors.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              canDrag
+                  ? 'o pulsa para seleccionarlo · se guarda en tu navegador, '
+                      'no se sube a ningún servidor'
+                  : 'se queda en tu dispositivo, no se sube a ningún servidor',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  color: AppColors.textMuted, fontSize: 12, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Progreso de la importación del modelo. Importar varios GB tarda, así que la
+  /// barra es determinada cuando se conoce el total.
+  Widget _buildModelProgress(AppState state) {
+    final progress = state.modelLoadProgress;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Preparando ${state.loadingModelName ?? 'el modelo'}…',
+            style: const TextStyle(
+                color: AppColors.text,
+                fontSize: 14,
+                fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress, // null → indeterminada
+              minHeight: 6,
+              backgroundColor: AppColors.surface2,
+              valueColor: const AlwaysStoppedAnimation(AppColors.teal),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            progress == null
+                ? 'Cargando en memoria…'
+                : '${(progress * 100).round()} % copiado',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildWelcome(AppState state) {
     // Sugerencias **agnósticas de dominio**: dropGGUF no sabe qué modelo ha
     // cargado el usuario ni sobre qué quiere preguntar. Antes eran consultas
@@ -370,25 +475,28 @@ class _ChatScreenState extends State<ChatScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.divider),
+          // Sin modelo, lo prominente es la zona de carga; con modelo, una nota
+          // breve sobre cómo usarlo.
+          if (state.isLoadingModel)
+            _buildModelProgress(state)
+          else if (!state.nativeModelAvailable)
+            _buildModelDropZone(state)
+          else
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.divider),
+              ),
+              child: const Text(
+                'Escribe lo que quieras: el modelo responde en tu dispositivo, '
+                'sin conexión.\n\nAñade documentos PDF en la pestaña Fuentes '
+                'cuando quieras que los use como contexto.',
+                style: TextStyle(
+                    color: AppColors.textMuted, fontSize: 13, height: 1.5),
+              ),
             ),
-            child: Text(
-              state.nativeModelAvailable
-                  ? 'Escribe lo que quieras: el modelo responde en tu dispositivo, '
-                      'sin conexión.\n\nAñade documentos PDF en la pestaña Fuentes '
-                      'cuando quieras que los use como contexto.'
-                  : 'Carga un archivo .gguf para empezar a conversar.\n\nEl modelo '
-                      'se ejecuta íntegramente en tu dispositivo: no se sube a '
-                      'ningún servidor.',
-              style: const TextStyle(
-                  color: AppColors.textMuted, fontSize: 13, height: 1.5),
-            ),
-          ),
           const SizedBox(height: 20),
           const Text('Sugerencias rápidas',
               style: TextStyle(

@@ -1,0 +1,96 @@
+// lib/services/storage/web_glue.dart
+//
+// Enlace `dart:js_interop` ÚNICO a la superficie que expone `web/wllama_glue.js`
+// en `globalThis.dropGguf`. Aquí no hay lógica: solo la declaración de tipos.
+// Todo lo específico de la versión de wllama vive en el JS, para que ajustarlo no
+// obligue a tocar Dart.
+//
+// Solo se compila en web (lo importan las variantes `_web` de los factories, que
+// se seleccionan con imports condicionales).
+
+import 'dart:js_interop';
+
+/// Puente JS instalado por `web/wllama_glue.js`. Es `null` si el script no se ha
+/// cargado en `index.html`.
+@JS('dropGguf')
+external DropGgufGlue? get dropGgufGlue;
+
+/// Descriptor de un fichero registrado en el lado JS: **sin sus bytes**.
+extension type JsFileHandle._(JSObject _) implements JSObject {
+  /// Token opaco con el que el JS localiza el `File` retenido.
+  external String get token;
+  external String get name;
+  external int get size;
+}
+
+/// Descriptor de un modelo presente en OPFS.
+extension type JsStoredModel._(JSObject _) implements JSObject {
+  /// Localizador con el que se carga (URL `local://…` o http).
+  external String get locator;
+  external String get name;
+  external int get size;
+}
+
+/// Superficie estable de `globalThis.dropGguf`.
+extension type DropGgufGlue._(JSObject _) implements JSObject {
+  // ── Ficheros ──────────────────────────────────────────────────────────────
+
+  /// Abre el selector del navegador. `accept` es la lista de extensiones en el
+  /// formato del atributo HTML (`'.gguf'`, `'.pdf'`). Resuelve a `null` si se
+  /// cancela.
+  external JSPromise<JsFileHandle?> pickFile(String accept);
+
+  /// Instala los listeners de drag & drop. `onDrop` recibe un descriptor por
+  /// cada fichero soltado cuya extensión coincida.
+  external void installDropTarget(
+      JSArray<JSString> extensions, JSFunction onDrop);
+
+  // ── Almacén OPFS ──────────────────────────────────────────────────────────
+
+  /// Copia a OPFS el fichero de `token` **por streaming** (sin materializarlo).
+  /// `onProgress(escritos, total)` informa del avance.
+  external JSPromise<JsStoredModel> importFile(
+      String token, JSFunction onProgress);
+
+  /// Modelos válidos ya presentes en OPFS.
+  external JSPromise<JSArray<JsStoredModel>> listStored();
+
+  /// Elimina de OPFS el modelo de `locator`.
+  external JSPromise<JSAny?> deleteStored(String locator);
+
+  // ── Inferencia ────────────────────────────────────────────────────────────
+
+  /// Carga el modelo de `locator`; resuelve a `true` si quedó cargado.
+  external JSPromise<JSBoolean> load(String locator, int nCtx);
+
+  /// Genera desde `prompt` invocando `onToken` por fragmento; resuelve al texto
+  /// completo.
+  external JSPromise<JSString> complete(
+    String prompt,
+    int nPredict,
+    double temp,
+    double penaltyRepeat,
+    int penaltyLastN,
+    JSArray<JSString> stopSeqs,
+    JSFunction onToken,
+  );
+
+  /// Aborta la generación en curso.
+  external void stop();
+
+  /// Plantilla de chat Jinja del GGUF cargado, o `null` si no la trae.
+  external String? chatTemplate();
+
+  /// Descarga el modelo de memoria (el fichero sigue en OPFS).
+  external JSPromise<JSAny?> unload();
+}
+
+/// Devuelve el puente o lanza un error explicando qué falta.
+DropGgufGlue requireGlue() {
+  final glue = dropGgufGlue;
+  if (glue == null) {
+    throw StateError('El puente de wllama no está disponible: falta cargar '
+        '`wllama_glue.js` en web/index.html (ver docs/16-motor-web-wllama.md).');
+  }
+  return glue;
+}

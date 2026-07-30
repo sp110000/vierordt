@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'package:logging/logging.dart';
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
 import 'models/conversation.dart';
 import 'models/message.dart';
@@ -19,6 +18,8 @@ import 'services/import/document_importer_factory.dart';
 import 'services/favorites_store.dart';
 import 'services/diagnostics.dart';
 import 'services/generation_trace.dart';
+import 'services/storage/model_file_ref.dart';
+import 'services/storage/model_source_picker_factory.dart';
 
 /// Gestor de estado global de la aplicación.
 ///
@@ -33,6 +34,13 @@ class AppState extends ChangeNotifier {
   /// `services/conversation_exporter_factory.dart`.
   final DocumentImporter _importer = createDocumentImporter();
   final ConversationExporter _exporter = createConversationExporter();
+
+  /// Proveedor de ficheros de modelo (selector y drag & drop), **seleccionado por
+  /// plataforma**. Entrega referencias sin bytes; ver `storage/model_file_ref.dart`.
+  final ModelSourcePicker _modelPicker = createModelSourcePicker();
+
+  /// Suscripción al drop de modelos, para no instalar listeners duplicados.
+  StreamSubscription<ModelFileRef>? _dropSubscription;
 
   /// Lista de conversaciones cargadas en memoria.
   List<Conversation> conversations = [];
@@ -92,6 +100,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(_currentStreamSubscription?.cancel());
+    unawaited(_dropSubscription?.cancel());
     streamingText.dispose();
     super.dispose();
   }
@@ -249,34 +258,102 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Deja al usuario **elegir un `.gguf`** del disco y lo carga como motor
-  /// general. Pensado para **web**, donde no hay descarga automática: permite
-  /// probar la inferencia con un modelo local. En nativo el motor no soporta
-  /// carga desde bytes (los modelos se gestionan por disco).
+  // ─── Carga de modelos ───────────────────────────────────────
+
+  /// ¿Hay una importación de modelo en curso? (feedback en la UI)
+  bool isLoadingModel = false;
+
+  /// Progreso de la importación del modelo, 0..1 (`null` si es indeterminado).
+  double? modelLoadProgress;
+
+  /// Nombre del fichero que se está importando (`null` si ninguno).
+  String? loadingModelName;
+
+  /// ¿Se puede arrastrar un `.gguf` sobre la ventana en esta plataforma?
+  bool get supportsModelDragAndDrop => _modelPicker.supportsDragAndDrop;
+
+  /// ¿Puede el usuario elegir un fichero de modelo en esta plataforma?
+  bool get supportsModelPicker => _modelPicker.isSupported;
+
+  /// Deja al usuario **elegir un `.gguf`** y lo carga como modelo activo.
+  ///
+  /// Los bytes del modelo **nunca** pasan por el heap de Dart. Antes esto usaba
+  /// `FilePicker(withData: true)`, que materializaba el fichero completo, y de
+  /// ahí se copiaba a JS y a un `Blob`: tres copias del modelo entero, imposible
+  /// para el rango objetivo de 2–8 GB. Ahora el selector devuelve una
+  /// [ModelFileRef] (solo un token) y el almacén hace streaming al destino.
+  /// Ver `docs/17-plan-dropgguf.md` §4.4.
   Future<void> pickAndLoadModel({
     VoidCallback? onStart,
     VoidCallback? onFinish,
     void Function(String message)? onError,
   }) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['gguf'],
-      withData: true, // necesitamos los bytes para pasarlos al motor
-    );
-    if (result == null || result.files.single.bytes == null) {
-      return; // cancelado
+    if (!_modelPicker.isSupported) {
+      onError?.call('Esta plataforma no permite seleccionar ficheros.');
+      return;
     }
+    final ref = await _modelPicker.pick(extensions: const ['gguf']);
+    if (ref == null) return; // cancelado
 
     onStart?.call();
     try {
-      await ModelManager.instance
-          .loadLocalModel(ModelId.general, result.files.single.bytes!);
+      await loadModelFromRef(ref);
     } catch (e) {
       onError?.call('No se pudo cargar el modelo: $e');
     } finally {
       onFinish?.call();
+    }
+  }
+
+  /// Importa y carga el modelo de [ref], publicando el progreso en el estado
+  /// para que la UI pueda mostrar una barra. Es el punto común del selector y
+  /// del drag & drop.
+  Future<void> loadModelFromRef(ModelFileRef ref) async {
+    isLoadingModel = true;
+    loadingModelName = ref.fileName;
+    modelLoadProgress = 0;
+    notifyListeners();
+    try {
+      await ModelManager.instance.importAndLoadModel(
+        ref,
+        onProgress: (done, total) {
+          // Un `notifyListeners()` por bloque del stream sería ruido: se publica
+          // solo cuando el porcentaje entero cambia.
+          final next = total > 0 ? done / total : null;
+          if (next != null &&
+              ((next * 100).floor() !=
+                  ((modelLoadProgress ?? 0) * 100).floor())) {
+            modelLoadProgress = next;
+            notifyListeners();
+          }
+        },
+      );
+      nativeModelAvailable =
+          ModelManager.instance.isModelReady(ModelId.general);
+      _log.info('[MODEL] "${ref.fileName}" cargado: $nativeModelAvailable');
+    } finally {
+      isLoadingModel = false;
+      loadingModelName = null;
+      modelLoadProgress = null;
       notifyListeners();
     }
+  }
+
+  /// Empieza a escuchar los `.gguf` que se suelten sobre la ventana. Idempotente:
+  /// llamarla varias veces no instala listeners duplicados.
+  void listenForDroppedModels({
+    void Function(String message)? onError,
+  }) {
+    if (_dropSubscription != null || !_modelPicker.supportsDragAndDrop) return;
+    _dropSubscription =
+        _modelPicker.dropped(extensions: const ['gguf']).listen((ref) async {
+      try {
+        await loadModelFromRef(ref);
+      } catch (e) {
+        _log.severe('Fallo al cargar el modelo soltado "${ref.fileName}"', e);
+        onError?.call('No se pudo cargar "${ref.fileName}": $e');
+      }
+    });
   }
 
   /// Crea una nueva conversación y la inserta al inicio de la lista.
@@ -628,8 +705,13 @@ class AppState extends ChangeNotifier {
 
   /// Etiqueta de estado del motor, mostrada bajo el título del chat.
   String get engineLabel {
+    if (isLoadingModel) {
+      final pct = modelLoadProgress == null
+          ? ''
+          : ' ${(modelLoadProgress! * 100).round()}%';
+      return 'Cargando ${loadingModelName ?? 'modelo'}…$pct';
+    }
     if (!nativeModelAvailable) return 'Sin modelo cargado';
-    final name = ModelManager.instance.models[ModelId.general]?.displayName;
-    return name == null || name.isEmpty ? 'Modelo local' : name;
+    return ModelManager.instance.activeModelName ?? 'Modelo local';
   }
 }

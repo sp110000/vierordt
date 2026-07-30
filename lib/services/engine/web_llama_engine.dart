@@ -1,21 +1,24 @@
 // lib/services/engine/web_llama_engine.dart
 //
 // Implementación de [InferenceEngine] para Flutter **WEB** con **wllama**
-// (llama.cpp compilado a WebAssembly, que lee el MISMO fichero GGUF que el
-// motor nativo). Es la contrapartida web de `FllamaEngine`: misma interfaz,
+// (llama.cpp compilado a WebAssembly, que lee el MISMO fichero GGUF que el motor
+// nativo). Es la contrapartida web de `FllamaEngine`: misma interfaz,
 // implementación distinta. La selecciona `engine_factory_web.dart`.
 //
-// ⚠️ NO VERIFICADO en navegador (este código no se ha compilado ni ejecutado).
-// La lógica específica de la versión de wllama vive en `web/wllama_glue.js`,
-// que expone `globalThis.vierordtWllama`; aquí solo hay enlace `dart:js_interop`.
-// Ver ese fichero y `docs/16-motor-web-wllama.md` para la preparación (vendorizar
-// wllama, index.html, cabeceras COOP/COEP).
+// La lógica específica de la versión de wllama vive en `web/wllama_glue.js`, que
+// expone `globalThis.dropGguf`; aquí solo hay enlace `dart:js_interop`, a través
+// de `storage/web_glue.dart`.
+//
+// ⚠️ **No verificado en navegador.** El puente se reescribió contra la API real
+// de wllama 3.5.1 leyendo el código fuente vendorizado, lo que corrige los tres
+// defectos documentados en `docs/17-plan-dropgguf.md` §4, pero no se ha ejecutado
+// en un navegador. Trátalo como "muy probable, requiere ejecución".
 //
 // Diferencias de contrato respecto al nativo (documentadas, no rupturas):
-//   - `loadContext(path)`: en web, `path` es la **URL del GGUF** (no una ruta de
-//     disco); wllama lo descarga y cachea. `ModelManager` obtiene ese `path` de
-//     `ModelStore.locate`, así que para el flujo extremo a extremo `WebModelStore`
-//     debe devolver la URL del modelo (hoy es un esqueleto; ver `web_model_store.dart`).
+//   - `loadContext(path)`: en web `path` es el **localizador** que entrega
+//     `WebModelStore` (una URL `local://…` que indexa OPFS, o una URL http de un
+//     modelo servido junto a la app), no una ruta de disco. Es el contrato
+//     emparejado por plataforma que documenta `ModelStore`.
 //   - wllama gestiona **un solo contexto** por instancia, así que `contextId` es
 //     un valor sintético fijo.
 //   - No hay `TokenBus` (el streaming llega por callback JS directo), de modo que
@@ -25,32 +28,8 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import '../generation_coordinator.dart';
+import '../storage/web_glue.dart';
 import '../token_bus.dart';
-
-/// Enlace al puente `web/wllama_glue.js` (`globalThis.vierordtWllama`). Es `null`
-/// si el script no se ha cargado en `index.html`.
-@JS('vierordtWllama')
-external _WllamaGlue? get _glue;
-
-/// Superficie JS estable expuesta por `wllama_glue.js`.
-extension type _WllamaGlue._(JSObject _) implements JSObject {
-  /// Carga el GGUF desde [modelUrl]; resuelve a `true` si quedó cargado.
-  external JSPromise<JSBoolean> load(String modelUrl, int nCtx, int nThreads);
-
-  /// Carga el GGUF desde sus bytes (fichero elegido por el usuario).
-  external JSPromise<JSBoolean> loadFromBytes(
-      JSUint8Array bytes, int nCtx, int nThreads);
-
-  /// Genera desde [prompt] invocando [onToken] por token; resuelve al texto final.
-  external JSPromise<JSString> complete(String prompt, int nPredict,
-      double temp, double penaltyRepeat, int penaltyLastN, JSFunction onToken);
-
-  /// Solicita detener la generación en curso (best-effort).
-  external JSPromise<JSAny?> stop();
-
-  /// Descarga el modelo de memoria.
-  external JSPromise<JSAny?> unload();
-}
 
 /// Motor de inferencia para el navegador (wllama / WASM).
 class WebLlamaEngine implements InferenceEngine {
@@ -66,29 +45,36 @@ class WebLlamaEngine implements InferenceEngine {
   /// Ventana de la penalización por repetición.
   static const int _penaltyLastN = 256;
 
+  /// Secuencias de fin de turno. wllama las aplica de forma **nativa** vía el
+  /// parámetro `stop`; ya no se buscan a mano en el texto acumulado.
+  ///
+  /// Cubren ChatML (Qwen y muchos *fine-tunes*), Llama 3, y la familia
+  /// Mistral/Gemma. Las que el modelo cargado no use simplemente no aparecen, y
+  /// una secuencia que nunca aparece no tiene coste.
+  static const List<String> _stopSequences = [
+    '<|im_end|>',
+    '<|endoftext|>',
+    '<|eot_id|>',
+    '<|end_of_text|>',
+    '<end_of_turn>',
+    '</s>',
+  ];
+
   /// wllama mantiene un único contexto por instancia: `contextId` sintético.
   static const double _webContextId = 1.0;
 
   bool _loaded = false;
-
-  _WllamaGlue _requireGlue() {
-    final glue = _glue;
-    if (glue == null) {
-      throw StateError(
-          'wllama no está disponible: falta cargar web/wllama_glue.js en '
-          'index.html (ver docs/16-motor-web-wllama.md).');
-    }
-    return glue;
-  }
 
   @override
   Future<double?> loadContext(String path,
       {required int nCtx,
       required int nThreads,
       required bool useMlock}) async {
-    // En web `path` es la URL del GGUF (no una ruta de disco). `useMlock` no
-    // aplica en el navegador y se ignora.
-    final ok = (await _requireGlue().load(path, nCtx, nThreads).toDart).toDart;
+    // `path` es el localizador de `WebModelStore` (URL `local://` en OPFS, o
+    // http). `useMlock` no aplica en el navegador y se ignora. `nThreads` no se
+    // propaga: wllama decide según `hardwareConcurrency` y el soporte real de
+    // multihilo (degrada a un hilo sin COOP/COEP, en vez de fallar).
+    final ok = (await requireGlue().load(path, nCtx).toDart).toDart;
     _loaded = ok;
     return ok ? _webContextId : null;
   }
@@ -96,13 +82,15 @@ class WebLlamaEngine implements InferenceEngine {
   @override
   Future<double?> loadContextFromBytes(Uint8List bytes,
       {required int nCtx, required int nThreads}) async {
-    // El usuario eligió un .gguf local: se pasan sus bytes al glue, que los
-    // envuelve en un Blob para wllama. `useMlock` no aplica en web.
-    final ok =
-        (await _requireGlue().loadFromBytes(bytes.toJS, nCtx, nThreads).toDart)
-            .toDart;
-    _loaded = ok;
-    return ok ? _webContextId : null;
+    // Deliberadamente NO soportado: cargar desde bytes obliga a materializar el
+    // GGUF completo en el heap de Dart y a copiarlo después a JS, lo que para
+    // 2–8 GB no puede funcionar (`docs/17-plan-dropgguf.md` §4.4). La ruta
+    // correcta en web es `ModelStore.importFile` (streaming a OPFS) y luego
+    // `loadContext(locator)`.
+    throw UnsupportedError(
+        'En web no se carga un modelo desde sus bytes: importa el fichero a OPFS '
+        'con ModelStore.importFile() y carga su localizador. Pasar los bytes '
+        'exigiría copiar el modelo entero en memoria.');
   }
 
   @override
@@ -115,26 +103,40 @@ class WebLlamaEngine implements InferenceEngine {
       if (onToken != null) onToken(token.toDart);
     }
 
-    final result = await _requireGlue()
-        .complete(prompt, _maxResponseTokens, _temperature, _penaltyRepeat,
-            _penaltyLastN, handle.toJS)
+    final result = await requireGlue()
+        .complete(
+          prompt,
+          _maxResponseTokens,
+          _temperature,
+          _penaltyRepeat,
+          _penaltyLastN,
+          _stopSequences.map((s) => s.toJS).toList().toJS,
+          handle.toJS,
+        )
         .toDart;
     return result.toDart;
   }
 
   @override
   Future<void> stop(double contextId) async {
-    final glue = _glue;
-    if (glue != null) await glue.stop().toDart;
+    // Aborta de verdad: el puente mantiene un `AbortController` por generación.
+    // Antes esto era un no-op y el WASM seguía quemando CPU hasta agotar
+    // `max_tokens`, aunque el usuario ya hubiese salido del chat.
+    dropGgufGlue?.stop();
   }
 
   @override
   Future<void> releaseContext(double contextId) async {
-    final glue = _glue;
+    final glue = dropGgufGlue;
     if (glue != null) await glue.unload().toDart;
     _loaded = false;
   }
 
   @override
   TokenBusStats get tokenBusStats => TokenBusStats();
+
+  /// Plantilla de chat Jinja incrustada en el GGUF cargado, o `null` si no la
+  /// trae. La usará el `PromptBuilder` de la fase 2 para no asumir ChatML con
+  /// cualquier modelo.
+  String? get chatTemplate => dropGgufGlue?.chatTemplate();
 }

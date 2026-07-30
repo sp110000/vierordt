@@ -1,0 +1,31 @@
+# web/_headers — cabeceras HTTP para Cloudflare Pages.
+#
+# Cloudflare Pages sirve este fichero desde la raíz del build (`build/web`) y lo
+# aplica a las respuestas. Netlify usa el mismo formato. GitHub Pages NO admite
+# cabeceras personalizadas: ver docs/18-despliegue-web.md.
+#
+# ── Por qué COOP/COEP ──────────────────────────────────────────────────────
+# WebAssembly multihilo necesita `SharedArrayBuffer`, y los navegadores solo lo
+# exponen en contextos "cross-origin isolated", que requieren estas dos
+# cabeceras. wllama 3.x sondea el soporte en runtime
+# (`isSupportMultiThread()`) y **degrada a un solo hilo** si no lo hay, en vez
+# de fallar: sin estas cabeceras la app funciona, solo más despacio.
+#
+# ⚠️ `require-corp` bloquea CUALQUIER subrecurso de otro origen que no envíe
+# `Cross-Origin-Resource-Policy`. Por eso `web/index.html` no carga nada de un
+# CDN (se retiraron las etiquetas de pdf.js, que además eran código muerto). Si
+# en el futuro se añade un recurso externo, o lo sirves desde este origen o
+# rompes el aislamiento.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+# El `.wasm` debe llegar con este tipo MIME o `WebAssembly.instantiateStreaming`
+# lo rechaza. La mayoría de los hosts ya lo hacen; se declara por si acaso.
+/*.wasm
+  Content-Type: application/wasm
+
+# El modelo y los binarios del motor son inmutables y pesan cientos de MB o
+# varios GB: conviene que el navegador no los revalide.
+/wllama/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -15,6 +15,8 @@
 // usarlos sin arrastrar el binding nativo. `model_downloader.dart` los reexporta
 // por compatibilidad.
 
+import 'model_file_ref.dart';
+
 /// Resultado de una descarga que no lanzó excepción.
 enum DownloadStatus { completed, cancelled }
 
@@ -31,8 +33,33 @@ class DownloadException implements Exception {
   String toString() => 'DownloadException(${kind.name}): $message';
 }
 
+/// Modelo presente en el almacén, tal como lo devuelve [ModelStore.listStored].
+class StoredModel {
+  /// Localizador que consume el motor de **esta misma** plataforma: ruta de
+  /// disco en nativo, URL `local://…` (clave OPFS) en web. Ver la nota sobre el
+  /// contrato emparejado en [ModelStore.locate].
+  final String locator;
+
+  /// Nombre para mostrar (el del fichero original).
+  final String name;
+
+  final int sizeBytes;
+
+  const StoredModel({
+    required this.locator,
+    required this.name,
+    required this.sizeBytes,
+  });
+}
+
 /// Almacén de modelos: localiza, descarga, mide y elimina ficheros de modelo
 /// identificados por su [String] `fileName` (p. ej. `general.gguf`).
+///
+/// ⚠️ **Contrato emparejado por plataforma.** Los `String` que este almacén
+/// entrega como *localizadores* ([locate], [StoredModel.locator]) son opacos: los
+/// interpreta el [InferenceEngine] de la misma plataforma, elegido por el mismo
+/// factory. En nativo son rutas de disco; en web, URLs `local://` que indexan
+/// OPFS. Ninguna capa superior debe intentar leerlos.
 abstract class ModelStore {
   /// ¿Está presente el modelo [fileName] con un tamaño superior a [minBytes]?
   /// El umbral descarta descargas truncadas.
@@ -65,4 +92,27 @@ abstract class ModelStore {
 
   /// Elimina el modelo [fileName] y cualquier descarga parcial pendiente.
   Future<void> delete(String fileName);
+
+  /// Incorpora al almacén el fichero al que apunta [ref] **sin materializar sus
+  /// bytes**: en web se canaliza el `ReadableStream` del `File` a OPFS; en
+  /// nativo basta con la ruta que ya tenemos.
+  ///
+  /// [onProgress] recibe `(bytes procesados, total)`. Devuelve el [StoredModel]
+  /// resultante, cuyo `locator` ya puede cargarse.
+  ///
+  /// Nunca uses `readAsBytes`/`withData` para implementarlo: un GGUF de 2–8 GB
+  /// no cabe en el heap del navegador (ver `docs/17-plan-dropgguf.md` §4.4).
+  Future<StoredModel> importFile(
+    ModelFileRef ref, {
+    void Function(int done, int total)? onProgress,
+  });
+
+  /// Modelos ya presentes en el almacén. Alimenta la auto-detección al arrancar:
+  /// si el usuario ya había cargado un modelo, la app lo encuentra sin volver a
+  /// pedírselo.
+  Future<List<StoredModel>> listStored();
+
+  /// Elimina del almacén el modelo identificado por [locator] (el que devuelven
+  /// [listStored] e [importFile]).
+  Future<void> deleteStored(String locator);
 }

@@ -25,6 +25,7 @@
 | 14 | [Informe: timeout de generación](14-informe-timeout-generacion.md) | Causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción |
 | 16 | [Motor web (wllama)](16-motor-web-wllama.md) | Contrapartida web de `FllamaEngine`; supuestos a verificar |
 | 17 | [Plan dropGGUF](17-plan-dropgguf.md) | Acoplamiento, defectos verificados de la ruta web, diseño e itinerario por fases |
+| 18 | [Despliegue web](18-despliegue-web.md) | Build, assets obligatorios, COOP/COEP, Cloudflare Pages y GitHub Pages |
 
 Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
 

@@ -1,0 +1,29 @@
+Roboto-Regular.ttf y Roboto-Medium.ttf
+======================================
+
+Fuente: Roboto, del proyecto Android Open Source.
+Licencia: Apache License, Version 2.0.
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Copias tomadas del SDK de Flutter
+(`engine/src/flutter/txt/third_party/fonts/`), donde se distribuyen bajo la
+misma licencia.
+
+
+¿Por qué están aquí y no se descargan?
+--------------------------------------
+
+Porque sin ellas la aplicación web **no muestra ningún texto**.
+
+Verificado en Chromium sobre el bundle de producción: el motor web de Flutter,
+al no encontrar la familia declarada en el tema, intenta descargar Roboto de
+`https://fonts.gstatic.com`. Si esa petición no llega —porque el usuario está
+sin conexión, o porque `Cross-Origin-Embedder-Policy: require-corp` bloquea un
+subrecurso de otro origen sin cabecera CORP— CanvasKit se queda sin ninguna
+fuente con la que rasterizar glifos y pinta la interfaz **entera sin letras**:
+solo iconos y rectángulos de color. No es un aviso cosmético; la app queda
+inutilizable.
+
+Empaquetarlas también cierra la última salida de red no deseada del arranque:
+dropGGUF es offline por diseño, y la única red esperada es la descarga de un
+modelo si el usuario la pide.

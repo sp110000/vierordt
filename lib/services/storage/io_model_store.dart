@@ -14,6 +14,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../model_downloader.dart' show ModelDownloader;
+import 'model_file_ref.dart';
 import 'model_store.dart';
 
 class IoModelStore implements ModelStore {
@@ -117,5 +118,65 @@ class IoModelStore implements ModelStore {
     // Elimina también cualquier descarga parcial pendiente de reanudar.
     final partFile = File('$path.part');
     if (await partFile.exists()) await partFile.delete();
+  }
+
+  /// Aquí no hay nada que importar: en nativo el motor mapea el fichero con
+  /// `mmap` desde su ruta original, así que **copiarlo al directorio de modelos
+  /// sería duplicar varios GB en disco sin ninguna ventaja**. Se devuelve la ruta
+  /// que ya teníamos como localizador.
+  ///
+  /// El progreso se reporta como completado de una vez, porque no hay copia.
+  @override
+  Future<StoredModel> importFile(
+    ModelFileRef ref, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    onProgress?.call(ref.sizeBytes, ref.sizeBytes);
+    return StoredModel(
+      locator: ref.token, // en nativo el token ES la ruta del fichero
+      name: ref.fileName,
+      sizeBytes: ref.sizeBytes,
+    );
+  }
+
+  /// Modelos presentes en el directorio de modelos de la app. No incluye los que
+  /// el usuario cargó desde otra ubicación del disco (esos no se copian, ver
+  /// [importFile]); la fase 2 los recordará en el `ModelRegistry` persistido.
+  @override
+  Future<List<StoredModel>> listStored() async {
+    try {
+      final dir = Directory(await _modelsDir());
+      if (!await dir.exists()) return const [];
+      final out = <StoredModel>[];
+      await for (final entry in dir.list()) {
+        if (entry is! File || !entry.path.toLowerCase().endsWith('.gguf')) {
+          continue;
+        }
+        out.add(StoredModel(
+          locator: entry.path,
+          name: p.basename(entry.path),
+          sizeBytes: await entry.length(),
+        ));
+      }
+      return out;
+    } catch (e, st) {
+      _log.warning('No se pudo listar el directorio de modelos', e, st);
+      return const [];
+    }
+  }
+
+  /// Borra el fichero de [locator], **solo si vive en el directorio de modelos de
+  /// la app**. Un `.gguf` que el usuario cargó desde su disco no es nuestro: la
+  /// app lo olvida, pero no lo borra.
+  @override
+  Future<void> deleteStored(String locator) async {
+    final managed = await _modelsDir();
+    if (!p.isWithin(managed, locator)) {
+      _log.info('No se borra "$locator": está fuera del directorio de modelos '
+          'de la app (es un fichero del usuario).');
+      return;
+    }
+    final file = File(locator);
+    if (await file.exists()) await file.delete();
   }
 }

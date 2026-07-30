@@ -7,6 +7,93 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Transición a dropGGUF
+
+El proyecto pasa de **Vierordt** (asistente médico clínico) a **dropGGUF**:
+plataforma de IA local para ejecutar modelos GGUF y consultar documentos propios,
+100% offline, en el navegador o como app nativa. Plan, análisis de acoplamiento y
+decisiones en `docs/17-plan-dropgguf.md`.
+
+#### Añadido
+- **Drag & drop de modelos `.gguf` sin materializar sus bytes.** Nueva costura
+  `ModelSourcePicker` + `ModelFileRef`: el fichero se identifica con un token
+  opaco y su contenido nunca entra en el heap de Dart. En web el `File` se retiene
+  en el lado JS y se canaliza por streaming a **OPFS**; en nativo se usa la ruta
+  del fichero, sin copiarlo.
+- **Almacén de modelos en OPFS** (`WebModelStore`), fachada sobre el
+  `CacheManager` de wllama, que ya está respaldado por OPFS. `ModelStore` gana
+  `importFile`, `listStored` y `deleteStored`.
+- **Auto-detección del modelo al arrancar**: si el usuario ya había importado uno,
+  se carga solo desde OPFS sin volver a pedírselo.
+- **Cabeceras COOP/COEP** (`web/_headers`) y `docs/18-despliegue-web.md`
+  (Cloudflare Pages y GitHub Pages).
+- **`scripts/build_web.sh`**: build web correcto y comprobación de assets.
+- Zona de arrastre y barra de progreso de importación en el chat.
+- Fuente **Roboto empaquetada** (`assets/fonts/`, Apache-2.0).
+
+#### Corregido
+- **La inferencia web no podía cargar ningún modelo.** `web/wllama_glue.js` estaba
+  escrito contra la API de **wllama 2.x** y el paquete vendorizado es **3.5.1**:
+  `pathConfig` sin la clave `default` que `loadModel` exige (lanzaba
+  `'"default" is missing from pathConfig'` antes de leer un byte del modelo) y
+  apuntando a rutas `.wasm` que en 3.x ya no existen; `createCompletion` con dos
+  argumentos en vez del objeto único compatible con OpenAI; y `stop()` como no-op
+  pese a existir `abortSignal`. Puente reescrito contra la API real.
+- **La carga de un modelo copiaba el fichero completo en memoria tres veces**
+  (`FilePicker(withData: true)` → `Uint8List` → `bytes.toJS` → `new Blob`). Para
+  el rango objetivo de 2–8 GB no era lento: era imposible. Sustituido por la ruta
+  de streaming. Medido en Chromium: importar 300 MB hace crecer el heap de JS
+  **20 MB**, y ese coste no depende del tamaño.
+- **`stop()` no detenía nada**: el WASM seguía consumiendo CPU hasta agotar
+  `max_tokens` aunque el usuario hubiese salido del chat. Ahora aborta de verdad
+  con un `AbortController` (verificado: 117 de 400 tokens, resuelto en 14 ms).
+- **El renderizador se descargaba de un CDN.** El build por defecto pide CanvasKit
+  a `gstatic.com` y Roboto a `fonts.gstatic.com`. Sin conexión —o con
+  `COEP: require-corp`, que bloquea subrecursos de otro origen sin CORP— la app
+  **no pintaba nada**; y sin la fuente, CanvasKit pintaba la interfaz **entera sin
+  texto**, solo iconos. Corregido con `--no-web-resources-cdn` (envuelto en
+  `scripts/build_web.sh`) y empaquetando Roboto. El arranque ya no hace ninguna
+  petición a otro origen.
+- **wllama acepta un GGUF inválido sin rechazar**: `loadModel()` resuelve e
+  `isModelLoaded()` devuelve `true` aunque llama.cpp registre
+  `invalid magic characters`, y el fallo aparece luego como
+  `RangeError: Invalid typed array length`. El puente comprueba ahora la firma
+  `GGUF` antes de escribir en OPFS (evitando además copiar GB en balde) y al
+  cargar.
+- Se retiran las etiquetas de **pdf.js por CDN** de `web/index.html`: eran código
+  muerto (nada en Dart usa pdf.js) e incompatibles con COEP.
+- La orientación forzada a retrato queda limitada a Android/iOS.
+
+#### Cambiado
+- **Rebranding**: paquete `vierordt` → `dropgguf`, metadatos web, títulos y UI. Se
+  conservan los identificadores internos de almacenamiento (`vierordt_v2`,
+  `VierordtModels`, `VierordtDocs`) porque son rutas de **búsqueda**: renombrarlas
+  dejaría inaccesibles las bases, los modelos y los PDFs de instalaciones
+  existentes.
+- **Retirado el dominio clínico** del árbol principal (decisión explícita del
+  usuario, que prevalece sobre la prohibición de `CLAUDE.md` de eliminar la guía
+  semilla): prompt de sistema neutral, sin motor heurístico de protocolos médicos,
+  sin `IntentClassifier`, sin calculadoras clínicas, base de datos vacía al
+  arrancar. Se conserva la tabla `AuditLogs`, que no es un registro médico muerto
+  sino la fuente de las **citas** de la UI; y `KnowledgeChunks.categoria`, que es
+  `nullable`. Por eso la transición **no** requiere migración de esquema.
+- `ModelId` se reduce a un único valor: el enum era cerrado y no podía representar
+  un modelo aportado por el usuario. Se sustituirá por `ModelRef` +
+  `ModelDescriptor` en la fase 2.
+- `node_modules/` y `out.js*` dejan de versionarse.
+
+#### Verificación
+- `flutter analyze` → **0 issues** (incluidos los `*.g.dart`).
+- 13 ficheros de tests de lógica pura en verde (`dart test`), incluido el nuevo
+  `model_file_ref_test.dart` sobre el contrato del almacén.
+- `scripts/build_web.sh` en verde.
+- **Chromium, extremo a extremo**: importación a OPFS por streaming, carga,
+  generación token a token con un GGUF real, cancelación efectiva y
+  auto-detección tras recargar la página. Cifras en `docs/17` §4.7.
+- Sin verificar: modelos en el extremo alto del rango (se probó con 300 MB y con
+  un GGUF de 1,2 MB, no con uno de 8 GB), navegadores distintos de Chromium, y
+  Android/escritorio en dispositivo real (**T4** sigue pendiente).
+
 ### Corregido
 - **`TimeoutException` en la generación — causa raíz encontrada y corregida.**
   El error *"La generación superó el tiempo de espera sin producir tokens"* no

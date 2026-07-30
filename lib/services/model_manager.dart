@@ -14,6 +14,7 @@ import 'token_bus.dart';
 import 'engine/engine_factory.dart';
 // Almacenamiento de modelos por plataforma (disco en nativo, IndexedDB/OPFS en
 // web); ver `storage/`. Provee `ModelStore` y los tipos de descarga.
+import 'storage/model_file_ref.dart';
 import 'storage/model_store.dart';
 import 'storage/model_store_factory.dart';
 
@@ -154,6 +155,14 @@ class ModelManager extends ChangeNotifier {
   final Map<ModelId, bool> _isGenerating = {};
   Timer? _autoUnloadTimer;
 
+  /// Modelo cargado actualmente, o `null` si no hay ninguno. Al ser el usuario
+  /// quien lo aporta, su nombre no puede venir de `ModelConfig.displayName`
+  /// (que es estático): sale del fichero que soltó.
+  StoredModel? _activeModel;
+
+  /// Nombre del modelo activo para la UI (`null` si no hay ninguno cargado).
+  String? get activeModelName => _activeModel?.name;
+
   /// Motor de inferencia activo, **seleccionado por plataforma** por el factory
   /// (`engine/engine_factory.dart`): `FllamaEngine` (llama.cpp nativo) en
   /// escritorio/móvil, `WebLlamaEngine` en Flutter web.
@@ -219,9 +228,10 @@ class ModelManager extends ChangeNotifier {
     final generalConfig = models[generalModelId]!;
 
     if (kIsWeb) {
-      // En web no hay descarga a disco. Se intenta auto-cargar un modelo servido
-      // junto a la app (`web/models/model.gguf`) para poder probar sin selección
-      // manual; en segundo plano para no bloquear el arranque.
+      // En web no hay descarga gestionada a disco. Se intenta reutilizar un
+      // modelo que el usuario ya hubiese importado a OPFS y, si no hay ninguno,
+      // un modelo servido junto a la app (`web/models/model.gguf`), útil en
+      // desarrollo. En segundo plano, para no bloquear el arranque.
       unawaited(_tryAutoLoadWebModel());
     } else {
       try {
@@ -460,64 +470,100 @@ class ModelManager extends ChangeNotifier {
     }
   }
 
-  /// Carga un modelo en memoria desde sus **bytes** (p. ej. un `.gguf` que el
-  /// usuario eligió con el selector de ficheros). Pensado sobre todo para **web**,
-  /// donde no hay descarga a disco: delega en `_engine.loadContextFromBytes` y
-  /// deja el modelo [id] como `ready` con el contexto resultante. En nativo el
-  /// motor lanza [UnsupportedError] (los modelos se gestionan por disco).
-  Future<void> loadLocalModel(ModelId id, Uint8List bytes) async {
+  /// Importa el fichero de [ref] al almacén y lo carga como modelo activo.
+  ///
+  /// Es **la** ruta por la que entra un modelo aportado por el usuario (drag &
+  /// drop o selector), y está diseñada para que sus bytes **nunca** pasen por el
+  /// heap de Dart: en web el almacén canaliza el `ReadableStream` del `File` a
+  /// OPFS y devuelve un localizador; en nativo el localizador es la ruta que ya
+  /// teníamos y no se copia nada. Ver `docs/17-plan-dropgguf.md` §4.4 y §5.3.
+  ///
+  /// [onProgress] recibe `(bytes procesados, total)` durante la importación.
+  Future<void> importAndLoadModel(
+    ModelFileRef ref, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    const id = ModelId.general;
     _setState(id, ModelState.loading);
     try {
-      logMemory('antes-de-cargar-local:${id.name}');
+      _log.info('[MODEL] Importando "${ref.fileName}" (${ref.sizeLabel})…');
+      logMemory('antes-de-importar');
       final sw = Stopwatch()..start();
-      final contextId = await _engine.loadContextFromBytes(
-        bytes,
-        nCtx: _contextSize,
-        nThreads: 4,
-      );
-      sw.stop();
-      if (contextId == null) {
-        throw Exception('Fallo al inicializar el contexto del modelo local.');
-      }
-      _contexts[id] = contextId;
-      markUsed(id);
-      _setState(id, ModelState.ready);
-      _log.info(
-          '[MODEL] ${id.name} (local, ${bytes.length ~/ (1024 * 1024)}MB) '
-          'listo en ${sw.elapsedMilliseconds}ms');
+
+      final stored = await _store.importFile(ref, onProgress: onProgress);
+      _log.info('[MODEL] Importado en ${sw.elapsedMilliseconds}ms → '
+          '${stored.locator}');
+      logMemory('tras-importar');
+
+      await _loadFromLocator(id, stored);
     } catch (e, stackTrace) {
-      _log.severe(
-          '[MODEL] Error al cargar modelo local ${id.name}', e, stackTrace);
+      _log.severe('[MODEL] Error al importar y cargar "${ref.fileName}"', e,
+          stackTrace);
       _setState(id, ModelState.error,
-          error: 'No se pudo cargar el modelo seleccionado.');
+          error: 'No se pudo cargar el modelo seleccionado: $e');
       rethrow;
     }
   }
 
-  /// Intenta cargar (solo **web**) un modelo servido junto a la app
-  /// ([_webAutoModelUrl]). Es best-effort: si no hay modelo ahí o wllama no está
-  /// montado, deja el estado en `notDownloaded` (no `error`) y el usuario puede
-  /// usar el botón "Cargar modelo" del chat.
+  /// Carga en memoria un modelo ya presente en el almacén.
+  Future<void> _loadFromLocator(ModelId id, StoredModel stored) async {
+    final sw = Stopwatch()..start();
+    final contextId = await _engine.loadContext(
+      stored.locator,
+      nCtx: _contextSize,
+      nThreads: 4,
+      useMlock: false,
+    );
+    sw.stop();
+    if (contextId == null) {
+      throw Exception('Fallo al inicializar el contexto del modelo.');
+    }
+    _contexts[id] = contextId;
+    _activeModel = stored;
+    markUsed(id);
+    _setState(id, ModelState.ready);
+    logMemory('tras-cargar-contexto');
+    _log.info('[MODEL] "${stored.name}" listo en ${sw.elapsedMilliseconds}ms');
+  }
+
+  /// Intenta dejar un modelo listo en **web** sin intervención del usuario, en
+  /// dos pasos y en este orden:
+  ///
+  ///   1. **Un modelo que el usuario ya importó** (presente en OPFS). Es el
+  ///      requisito de producto «si ya existía un modelo previamente autorizado,
+  ///      la app debe detectarlo y cargarlo automáticamente».
+  ///   2. Un modelo servido junto a la app ([_webAutoModelUrl]), útil en
+  ///      desarrollo.
+  ///
+  /// Best-effort: si no hay ninguno, el estado queda en `notDownloaded` (no
+  /// `error`) y la UI invita a soltar un `.gguf`.
   Future<void> _tryAutoLoadWebModel() async {
     const id = ModelId.general;
     _setState(id, ModelState.loading);
+
     try {
-      _log.info('[MODEL] Web: intentando auto-cargar "$_webAutoModelUrl"...');
-      final contextId = await _engine.loadContext(
-        _webAutoModelUrl,
-        nCtx: _contextSize,
-        nThreads: 4,
-        useMlock: false,
+      final stored = await _store.listStored();
+      if (stored.isNotEmpty) {
+        _log.info('[MODEL] Web: ${stored.length} modelo(s) en OPFS; cargando '
+            '"${stored.first.name}".');
+        await _loadFromLocator(id, stored.first);
+        return;
+      }
+    } catch (e) {
+      _log.info('[MODEL] Web: no se pudo reutilizar un modelo de OPFS ($e).');
+    }
+
+    try {
+      _log.info('[MODEL] Web: intentando "$_webAutoModelUrl"…');
+      await _loadFromLocator(
+        id,
+        const StoredModel(
+            locator: _webAutoModelUrl, name: 'model.gguf', sizeBytes: -1),
       );
-      if (contextId == null) throw Exception('contexto nulo');
-      _contexts[id] = contextId;
-      markUsed(id);
-      _setState(id, ModelState.ready);
-      _log.info('[MODEL] Web: modelo auto-cargado desde "$_webAutoModelUrl".');
     } catch (e) {
       _setState(id, ModelState.notDownloaded);
-      _log.info('[MODEL] Web: no se auto-cargó ningún modelo ($e). Coloca un '
-          '.gguf en web/models/model.gguf, o usa el botón "Cargar modelo" del chat.');
+      _log.info('[MODEL] Web: sin modelo ($e). Suelta un .gguf sobre el chat, '
+          'o coloca uno en web/models/model.gguf.');
     }
   }
 
