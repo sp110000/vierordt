@@ -81,6 +81,15 @@ decisiones en `docs/17-plan-dropgguf.md`.
   un modelo aportado por el usuario. Se sustituirá por `ModelRef` +
   `ModelDescriptor` en la fase 2.
 - `node_modules/` y `out.js*` dejan de versionarse.
+- **Rebranding de los runners nativos**: el binario de escritorio pasa de
+  `vierordt` a `dropgguf`, con sus títulos de ventana, metadatos del `.exe`,
+  `APPLICATION_ID` de Linux y `PRODUCT_NAME`/bundle id de macOS. En **Android solo
+  cambia la etiqueta visible**: el `applicationId` se conserva porque es la
+  identidad de la app en el dispositivo, y cambiarlo convertiría una actualización
+  en una instalación nueva, dejando inaccesibles la base de datos, los modelos por
+  sideload y los PDFs importados. El renombrado de escritorio sí es seguro: la BD
+  nativa se identifica por el nombre del fichero (`vierordt_v2.db`, conservado),
+  no por el del binario.
 
 #### Verificación
 - `flutter analyze` → **0 issues** (incluidos los `*.g.dart`).
@@ -90,9 +99,13 @@ decisiones en `docs/17-plan-dropgguf.md`.
 - **Chromium, extremo a extremo**: importación a OPFS por streaming, carga,
   generación token a token con un GGUF real, cancelación efectiva y
   auto-detección tras recargar la página. Cifras en `docs/17` §4.7.
+- `flutter build linux --release` en verde (verifica que la rama nativa del
+  almacén y del selector compila y enlaza).
 - Sin verificar: modelos en el extremo alto del rango (se probó con 300 MB y con
-  un GGUF de 1,2 MB, no con uno de 8 GB), navegadores distintos de Chromium, y
-  Android/escritorio en dispositivo real (**T4** sigue pendiente).
+  un GGUF de 1,2 MB, no con uno de 8 GB); navegadores distintos de Chromium;
+  **Android**, porque el contenedor no tiene el SDK de Android; y la ejecución en
+  dispositivo real, donde **T4** (fuga de referencias JNI en `fllama`) sigue
+  pendiente.
 
 ### Corregido
 - **`TimeoutException` en la generación — causa raíz encontrada y corregida.**

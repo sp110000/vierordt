@@ -8,7 +8,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:label="Vierordt"
+        <!-- Etiqueta visible de la app. El `applicationId` / `namespace` de
+             build.gradle NO se renombra a propósito: es la identidad de la app en
+             el dispositivo, y cambiarlo convertiría una actualización en una
+             instalación nueva, dejando inaccesibles la base de datos, los modelos
+             por sideload y los PDFs ya importados. Mismo criterio que
+             `vierordt_v2.db` y `VierordtModels`. -->
+        android:label="dropGGUF"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">
