@@ -20,6 +20,11 @@
 | 09 | [Problemas conocidos](09-known-issues.md) | Hallazgos F1–F16 clasificados por prioridad, categoría y confianza |
 | 10 | [Roadmap](10-roadmap.md) | Quick Wins, mejoras pequeñas/medianas, refactor grande, mejoras futuras |
 | 11 | [Reglas de desarrollo](11-development-rules.md) | Convenciones, SOLID, buenas prácticas y plantillas para servicios/pantallas |
+| 12 | [Análisis SMHEA](12-analisis-smhea.md) | Análisis/comparativa de la propuesta SMHEA y hoja de ruta por gamas |
+| 13 | [Protocolo de validación RAG](13-protocolo-validacion-rag1.md) | Procedimiento de validación de la recuperación |
+| 14 | [Informe: timeout de generación](14-informe-timeout-generacion.md) | Causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción |
+| 16 | [Motor web (wllama)](16-motor-web-wllama.md) | Contrapartida web de `FllamaEngine`; supuestos a verificar |
+| 17 | [Plan dropGGUF](17-plan-dropgguf.md) | Acoplamiento, defectos verificados de la ruta web, diseño e itinerario por fases |
 
 Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
 
