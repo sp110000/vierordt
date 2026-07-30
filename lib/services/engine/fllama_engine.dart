@@ -26,7 +26,7 @@ class FllamaEngine implements InferenceEngine {
   /// larguísimas en el teléfono (la respuesta se muestra de una vez, así que el
   /// usuario esperaba toda la generación). Un tope de 512 —el *system prompt* ya
   /// pide respuestas concisas— reduce drásticamente la latencia sin recortar una
-  /// respuesta clínica normal.
+  /// respuesta normal.
   static const int _maxResponseTokens = 512;
 
   /// Secuencias de fin de turno de **Qwen2.5 (ChatML)**: `<|im_end|>` cierra el
@@ -39,7 +39,7 @@ class FllamaEngine implements InferenceEngine {
     '<|im_start|>',
   ];
 
-  /// Temperatura baja para respuestas clínicas **factuales**: el default (0.8)
+  /// Temperatura baja para respuestas **factuales**: el default (0.8)
   /// producía texto con invenciones/divagaciones. 0.3 enfoca la generación.
   static const double _temperature = 0.3;
 

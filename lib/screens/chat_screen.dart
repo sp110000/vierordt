@@ -87,7 +87,7 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             const Padding(
               padding: EdgeInsets.all(16),
-              child: Text('Exportar consulta',
+              child: Text('Exportar conversación',
                   style: TextStyle(
                       color: AppColors.text,
                       fontSize: 16,
@@ -126,7 +126,7 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final path = await state.exportActiveConversation(format);
       messenger.showSnackBar(SnackBar(
-        content: Text('Consulta exportada:\n$path'),
+        content: Text('Conversación exportada:\n$path'),
         duration: const Duration(seconds: 6),
       ));
     } catch (e) {
@@ -156,8 +156,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (error != null) {
       messenger.showSnackBar(SnackBar(content: Text(error!)));
     } else if (ModelManager.instance.isModelReady(ModelId.general)) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Modelo cargado. Ya puedes chatear.')));
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Modelo cargado. Ya puedes chatear.')));
     }
   }
 
@@ -165,16 +165,15 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     // Rendimiento (Fase 4E): la "cromática" de la pantalla (AppBar, badge, botón
     // enviar, botón exportar) SOLO depende de valores que cambian en los límites
-    // de la generación (isLoading, intención, título, motor, nº de mensajes), no
+    // de la generación (isLoading, título, motor, nº de mensajes), no
     // del contenido que crece token a token. Un `Selector` con esa firma mínima
     // evita reconstruir toda la pantalla por cada token; la lista de mensajes
     // tiene su PROPIA vía de escucha (el `ListenableBuilder` de abajo) y es la
     // única que se reconstruye por token. Antes, un `context.watch` reconstruía
     // TODO en cada token (y duplicaba la escucha, algo que CLAUDE.md desaconseja).
-    return Selector<AppState, (bool, String?, String?, String, int)>(
+    return Selector<AppState, (bool, String?, String, int)>(
       selector: (_, s) => (
         s.isLoading,
-        s.currentIntent,
         s.conversations
             .where((c) => c.id == widget.conversationId)
             .firstOrNull
@@ -207,7 +206,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    conv?.title ?? 'Consulta',
+                    conv?.title ?? 'Conversación',
                     style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -244,7 +243,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 IconButton(
                   icon: const Icon(Icons.ios_share_rounded, size: 20),
-                  tooltip: 'Exportar consulta',
+                  tooltip: 'Exportar conversación',
                   onPressed:
                       state.activeMessages.isEmpty ? null : _showExportSheet,
                 ),
@@ -269,27 +268,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildStatusBadge(AppState state) {
-    // Durante la generación, muestra la intención detectada.
-    if (state.isLoading && state.currentIntent != null) {
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.surface2,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Text(
-            'Intención: ${state.currentIntent!.capitalize()}',
-            style: const TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
-    }
+    // Antes aquí se mostraba la "intención" detectada por palabras clave
+    // médicas (diagnóstico / tratamiento / protocolo). Sin esa taxonomía, el
+    // badge solo indica si la última respuesta se apoyó en documentos.
 
     // Si la última respuesta usó RAG, muestra un icono.
     final aiMessages = state.activeMessages
@@ -339,11 +320,15 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildWelcome(AppState state) {
+    // Sugerencias **agnósticas de dominio**: dropGGUF no sabe qué modelo ha
+    // cargado el usuario ni sobre qué quiere preguntar. Antes eran consultas
+    // clínicas concretas (sepsis, malaria, dosis pediátricas), que en un cliente
+    // GGUF genérico desorientan.
     final suggestions = [
-      '¿Cómo manejo una sepsis en el campo?',
-      '¿Criterios de malaria grave?',
-      '¿Dosis de amoxicilina en niños con neumonía?',
-      '¿Manejo del parto en zona rural?',
+      'Explícame un concepto complicado de forma sencilla',
+      'Resume las ideas principales de mis documentos',
+      'Ayúdame a redactar y revisar un texto',
+      'Escribe y explica un fragmento de código',
     ];
 
     return SingleChildScrollView(
@@ -365,19 +350,19 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(Icons.medical_services_rounded,
+                child: const Icon(Icons.bolt_rounded,
                     color: Colors.white, size: 26),
               ),
               const SizedBox(width: 12),
               const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Hola Santiago, soy Vierordt',
+                  Text('dropGGUF',
                       style: TextStyle(
                           color: AppColors.text,
                           fontSize: 17,
                           fontWeight: FontWeight.w700)),
-                  Text('Asistente clínico offline',
+                  Text('IA local · nada sale de tu dispositivo',
                       style:
                           TextStyle(color: AppColors.textMuted, fontSize: 13)),
                 ],
@@ -392,9 +377,15 @@ class _ChatScreenState extends State<ChatScreen> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.divider),
             ),
-            child: const Text(
-              'Puedo ayudarte con diagnóstico diferencial, protocolos de manejo, dosificación y emergencias médicas con recursos limitados.\n\nPuedes subir tus propios PDFs médicos en la pestaña Conocimiento.',
-              style: TextStyle(
+            child: Text(
+              state.nativeModelAvailable
+                  ? 'Escribe lo que quieras: el modelo responde en tu dispositivo, '
+                      'sin conexión.\n\nAñade documentos PDF en la pestaña Fuentes '
+                      'cuando quieras que los use como contexto.'
+                  : 'Carga un archivo .gguf para empezar a conversar.\n\nEl modelo '
+                      'se ejecuta íntegramente en tu dispositivo: no se sube a '
+                      'ningún servidor.',
+              style: const TextStyle(
                   color: AppColors.textMuted, fontSize: 13, height: 1.5),
             ),
           ),
@@ -468,7 +459,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 maxLines: null,
                 style: const TextStyle(color: AppColors.text, fontSize: 14),
                 decoration: const InputDecoration(
-                  hintText: 'Escribe tu consulta médica...',
+                  hintText: 'Escribe tu mensaje…',
                   hintStyle:
                       TextStyle(color: AppColors.textMuted, fontSize: 14),
                   contentPadding:
@@ -503,12 +494,5 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
       ),
     );
-  }
-}
-
-extension StringExtension on String {
-  String capitalize() {
-    if (isEmpty) return this;
-    return "${this[0].toUpperCase()}${substring(1)}";
   }
 }

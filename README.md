@@ -1,57 +1,88 @@
-# Vierordt — Asistente Médico Offline
+# dropGGUF — IA local, en tu dispositivo
 
-Vierordt es una aplicación médica desarrollada en Flutter, diseñada como un asistente de apoyo clínico para profesionales de la salud en entornos con conectividad limitada o nula. Su arquitectura se centra en la ejecución local de modelos de lenguaje (LLMs) y un pipeline de **Recuperación Aumentada por Generación (RAG)** para proporcionar respuestas rápidas y basadas en evidencia.
+**dropGGUF** ejecuta modelos de lenguaje en formato **GGUF** de forma 100 %
+offline: en el navegador o como aplicación nativa. Arrastras un `.gguf`, empiezas
+a conversar y, si quieres, añades documentos PDF para que el modelo los use como
+contexto. Ni el modelo ni tus documentos ni tus conversaciones salen del
+dispositivo.
 
-## Arquitectura General (v2.0 - Multi-Motor + Drift/FTS5)
+Construido en Flutter. Un único código para web, escritorio y Android.
 
-La versión actual implementa una arquitectura **multi-motor** que permite utilizar diferentes LLMs especializados según la intención de la consulta del usuario. Esto optimiza tanto la precisión de la respuesta como el uso de los recursos del dispositivo. La base de datos ha sido migrada a **Drift** para seguridad de tipos y utiliza **FTS5** para búsquedas de texto ultrarrápidas.
+## Arquitectura
 
-```bash
-┌───────────────────────────────────────────────────────────────────────────┐
-│                                  Vierordt App UI                          │
-│                      (Chat, Knowledge Base, Settings)                     │
-└───────────────────────────────────┬───────────────────────────────────────┘
-                                    │
-                                    ▼
-┌───────────────────────────────────────────────────────────────────────────┐
-│                                AppState (Provider)                        │
-│                      Orquesta el flujo de la aplicación                     │
-└───────────────────────────────────┬───────────────────────────────────────┘
-                                    │ 1. _classifyIntent(query)
-                                    │
-                                    ├───────────────────────────────────────┐
-                                    │                                       │
-                                    ▼ 2. RAG                                ▼ 3. LLM
-┌──────────────────────────────┐  ┌───────────────────────────┐   ┌──────────────────────────┐
-│          RagService          │  │         LLMEngine         │   │       ModelManager       │
-│ (Búsqueda Híbrida: ONNX/FTS5)│  │ (Formateo de Prompt/Lógica) │   │ (Gestor de Ciclo de Vida)│
-└──────────────┬───────────────┘  └─────────────┬─────────────┘   └─────────────┬────────────┘
-               │                                │ 3a. Selecciona              │
-               │ 2a. retrieve(query,            │     ModelId                 │
-               │      category=intent)          │                             │
-               │                                │                             │ 3b. getContext(id)
-               ▼                                ▼                             │    (Lazy Loading)
-┌──────────────────────────────┐  ┌───────────────────────────┐   ┌──────────────────────────┐
-│       DatabaseService        │  │      Motor Heurístico     │   │      Motores Nativos     │
-│   (Drift + FTS5 + SQLite)    │  │ (Fallback si todo falla)  │   │ (llama.cpp via `fllama`) │
-└──────────────────────────────┘  └───────────────────────────┘   └──────────────────────────┘
+El punto de diseño central es que **cada capa que depende de la plataforma vive
+detrás de una interfaz Dart puro**, y la implementación se elige con *imports
+condicionales* (`export … if (dart.library.js_interop) …`). No con `kIsWeb`: es
+una constante de *runtime*, obligaría a que ambas ramas compilaran en las dos
+plataformas, y ni `fllama` ni `onnxruntime` compilan a web.
+
 ```
+┌──────────────────────────────────────────────────────────────────┐
+│                    UI  (screens/ · widgets/)                     │
+└───────────────────────────────┬──────────────────────────────────┘
+                                ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                       AppState  (provider)                       │
+└───────────────────────────────┬──────────────────────────────────┘
+              ┌─────────────────┴──────────────────┐
+              ▼ contexto                           ▼ generación
+┌──────────────────────────────┐      ┌────────────────────────────┐
+│         RagService           │      │        LLMEngine           │
+│  BM25 (FTS5) + embeddings    │      │  prompt = sistema +        │
+│  fusionados con RRF          │      │  contexto + pregunta       │
+└──────────────┬───────────────┘      └─────────────┬──────────────┘
+               ▼                                    ▼
+┌──────────────────────────────┐      ┌────────────────────────────┐
+│      DatabaseService         │      │       ModelManager         │
+│  Drift · SQLite · FTS5       │      │  ciclo de vida y memoria   │
+└──────────────────────────────┘      └─────────────┬──────────────┘
+                                                    ▼
+                                      ┌────────────────────────────┐
+                                      │      InferenceEngine       │
+                                      │  nativo → fllama           │
+                                      │  web    → wllama (WASM)    │
+                                      └────────────────────────────┘
+```
+
+Interfaces seleccionadas por plataforma: motor de inferencia
+(`services/engine/`), almacén de modelos (`services/storage/`), embeddings
+(`services/embedding/`), conexión de base de datos
+(`services/database/connection/`), importación de documentos
+(`services/import/`) y exportación (`services/conversation_exporter*.dart`).
 
 ## Componentes destacados
 
-- **RAG híbrido**: recuperación semántica (embeddings ONNX MiniLM, 384-dim) + FTS5,
-  fusionados con *Reciprocal Rank Fusion*.
+- **RAG híbrido**: recuperación léxica BM25 sobre FTS5 + recuperación semántica
+  (embeddings ONNX MiniLM, 384-dim, en nativo), fusionadas con *Reciprocal Rank
+  Fusion*. Sin documentos importados, el modelo responde en modo conversacional.
 - **Tokenizer SentencePiece/Unigram** (`UnigramTokenizer`): normalización NFKC +
   segmentación por Viterbi con los *scores* del modelo. Validado idéntico a la
   referencia de SentencePiece.
 - **Descarga de modelos GGUF** (`ModelDownloader`): reanudable (HTTP Range),
-  verificación de checksum SHA-256, URLs configurables por modelo.
-- **100% offline**: sin telemetría; la única red es la descarga de modelos.
+  verificación de checksum SHA-256, URLs configurables.
+- **Streaming de grano fino**: durante la generación solo se reconstruye la
+  burbuja activa, no la pantalla entera.
+- **100 % offline**: sin telemetría. La única red posible es la descarga de un
+  modelo, si el usuario la solicita.
 
 ## Estado
 
-Fase 1 de estabilización cerrada (bugs críticos F1/F2/F6 corregidos y verificados;
-`flutter analyze` sin issues). Ver `CHANGELOG.md` y `docs/09-known-issues.md`.
+En refactorización hacia dropGGUF. El plan por fases, el análisis de acoplamiento
+y los defectos ya verificados de la ruta web están en
+[`docs/17-plan-dropgguf.md`](docs/17-plan-dropgguf.md).
+
+Qué funciona y qué no, por plataforma:
+
+| | Escritorio / Android | Web |
+|---|---|---|
+| Inferencia GGUF | `fllama` — ver **T4** en `docs/09` | `wllama`; en reescritura (fase 1) |
+| Base de datos | SQLite nativo | sqlite3 WASM + OPFS |
+| Embeddings semánticos | ONNX MiniLM | no disponible → solo BM25 |
+| Texto de PDF | sí | sí |
+| OCR de PDF escaneado | sí | no |
+| Exportar a fichero | sí | no |
+
+Estado detallado en `CHANGELOG.md` y `docs/09-known-issues.md`.
 
 ## Documentación
 
@@ -68,6 +99,7 @@ dart format .                                            # formato
 flutter analyze                                          # análisis estático
 dart test test/unigram_tokenizer_test.dart               # tests de lógica pura
 flutter test                                             # tests de widget (requiere sqlite3 nativo)
+flutter build web --release                              # bundle web
 git lfs pull                                             # materializar modelos .onnx y librerías .so
 ```
 

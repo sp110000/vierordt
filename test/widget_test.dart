@@ -94,7 +94,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_ios_rounded));
     await tester.pumpAndSettle();
 
-    expect(find.text('Nueva consulta'), findsOneWidget);
+    expect(find.text('Nueva conversación'), findsOneWidget);
   });
 
   // ── V3: Enviar mensaje y recibir respuesta offline ──────────

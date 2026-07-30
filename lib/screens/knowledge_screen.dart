@@ -4,8 +4,8 @@ import '../app_state.dart';
 import '../app_colors.dart';
 import '../models/knowledge_chunk.dart';
 
-/// Pantalla de gestión de la base de conocimiento.
-/// Permite visualizar, buscar y eliminar los PDFs cargados.
+/// Pantalla de gestión de las fuentes documentales.
+/// Permite visualizar, buscar, añadir y eliminar los PDFs importados.
 class KnowledgeScreen extends StatefulWidget {
   const KnowledgeScreen({super.key});
 
@@ -30,7 +30,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Biblioteca Médica'),
+        title: const Text('Fuentes'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -84,7 +84,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     if (state.documents.isEmpty) {
       return const Center(
         child: Text(
-          'No hay PDFs adicionales cargados.',
+          'Aún no has añadido documentos.\nImporta un PDF para que el modelo lo use como contexto.',
           style: TextStyle(color: AppColors.textMuted),
         ),
       );
@@ -152,16 +152,19 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   }
 
   Widget _buildDocTile(KnowledgeDocument doc) {
-    // Impedimos borrar la guía base interna para no romper el RAG mínimo
-    final isInternal = doc.path.startsWith('internal://');
+    // Los documentos `internal://` eran la guía médica semilla, que ya no se
+    // siembra. En una instalación que venga de la versión clínica todavía
+    // existe, y el usuario DEBE poder borrarla: antes estaba protegida con un
+    // candado "para no romper el RAG mínimo". `deleteDocument` ya omite el
+    // borrado del fichero físico para estas rutas sintéticas.
 
     return Card(
       color: AppColors.surface,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
-        leading: Icon(Icons.picture_as_pdf_rounded,
-            color: isInternal ? AppColors.textMuted : AppColors.teal),
+        leading:
+            const Icon(Icons.picture_as_pdf_rounded, color: AppColors.teal),
         title: Text(
           doc.name,
           style: const TextStyle(
@@ -173,14 +176,10 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           '${doc.chunkCount} fragmentos • ${doc.sizeKb} KB',
           style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
-        trailing: isInternal
-            ? const Icon(Icons.lock_outline_rounded,
-                color: AppColors.textMuted, size: 18)
-            : IconButton(
-                icon: const Icon(Icons.delete_sweep_rounded,
-                    color: AppColors.danger),
-                onPressed: () => _confirmDelete(context, doc),
-              ),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_sweep_rounded, color: AppColors.danger),
+          onPressed: () => _confirmDelete(context, doc),
+        ),
       ),
     );
   }

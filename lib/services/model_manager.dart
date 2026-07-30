@@ -17,8 +17,17 @@ import 'engine/engine_factory.dart';
 import 'storage/model_store.dart';
 import 'storage/model_store_factory.dart';
 
-// TAREA 4a: Registro de modelos
-enum ModelId { general, diagnostico, tratamiento, protocolo }
+/// Identificador del modelo dentro del registro.
+///
+/// Hoy hay un único modelo activo. Antes eran cuatro roles clínicos
+/// (`diagnostico`, `tratamiento`, `protocolo`), elegidos por palabras clave
+/// médicas: una taxonomía que dropGGUF no tiene, y que además no podía
+/// representar un modelo aportado por el usuario (el enum es cerrado).
+///
+/// FUTURO (fase 2, `docs/17-plan-dropgguf.md` §5.1): este enum se sustituye por
+/// un `ModelRef` opaco (String) + `ModelDescriptor`, para que el registro admita
+/// cualquier número de modelos arbitrarios.
+enum ModelId { general }
 
 enum ModelState {
   notDownloaded,
@@ -97,44 +106,22 @@ class ModelManager extends ChangeNotifier {
     ModelId.general: const ModelConfig(
       id: ModelId.general,
       fileName: 'general.gguf',
-      // Qwen2.5-1.5B-Instruct (GGUF). La plantilla de chat (ChatML) y los stops
-      // del motor están afinados para Qwen (ver LLMEngine). Modelo ligero (~1 GB
-      // en Q4_K_M): apto para gama media (p. ej. Samsung A24), a diferencia de
-      // Phi-3 Mini (3.8B) que saturaba la memoria. La URL es de referencia (repo
-      // oficial de Qwen); el uso primario es **sideload** de `general.gguf`.
+      // Qwen2.5-1.5B-Instruct (GGUF). La plantilla ChatML y los stops del motor
+      // están afinados para Qwen (ver LLMEngine). Modelo ligero (~1 GB en
+      // Q4_K_M): apto para gama media (p. ej. Samsung A24), a diferencia de
+      // Phi-3 Mini (3.8B) que saturaba la memoria. Es solo el modelo POR DEFECTO
+      // para quien no aporte uno propio; el uso primario de dropGGUF es cargar
+      // el `.gguf` que trae el usuario.
       url:
           'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',
       sha256:
           null, // TODO(config): fijar el SHA-256 real para verificar integridad.
-      displayName: 'Motor General (Qwen2.5 1.5B)',
+      displayName: 'Qwen2.5 1.5B Instruct',
       // Se mantiene un umbral bajo a propósito: `isDownloaded` solo lo usa como
       // suelo para descartar descargas truncadas; así acepta cualquier cuant.
       // del modelo ya presente (sideload) sin rechazarlo.
       estimatedSizeMb: 640,
       isRequired: true,
-    ),
-    // Modelos especializados: sin URL por defecto (aún no publicados).
-    // Un intento de descarga produce un error claro "modelo no configurado".
-    ModelId.diagnostico: const ModelConfig(
-      id: ModelId.diagnostico,
-      fileName: 'diagnostico.gguf',
-      url: '',
-      displayName: 'Motor de Diagnóstico',
-      estimatedSizeMb: 640,
-    ),
-    ModelId.tratamiento: const ModelConfig(
-      id: ModelId.tratamiento,
-      fileName: 'tratamiento.gguf',
-      url: '',
-      displayName: 'Motor de Tratamiento',
-      estimatedSizeMb: 800,
-    ),
-    ModelId.protocolo: const ModelConfig(
-      id: ModelId.protocolo,
-      fileName: 'protocolo.gguf',
-      url: '',
-      displayName: 'Motor de Protocolos',
-      estimatedSizeMb: 800,
     ),
   };
 
@@ -495,11 +482,12 @@ class ModelManager extends ChangeNotifier {
       _contexts[id] = contextId;
       markUsed(id);
       _setState(id, ModelState.ready);
-      _log.info('[MODEL] ${id.name} (local, ${bytes.length ~/ (1024 * 1024)}MB) '
+      _log.info(
+          '[MODEL] ${id.name} (local, ${bytes.length ~/ (1024 * 1024)}MB) '
           'listo en ${sw.elapsedMilliseconds}ms');
     } catch (e, stackTrace) {
-      _log.severe('[MODEL] Error al cargar modelo local ${id.name}', e,
-          stackTrace);
+      _log.severe(
+          '[MODEL] Error al cargar modelo local ${id.name}', e, stackTrace);
       _setState(id, ModelState.error,
           error: 'No se pudo cargar el modelo seleccionado.');
       rethrow;

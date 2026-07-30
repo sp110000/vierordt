@@ -91,8 +91,8 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase>
       // Defensa en profundidad: ante cualquier fallo de FTS5, degradamos a
       // "sin candidatos" en lugar de romper la recuperación RAG (que dejaba la
       // consulta del usuario sin respuesta ni aviso).
-      _log.warning('Búsqueda FTS5 falló; se devuelve lista vacía.', e,
-          stackTrace);
+      _log.warning(
+          'Búsqueda FTS5 falló; se devuelve lista vacía.', e, stackTrace);
       return [];
     }
   }

@@ -1,10 +1,16 @@
 # CLAUDE.md
 
-Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente médico clínico offline con RAG local, Flutter).
+Guía para Claude Code al trabajar en el repositorio **dropGGUF** (plataforma de IA local: modelos GGUF + RAG sobre documentos del usuario, 100% offline, Flutter).
+
+> El repositorio se llamaba **Vierordt** y era un asistente médico clínico. El
+> dominio clínico se retiró por decisión explícita del usuario; ver
+> `docs/17-plan-dropgguf.md` §7. Si encuentras restos clínicos, son deuda: se
+> retiran, no se amplían.
 
 ## Qué es este proyecto
 
-- App Flutter offline: chat clínico con RAG local (Drift/SQLite + FTS5), embeddings ONNX (MiniLM, tokenizer **SentencePiece/Unigram**) y LLM on-device GGUF vía `fllama`.
+- App Flutter offline y multiplataforma (web, escritorio, Android): chat con un modelo **GGUF** que aporta el usuario, más RAG local opcional sobre sus PDFs (Drift/SQLite + FTS5, embeddings ONNX MiniLM con tokenizer **SentencePiece/Unigram**).
+- Motor de inferencia **por plataforma**: `fllama` (llama.cpp) en nativo, `wllama` (WebAssembly) en el navegador.
 - Documentación técnica completa en `docs/` (léela antes de cambios no triviales):
   - `docs/00-project-overview.md` · visión general y dependencias
   - `docs/01-architecture.md` · arquitectura, módulos, patrones
@@ -18,8 +24,10 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
   - `docs/09-known-issues.md` · problemas conocidos (IDs `Fx`)
   - `docs/10-roadmap.md` · prioridades
   - `docs/11-development-rules.md` · convenciones y plantillas
-  - `docs/12-analisis-smhea.md` · análisis/comparativa de la propuesta SMHEA y hoja de ruta por gamas
+  - `docs/12-analisis-smhea.md` · análisis/comparativa de la propuesta SMHEA y hoja de ruta por gamas (histórico, del producto clínico)
   - `docs/14-informe-timeout-generacion.md` · **investigación del `TimeoutException` de generación**: mapa del pipeline extremo a extremo, causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción en dispositivo, auditoría técnica y arquitectura de próxima generación
+  - `docs/16-motor-web-wllama.md` · motor web (wllama/WASM): contrapartida de `FllamaEngine`
+  - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
 ## Reglas de comportamiento
 
@@ -32,9 +40,9 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
 ### Alcance de los cambios
 - No hagas cambios fuera de lo pedido. Prefiere ediciones mínimas y localizadas.
 - Antes de "arreglar" algo, comprueba si ya está catalogado en `docs/09-known-issues.md` y respeta su categoría/confianza.
-- No elimines la guía médica semilla ni los documentos `internal://` (rompen el RAG mínimo).
+- La base de datos arranca **vacía**. Ya no se siembra ninguna guía: sin documentos importados, el modelo responde en modo conversacional (comportamiento correcto del producto). No reintroduzcas contenido semilla.
 - No añadas telemetría ni llamadas de red nuevas: el proyecto es offline por diseño; la única red esperada es la descarga de modelos.
-- Los datos de `AuditLogs` pueden contener información clínica (PHI): no los exfiltres ni los envíes a servicios externos.
+- `AuditLogs` guarda la traza de cada generación (pregunta, respuesta, modelo y fragmentos citados) y es lo que alimenta las **citas** de la UI. Contiene datos personales del usuario: no los exfiltres ni los envíes a servicios externos.
 
 ### Código generado (Drift)
 - **No edites** `*.g.dart` (`database.g.dart`, `daos.g.dart`) a mano.
@@ -65,7 +73,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt** (asistente mé
 - Servicios como singletons (`static final instance` + `._()`).
 - Estado observable en `AppState` con `notifyListeners()`.
 - Colores desde `AppColors`; navegación con `Navigator.push(MaterialPageRoute(...))`.
-- La clasificación por palabras clave está unificada en `IntentClassifier` (fuente única); úsala, no crees nuevas copias.
+- No hay clasificación de intención. `IntentClassifier` se retiró con el dominio clínico: la relevancia la decide el ranking del RAG (BM25 + reranking semántico), no una categoría adivinada.
 - Una sola vía de escucha del estado por widget (evita `context.watch` + `ListenableBuilder` sobre el mismo objeto).
 
 ### Calidad
@@ -101,6 +109,19 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Pendiente y crítico: T4** — fuga de referencias locales JNI en `fllama` que **aborta el proceso** hacia el token ~128 con el streaming activo. Parche listo y **no aplicado** en `third_party/fllama/`: exige vendorizar el plugin y recompilar el nativo.
 - Fuente de verdad del estado: `CHANGELOG.md` y la tabla en `docs/09-known-issues.md`.
 
+### Estado de la transición a dropGGUF
+- Plan, análisis de acoplamiento y decisiones: `docs/17-plan-dropgguf.md`.
+- **Fase 0 cerrada:** higiene del repositorio, rebranding y retirada del dominio
+  clínico. `flutter analyze` → 0 issues; 13 tests de lógica pura en verde;
+  `flutter build web --release` en verde.
+- **Fase 1 (en curso):** núcleo web. El puente `web/wllama_glue.js` está escrito
+  contra la API de **wllama 2.x** y el paquete vendorizado es **3.5.1**, así que
+  hoy la inferencia web **no puede cargar ningún modelo**; y la ruta de carga
+  copia el `.gguf` completo en memoria tres veces, lo que hace imposible el rango
+  objetivo de 2–8 GB. Detalle y evidencia en `docs/17` §4.
+- Identificadores internos que **no** se renombran (romperían instalaciones
+  existentes): `vierordt_v2` (BD web), `VierordtModels`, `VierordtDocs`.
+
 ## Comandos útiles
 
 ```bash
@@ -108,7 +129,7 @@ flutter pub get                                          # dependencias
 dart run build_runner build --delete-conflicting-outputs # regenerar Drift (*.g.dart)
 dart format .                                            # formato consistente
 flutter analyze                                          # lints/estático
-# Objetivo real: 0 issues FUERA de *.g.dart (database.g.dart arrastra ~295 por F22).
+# Objetivo real: 0 issues, INCLUIDOS los *.g.dart (estado actual verificado).
 # OJO: el formato es `severidad • mensaje • archivo • regla`; un patrón como
 # '• (error|warning|info) •' NO casa nunca y da un falso 0. Contar así:
 flutter analyze 2>&1 | grep -vE '\.g\.dart' | grep -cE '^\s*(error|warning|info) •'
@@ -125,11 +146,11 @@ python scripts/export_minilm_to_onnx.py   # genera assets/models/{minilm.onnx,to
 
 ## Git
 
-- Rama de trabajo designada: `claude/vierordt-architecture-analysis-s8rw99` (no hagas push a otras ramas sin permiso).
+- Rama de trabajo designada: `claude/dropgguf-refactor-evolution-52ujwq` (no hagas push a otras ramas sin permiso).
 - Commits claros y descriptivos. No abras Pull Requests salvo que se pida explícitamente.
 - Assets grandes van por Git LFS (`*.onnx`, `*.so`, `*.dll`, `*.dylib`).
 
 ## Límites
 
-- Este es software de **apoyo clínico**: no cambies textos médicos, dosis o protocolos del código sin instrucción explícita del usuario; la responsabilidad clínica es del profesional.
+- El modelo lo elige el usuario y puede alucinar: no presentes su salida como verificada, y no añadas contenido de dominio (médico, legal, financiero) al prompt de sistema ni a ningún "motor de respaldo". Si no hay modelo cargado, la app lo dice; no simula respuestas.
 - Si una petición es ambigua o implica un cambio arquitectónico grande, pregunta antes de proceder.

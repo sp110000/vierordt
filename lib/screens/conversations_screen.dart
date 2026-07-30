@@ -42,8 +42,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               color: AppColors.tealDark,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.medical_services_rounded,
-                color: AppColors.teal, size: 18),
+            child:
+                const Icon(Icons.bolt_rounded, color: AppColors.teal, size: 18),
           ),
           const SizedBox(width: 10),
           const Column(
@@ -108,7 +108,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         onChanged: (v) => setState(() => _query = v),
         style: const TextStyle(color: AppColors.text, fontSize: 14),
         decoration: InputDecoration(
-          hintText: 'Buscar consultas…',
+          hintText: 'Buscar conversaciones…',
           hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
           prefixIcon: const Icon(Icons.search_rounded,
               color: AppColors.textMuted, size: 20),
@@ -151,25 +151,25 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 size: 36, color: AppColors.teal),
           ),
           const SizedBox(height: 20),
-          const Text('Sin consultas aún',
+          const Text('Sin conversaciones aún',
               style: TextStyle(
                   color: AppColors.text,
                   fontSize: 18,
                   fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          const Text('Inicia una nueva consulta médica',
+          const Text('Empieza una conversación con tu modelo local',
               style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
           const SizedBox(height: 28),
           ElevatedButton.icon(
             onPressed: () => _newChat(context),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Nueva consulta'),
+            label: const Text('Nueva conversación'),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.teal,
               foregroundColor: Colors.black,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape:
-                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
           ),
         ],
@@ -212,7 +212,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               leading: Icon(
                   isFav ? Icons.star_rounded : Icons.star_border_rounded,
                   color: AppColors.teal),
-              title: Text(isFav ? 'Quitar de favoritos' : 'Marcar como favorito',
+              title: Text(
+                  isFav ? 'Quitar de favoritos' : 'Marcar como favorito',
                   style: const TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -252,7 +253,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface2,
-        title: const Text('Renombrar consulta',
+        title: const Text('Renombrar conversación',
             style: TextStyle(color: AppColors.text)),
         content: TextField(
           controller: controller,
@@ -275,8 +276,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               state.renameConversation(conv.id, controller.text);
               Navigator.pop(ctx);
             },
-            child:
-                const Text('Guardar', style: TextStyle(color: Colors.black)),
+            child: const Text('Guardar', style: TextStyle(color: Colors.black)),
           ),
         ],
       ),

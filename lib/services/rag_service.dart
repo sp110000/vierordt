@@ -58,8 +58,10 @@ class RagService {
           : 'Embedder semántico no disponible; recuperación léxica BM25 (FTS5).');
     } catch (e, stackTrace) {
       _onnxReady = false; // Fallback automático a recuperación léxica BM25
-      _log.warning('ONNX no disponible, usando recuperación léxica BM25 (FTS5).',
-          e, stackTrace);
+      _log.warning(
+          'ONNX no disponible, usando recuperación léxica BM25 (FTS5).',
+          e,
+          stackTrace);
     }
   }
 
@@ -131,13 +133,16 @@ class RagService {
     // --- FIN DE LA MEJORA ---
 
     final out = finalResults.take(topK).toList();
-    _log.info('[PIPE] retrieve final -> ${out.length} chunks: ${_shortIds(out)}');
+    _log.info(
+        '[PIPE] retrieve final -> ${out.length} chunks: ${_shortIds(out)}');
     return out;
   }
 
   /// IDs cortos para trazas (`[PIPE]`).
-  static String _shortIds(List<KnowledgeChunk> chunks) =>
-      chunks.map((c) => c.id.length >= 8 ? c.id.substring(0, 8) : c.id).toList().toString();
+  static String _shortIds(List<KnowledgeChunk> chunks) => chunks
+      .map((c) => c.id.length >= 8 ? c.id.substring(0, 8) : c.id)
+      .toList()
+      .toString();
 
   /// Realiza la búsqueda semántica pura usando el motor ONNX.
   ///
@@ -182,17 +187,19 @@ class RagService {
     // Traza de los mejores candidatos: id, dimensión del embedding y score.
     // Revela mismatch de dimensiones (46 vs 384 -> score 0) o umbral alto.
     for (final e in scored.take(5)) {
-      _log.fine('[PIPE] onnx cand id=${e.key.id.length >= 8 ? e.key.id.substring(0, 8) : e.key.id} '
+      _log.fine(
+          '[PIPE] onnx cand id=${e.key.id.length >= 8 ? e.key.id.substring(0, 8) : e.key.id} '
           'dim=${e.key.embedding.length} score=${e.value.toStringAsFixed(3)}');
     }
 
     final results = scored
         .take(topK)
-        .where((e) => e.value > 0.25) // Umbral optimizado para precisión médica
+        .where((e) => e.value > 0.25) // Umbral de similitud mínima
         .map((e) => e.key)
         .toList();
 
-    _log.info('[PIPE] onnx: ${results.length} chunk(s) superaron el umbral 0.25');
+    _log.info(
+        '[PIPE] onnx: ${results.length} chunk(s) superaron el umbral 0.25');
     if (results.isEmpty) {
       _log.warning('[RAG] Ningún chunk superó el umbral de similitud (0.25). '
           'La consulta puede ser demasiado genérica o el umbral muy alto.');

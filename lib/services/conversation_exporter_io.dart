@@ -60,20 +60,20 @@ class IoConversationExporter implements ConversationExporter {
     final ts =
         DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
     var title = conv.title.replaceAll(RegExp(r'[^\w\- ]'), '_').trim();
-    if (title.isEmpty) title = 'consulta';
+    if (title.isEmpty) title = 'conversacion';
     return '${title}_$ts';
   }
 
   /// Texto plano legible de la conversación (fuente del .txt y del PDF).
   String buildPlainText(Conversation conv, List<ChatMessage> messages) {
     final b = StringBuffer();
-    b.writeln('Vierordt — Consulta clínica');
+    b.writeln('dropGGUF — Conversación');
     b.writeln(conv.title);
     b.writeln('Fecha de exportación: ${DateTime.now()}');
     b.writeln('=' * 44);
     b.writeln();
     for (final m in messages.where((m) => m.role != MessageRole.system)) {
-      final who = m.role == MessageRole.user ? 'Usuario' : 'Vierordt';
+      final who = m.role == MessageRole.user ? 'Usuario' : 'Asistente';
       b.writeln('$who:');
       b.writeln(m.content.trim());
       if (m.sources != null && m.sources!.isNotEmpty) {
@@ -82,8 +82,8 @@ class IoConversationExporter implements ConversationExporter {
       b.writeln();
     }
     b.writeln('-' * 44);
-    b.writeln('Documento generado por Vierordt (asistente de apoyo clínico). '
-        'La responsabilidad clínica es del profesional.');
+    b.writeln('Generado por dropGGUF con un modelo local. Revisa el contenido: '
+        'un modelo de lenguaje puede equivocarse.');
     return b.toString();
   }
 
@@ -92,12 +92,11 @@ class IoConversationExporter implements ConversationExporter {
     final dir = await _exportsDir();
     final file = File(p.join(dir.path, '${_fileStem(conv)}.txt'));
     await file.writeAsString(buildPlainText(conv, messages));
-    _log.info('Consulta exportada a texto: ${file.path}');
+    _log.info('Conversación exportada a texto: ${file.path}');
     return file;
   }
 
-  Future<File> _exportPdf(
-      Conversation conv, List<ChatMessage> messages) async {
+  Future<File> _exportPdf(Conversation conv, List<ChatMessage> messages) async {
     final document = PdfDocument();
     try {
       final page = document.pages.add();
@@ -113,7 +112,7 @@ class IoConversationExporter implements ConversationExporter {
       final dir = await _exportsDir();
       final file = File(p.join(dir.path, '${_fileStem(conv)}.pdf'));
       await file.writeAsBytes(bytes);
-      _log.info('Consulta exportada a PDF: ${file.path}');
+      _log.info('Conversación exportada a PDF: ${file.path}');
       return file;
     } finally {
       document.dispose();

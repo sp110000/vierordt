@@ -74,7 +74,8 @@ void main() {
       expect(() => reg.failAll(StateError('tarde')), returnsNormally);
     });
 
-    test('no reutiliza ids tras completar (evita colisiones de respuestas)', () {
+    test('no reutiliza ids tras completar (evita colisiones de respuestas)',
+        () {
       final reg = PendingRequests<int>();
       final id0 = reg.add(Completer<int>());
       reg.complete(id0, 1);

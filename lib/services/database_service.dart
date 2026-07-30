@@ -8,7 +8,6 @@ import 'database_exports.dart' as drift;
 import '../models/conversation.dart';
 import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
-import 'intent_classifier.dart';
 import 'platform/file_ops.dart';
 import 'vector_math.dart';
 import 'ranking_util.dart';
@@ -29,93 +28,29 @@ class DatabaseService {
   /// mismo fichero** antes de fallar al reasignar el `late final`. Drift avisa
   /// de ello por un motivo serio: dos instancias sobre el mismo ejecutor
   /// producen condiciones de carrera que pueden **corromper la base de datos**,
-  /// que aquí contiene información clínica (PHI). Además, la reasignación
-  /// lanzaba `LateInitializationError` dentro del `FutureProvider` de
-  /// `main.dart`, dejando la app sin arrancar.
+  /// que contiene las conversaciones y los documentos del usuario. Además, la
+  /// reasignación lanzaba `LateInitializationError` dentro del `FutureProvider`
+  /// de `main.dart`, dejando la app sin arrancar.
   Future<void>? _initialization;
 
-  /// Abre la base de datos y siembra el conocimiento médico si hace falta.
-  /// Llamarla varias veces es seguro: devuelve siempre la misma inicialización.
+  /// Abre la base de datos. Llamarla varias veces es seguro: devuelve siempre la
+  /// misma inicialización.
+  ///
+  /// La base arranca **vacía**: antes se sembraba aquí una guía médica de 15
+  /// fragmentos, de modo que una instalación nueva ya tenía contexto RAG. Para
+  /// dropGGUF eso es incorrecto: sin documentos importados el modelo debe
+  /// responder en modo conversacional, y el contexto sale solo de los ficheros
+  /// que aporte el usuario.
   Future<void> initialize() => _initialization ??= _initializeOnce();
 
   Future<void> _initializeOnce() async {
     _db = drift.AppDatabase();
-    // Comprobar si el conocimiento semilla ya existe para evitar duplicados.
-    final countExp = _db.documents.id.count();
-    final docCount = await (_db.selectOnly(_db.documents)
-          ..addColumns([countExp]))
-        .map((row) => row.read(countExp))
-        .getSingle();
-    if (docCount == 0) {
-      await _seedMedicalKnowledge();
-    }
+    // Fuerza la apertura de la base y la ejecución de las migraciones.
+    await _db.initialize();
   }
 
   // Mantiene la instancia de la DB de Drift para tests si es necesario.
   drift.AppDatabase get db => _db;
-
-  Future<void> _seedMedicalKnowledge() async {
-    const uuid = Uuid();
-    final docId = uuid.v4();
-    final now = DateTime.now();
-
-    final medicalChunks = [
-      // Contenido de los chunks... (se mantiene igual)
-      'TRAUMA Y EMERGENCIAS: En trauma mayor, aplicar protocolo ABCDE. Airway: mantener vía aérea permeable, usar maniobra frente-mentón o tracción mandibular si hay sospecha de lesión cervical. Breathing: evaluar ventilación, buscar neumotórax a tensión (desviación traqueal, ausencia unilateral de murmullo vesicular). Circulation: control de hemorragias externas con presión directa, acceso venoso periférico 2 vías de grueso calibre.',
-      'SEPSIS Y SHOCK SÉPTICO: Criterios SOFA. Manejo inicial (Bundle 1h): hemocultivos antes de antibióticos, antibioticoterapia empírica de amplio espectro, lactato sérico, resucitación con cristaloides 30ml/kg IV si hipotensión o lactato >4mmol/L. Norepinefrina como vasopresor de primera línea. Meta: PAM >65mmHg, diuresis >0.5ml/kg/h.',
-      'INFARTO AGUDO DE MIOCARDIO (IAM): Síntomas: dolor precordial irradiado, diaforesis, náuseas, disnea. ECG: supra ST en ≥2 derivadas contiguas. Manejo MONA: Morfina (dolor severo), Oxígeno (si SatO2<94%), Nitratos (contraindicado si PAS<90 o uso de sildenafil), Aspirina 300mg masticada. HBPM o heparina no fraccionada. Traslado urgente para reperfusión.',
-      'CRISIS HIPERTENSIVA: Urgencia: PAS>180 o PAD>120 sin daño orgánico agudo. Reducir 25% en primeras 2h con captopril 25mg SL o labetalol VO. Emergencia: mismas cifras CON daño orgánico (ACV, EAP, disección aórtica). Nitroprusiato IV o labetalol IV. Reducir no más del 25% en primera hora. NUNCA reducción brusca.',
-      'DESHIDRATACIÓN EN PEDIATRÍA: Leve (<5%): TRO. Moderada (5-10%): TRO intensiva 50-100ml/kg en 2-4h. Severa (>10%): SSN 20ml/kg IV en 20min, repetir hasta estabilizar. Signos de alarma: ojos hundidos, fontanela deprimida, signo del pliegue positivo, llanto sin lágrimas, oliguria. Calcular déficit: peso actual - peso estimado sano.',
-      'MALARIA: Diagnóstico: gota gruesa o test rápido (RDT). Malaria no complicada P. vivax: cloroquina 25mg/kg en 3 días + primaquina (verificar G6PD). P. falciparum no complicada: artemeter-lumefantrina (Coartem) 6 dosis en 3 días. Malaria grave: artesunato IV 2.4mg/kg a las 0, 12, 24h, luego cada 24h. Criterios gravedad: alteración conciencia, convulsiones, anemia severa Hb<7, insuficiencia renal.',
-      'DENGUE: Fases: febril (días 1-3), crítica (días 4-5, riesgo extravasación), recuperación (días 6-7). Signos alarma: dolor abdominal intenso, vómitos persistentes, sangrado mucosas, letargia, hepatomegalia >2cm, hematocrito elevado + caída plaquetas. Dengue grave: extravasación severa, sangrado mayor, afectación orgánica. Manejo: hidratación, monitoreo estricto, NO AINE ni aspirina.',
-      'ATENCIÓN DEL PARTO: Fase activa: >4cm + 2 contracciones en 10min. Expulsivo: pujo con contracciones. Alumbramiento: activo (oxitocina 10UI IM tras salida fetal, tracción controlada del cordón, masaje uterino). Signos alarma materna: PAS>160 o PAD>110, cefalea, fosfenos, edema, proteinuria. Eclampsia: sulfato de magnesio 4g IV en 20min + infusión 1g/h.',
-      'ANTIBIÓTICOS ESENCIALES EN ÁREA RURAL: Amoxicilina: infecciones respiratorias, otitis, sinusitis. Penicilina benzatínica: faringitis estreptocócica, sífilis. Ciprofloxacino: ITU complicada, infecciones gastrointestinales. Metronidazol: infecciones anaerobias, Giardia, Trichomonas. Doxiciclina: rickettsia, brucelosis, Chlamydia. Ceftriaxona: meningitis, gonorrea, infecciones graves ambulatorias.',
-      'CONVULSIONES Y STATUS EPILÉPTICO: Primera medida: posición lateral de seguridad, proteger de traumatismos, NO introducir objetos en boca. Si >5min: diazepam 0.3mg/kg IV (máx 10mg) o midazolam 10mg IM. Si persiste >10min: fenitoína 20mg/kg IV a 50mg/min o valproato 40mg/kg IV. Investigar causa: glucemia, electrolitos, temperatura, tóxicos.',
-      'NEUMONÍA ADQUIRIDA EN COMUNIDAD: Adultos: evaluar CURB-65 (confusión, urea>7, FR>30, PA<90/60, edad>65). Score 0-1: ambulatorio amoxicilina 1g c/8h. Score 2: hospitalización. Score ≥3: UCI. Niños: amoxicilina VO en la mayoría. Signos hospitalización: SatO2<92%, taquipnea severa, tiraje, apnea, mala tolerancia oral.',
-      'MANEJO DE HERIDAS EN CAMPO: Limpieza: irrigación coposa con SSN a presión. Desbridamiento de tejido necrótico. Cierre primario: heridas limpias <6h. Cierre diferido: heridas sucias, mordeduras, >6h. Profilaxis tetánica: si >5 años desde última dosis o herida sucia. Antibióticos profilácticos: mordeduras (amoxicilina-clavulanato), heridas contaminadas con tierra/heces.',
-      'ENFERMEDAD DIARREICA AGUDA: EDA acuosa: TRO (SRO), zinc 20mg/día por 10-14 días en <5 años. EDA con sangre (disentería): ciprofloxacino 500mg c/12h x5días o azitromicina 500mg x3días. Cólera sospechado: tetraciclina 500mg c/6h x3días o azitromicina. Indicaciones hospitalización: deshidratación grave, íleo paralítico, paciente >70 años o inmunocomprometido.',
-      'MORDEDURA DE SERPIENTE: Inmovilizar miembro, retirar anillos/ropa ajustada. NO torniquete, NO incisión-succión, NO hielo. Trasladar urgente manteniendo miembro a nivel del corazón. Suero antiofídico (SAO): indicado si hay signos sistémicos (coagulopatía, neurotoxicidad, necrosis progresiva). Dosis SAO: 5-20 viales IV según gravedad, diluido en SSN 250ml a pasar en 1h.',
-      'FIEBRE EN PEDIATRÍA: <3 meses: hospitalización y estudio completo siempre. 3-36 meses sin foco: evaluar riesgo alto/bajo con criterios Rochester. Antipiréticos: paracetamol 15mg/kg c/6h o ibuprofeno 10mg/kg c/8h (>6m). Señales alarma: petequias/púrpura (meningococcemia), rigidez nucal, fontanela abombada, decaimiento extremo, fiebre >5 días sin foco.',
-    ];
-
-    // Semilla ATÓMICA: documento + 15 fragmentos en una sola transacción.
-    // Si la app se cierra a mitad, la transacción no se confirma y `docCount`
-    // sigue en 0, por lo que la semilla se reintenta COMPLETA en el próximo
-    // arranque. Antes el documento se insertaba primero (chunkCount=15) y un
-    // cierre a mitad dejaba un documento con menos fragmentos reales que nunca
-    // se reparaba (docCount>0 impedía volver a sembrar).
-    await _db.transaction(() async {
-      await _db.knowledgeDao.insertDocument(drift.DocumentEntry(
-        id: docId,
-        name: 'Guía de Atención Primaria Rural',
-        path: 'internal://seed',
-        chunkCount: 15,
-        addedAt: now,
-        sizeKb: 128,
-      ));
-
-      for (int i = 0; i < medicalChunks.length; i++) {
-        final chunkId = uuid.v4();
-        final category = IntentClassifier.classify(medicalChunks[i]);
-        await _db
-            .into(_db.knowledgeChunks)
-            .insert(drift.KnowledgeChunksCompanion.insert(
-              id: chunkId,
-              documentId: docId,
-              documentName: 'Guía de Atención Primaria Rural',
-              content: medicalChunks[i],
-              chunkIndex: i,
-              // Sin embedding semántico en la siembra: la recuperación léxica
-              // (FTS5/BM25) ya encuentra estos chunks. `migrateEmbeddings`
-              // rellena el vector ONNX (384-dim) cuando el motor semántico
-              // se active.
-              embedding: jsonEncode(const <double>[]),
-              categoria: Value(category),
-              metadata: const Value(null), // Usar Value() para campos nulos
-            ));
-      }
-    });
-  }
 
   /// Similitud de coseno para la rama semántica (embeddings ONNX).
   /// Delega en `VectorMath` (Dart puro).
@@ -215,13 +150,13 @@ class DatabaseService {
   /// Recupera las citas (documento + fragmento + id de chunk) que respaldan una
   /// respuesta del asistente.
   ///
-  /// **Reutiliza** los IDs de chunk ya guardados en la auditoría
+  /// **Reutiliza** los IDs de chunk ya guardados en la traza
   /// (`AuditLogs.ragChunksIds`) y resuelve el contenido vivo desde
   /// `knowledge_chunks`; no se duplica ningún dato. Si un fragmento ya no existe
-  /// (documento borrado) se omite. Devuelve `[]` si no hay auditoría todavía
+  /// (documento borrado) se omite. Devuelve `[]` si no hay traza todavía
   /// (p. ej. respuesta aún en streaming) o si el mensaje no usó RAG.
   Future<List<SourceCitation>> getMessageCitations(String messageId) async {
-    // 1. Localizar el registro de auditoría más reciente del mensaje.
+    // 1. Localizar la traza más reciente del mensaje.
     final audit = await (_db.select(_db.auditLogs)
           ..where((t) => t.messageId.equals(messageId))
           ..orderBy([
@@ -252,7 +187,8 @@ class DatabaseService {
     return orderCitations(audit?.ragChunksIds, byId);
   }
 
-  /// Guarda un registro detallado para auditoría clínica.
+  /// Guarda la traza de una generación (pregunta, respuesta, modelo y fragmentos
+  /// citados). Es la fuente de [getMessageCitations].
   Future<void> saveAuditLog(Map<String, dynamic> log) async {
     await _db.auditDao.insertAuditLog(drift.AuditLogEntry(
       id: log['id'],
@@ -274,12 +210,12 @@ class DatabaseService {
   /// los chunks y se **preserva ese orden** (SQL `IN` no lo garantiza),
   /// limitando a [topK].
   ///
-  /// NOTA: [category] ya **no filtra** la recuperación. Filtrar por la categoría
-  /// inferida (clasificador de palabras clave) descartaba el fragmento correcto
-  /// cuando su categoría no coincidía con la intención de la consulta (p. ej.
-  /// "cómo *manejo* una angina" → intención `protocolo` → excluía el fragmento
-  /// de angina categorizado como `diagnostico`). La relevancia la decide el
-  /// ranking (BM25 + reranking semántico), no la categoría.
+  /// NOTA: [category] ya **no filtra** la recuperación y se conserva solo por
+  /// compatibilidad de firma. Filtrar por una categoría inferida descartaba el
+  /// fragmento correcto cuando esa categoría no coincidía con la adivinada para
+  /// la pregunta. La relevancia la decide el ranking (BM25 + reranking
+  /// semántico), no la categoría. El clasificador que la producía se retiró
+  /// junto con el dominio clínico.
   Future<List<KnowledgeChunk>> searchRelevantChunks(String query,
       {int topK = 3, String? category}) async {
     final rankedIds = await _db.knowledgeDao.searchFts(query);

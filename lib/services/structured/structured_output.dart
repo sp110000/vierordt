@@ -84,8 +84,8 @@ StructuredResult validateStructuredOutput(
   }
 
   final errors = <String>[];
-  final result = _validateObject(
-      Map<String, dynamic>.from(decoded), schema, r'$', errors);
+  final result =
+      _validateObject(Map<String, dynamic>.from(decoded), schema, r'$', errors);
   return StructuredResult(result, errors);
 }
 

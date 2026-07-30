@@ -1,6 +1,6 @@
 // lib/services/conversation_exporter.dart
 //
-// Interfaz de exportación de una consulta (conversación) a fichero, web-safe.
+// Interfaz de exportación de una conversación a fichero, web-safe.
 // La implementación se selecciona por plataforma en
 // `conversation_exporter_factory.dart`: nativa (escribe PDF/TXT a disco) o web
 // (no soportada — exportar a fichero es una capacidad de escritorio/móvil).

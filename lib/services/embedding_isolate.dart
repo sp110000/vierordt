@@ -194,8 +194,8 @@ void _ortRunWorkerEntry(_RunnerInit init) {
           final inputs = msg.inputAddresses.map(
               (k, v) => MapEntry(k, OrtValueTensor.fromAddress(v) as OrtValue));
           final outputs = session.run(runOptions, inputs, msg.outputNames);
-          init.toMain.send(
-              _RunResponse(msg.id, [for (final o in outputs) o?.address], null));
+          init.toMain.send(_RunResponse(
+              msg.id, [for (final o in outputs) o?.address], null));
         } catch (e) {
           init.toMain.send(_RunResponse(msg.id, null, e.toString()));
         }

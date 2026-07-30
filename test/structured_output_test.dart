@@ -110,7 +110,8 @@ void main() {
     });
 
     test('reporta salida no-JSON sin lanzar', () {
-      final r = validateStructuredOutput('el paciente presenta fiebre', _schema);
+      final r =
+          validateStructuredOutput('el paciente presenta fiebre', _schema);
       expect(r.data, isNull);
       expect(r.errors, isNotEmpty);
     });

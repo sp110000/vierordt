@@ -42,8 +42,8 @@ extension type _WllamaGlue._(JSObject _) implements JSObject {
       JSUint8Array bytes, int nCtx, int nThreads);
 
   /// Genera desde [prompt] invocando [onToken] por token; resuelve al texto final.
-  external JSPromise<JSString> complete(String prompt, int nPredict, double temp,
-      double penaltyRepeat, int penaltyLastN, JSFunction onToken);
+  external JSPromise<JSString> complete(String prompt, int nPredict,
+      double temp, double penaltyRepeat, int penaltyLastN, JSFunction onToken);
 
   /// Solicita detener la generación en curso (best-effort).
   external JSPromise<JSAny?> stop();
@@ -57,7 +57,7 @@ class WebLlamaEngine implements InferenceEngine {
   /// Tope de tokens por respuesta (mismo criterio que el motor nativo).
   static const int _maxResponseTokens = 512;
 
-  /// Temperatura baja para respuestas clínicas factuales.
+  /// Temperatura baja: favorece respuestas factuales y reproducibles.
   static const double _temperature = 0.3;
 
   /// Penalización por repetición (evita bucles de degeneración).
@@ -83,7 +83,9 @@ class WebLlamaEngine implements InferenceEngine {
 
   @override
   Future<double?> loadContext(String path,
-      {required int nCtx, required int nThreads, required bool useMlock}) async {
+      {required int nCtx,
+      required int nThreads,
+      required bool useMlock}) async {
     // En web `path` es la URL del GGUF (no una ruta de disco). `useMlock` no
     // aplica en el navegador y se ignora.
     final ok = (await _requireGlue().load(path, nCtx, nThreads).toDart).toDart;
@@ -96,10 +98,9 @@ class WebLlamaEngine implements InferenceEngine {
       {required int nCtx, required int nThreads}) async {
     // El usuario eligió un .gguf local: se pasan sus bytes al glue, que los
     // envuelve en un Blob para wllama. `useMlock` no aplica en web.
-    final ok = (await _requireGlue()
-            .loadFromBytes(bytes.toJS, nCtx, nThreads)
-            .toDart)
-        .toDart;
+    final ok =
+        (await _requireGlue().loadFromBytes(bytes.toJS, nCtx, nThreads).toDart)
+            .toDart;
     _loaded = ok;
     return ok ? _webContextId : null;
   }

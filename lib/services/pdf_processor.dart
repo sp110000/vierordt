@@ -16,7 +16,6 @@ import 'package:uuid/uuid.dart';
 
 import '../models/knowledge_chunk.dart';
 import '../models/processing_result.dart';
-import 'intent_classifier.dart';
 // El tipo `OcrService` no se nombra aquí (se usa vía `createOcrService()`, que
 // ya lo reexporta a través de su factory), así que no se importa.
 import 'pdf/ocr_service_factory.dart';
@@ -24,14 +23,14 @@ import 'pdf/pdf_rasterizer.dart';
 import 'pdf/pdf_rasterizer_factory.dart';
 import 'pdf/pdf_text_reader.dart';
 
-/// Procesador de PDFs médicos para RAG.
+/// Procesador de PDFs para RAG.
 ///
-/// Extracción por capas + división recursiva para preservar la coherencia
-/// semántica de los protocolos clínicos.
+/// Extracción por capas + división recursiva, para que cada fragmento
+/// conserve la coherencia semántica del documento original.
 class PDFProcessor {
   static final _log = Logger('PDFProcessor');
 
-  // Ajustes optimizados para textos médicos densos.
+  // Ajustes pensados para texto denso (documentación técnica, manuales…).
   static const int _defaultChunkSize = 1024;
   static const int _defaultOverlap = 200;
 
@@ -97,7 +96,6 @@ class PDFProcessor {
         );
 
         for (final text in splitTexts) {
-          final category = IntentClassifier.classify(text);
           chunks.add(KnowledgeChunk(
             id: const Uuid().v4(),
             documentId: '', // Se asigna al guardar en DB
@@ -105,7 +103,12 @@ class PDFProcessor {
             content: text,
             chunkIndex: globalChunkIndex++,
             metadata: {'section': currentSection},
-            categoria: category,
+            // `categoria` se deja sin asignar: la taxonomía anterior era clínica
+            // (diagnóstico / tratamiento / protocolo) y se usaba para filtrar la
+            // recuperación, descartando fragmentos relevantes cuya categoría no
+            // coincidía con la intención adivinada. La columna es `nullable`, así
+            // que no hace falta migración y queda libre para una categorización
+            // genérica futura.
             embedding: [], // Se genera en el RagService
           ));
         }
@@ -263,7 +266,8 @@ class PDFProcessor {
       final pieces = <String>[];
       for (var start = 0; start < text.length; start += chunkSize) {
         final end = start + chunkSize;
-        pieces.add(text.substring(start, end < text.length ? end : text.length));
+        pieces
+            .add(text.substring(start, end < text.length ? end : text.length));
       }
       return pieces;
     }

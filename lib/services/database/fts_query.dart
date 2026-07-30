@@ -16,7 +16,7 @@ library;
 /// especialidad multi-término no casaba con ningún chunk y la recuperación
 /// devolvía vacío.
 ///
-/// Sin esta sanitización, una consulta clínica habitual —por ejemplo terminada
+/// Sin esta sanitización, una consulta habitual —por ejemplo terminada
 /// en `?`, o con `:`— provoca `SqliteException: fts5: syntax error`, que rompía
 /// la recuperación RAG de forma silenciosa.
 ///

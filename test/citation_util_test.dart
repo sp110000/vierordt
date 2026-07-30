@@ -20,8 +20,8 @@ void main() {
   });
 
   group('orderCitations', () {
-    SourceCitation c(String id) =>
-        SourceCitation(chunkId: id, documentName: 'Doc $id', content: 'Texto $id');
+    SourceCitation c(String id) => SourceCitation(
+        chunkId: id, documentName: 'Doc $id', content: 'Texto $id');
 
     test('respeta el orden del campo de auditoría, no el del mapa', () {
       final available = {'b': c('b'), 'a': c('a'), 'c': c('c')};

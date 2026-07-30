@@ -16,7 +16,6 @@ import 'services/model_manager.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/knowledge_screen.dart';
-import 'screens/tools/tools_screen.dart';
 import 'screens/settings_screen.dart';
 
 void main() {
@@ -244,7 +243,6 @@ class _MainScreenState extends State<MainScreen> {
     final List<Widget> widgetOptions = <Widget>[
       ConversationsScreen(onOpenChat: openChat),
       const KnowledgeScreen(),
-      const ToolsScreen(),
       const SettingsScreen(),
     ];
 
@@ -261,14 +259,9 @@ class _MainScreenState extends State<MainScreen> {
             label: 'Chat',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.menu_book_outlined),
-            activeIcon: Icon(Icons.menu_book_rounded),
-            label: 'Conocimiento',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calculate_outlined),
-            activeIcon: Icon(Icons.calculate_rounded),
-            label: 'Herramientas',
+            icon: Icon(Icons.folder_outlined),
+            activeIcon: Icon(Icons.folder_rounded),
+            label: 'Fuentes',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.settings_outlined),

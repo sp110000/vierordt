@@ -23,7 +23,8 @@ class NativeEmbedder implements Embedder {
   int get dimension => OnnxEmbedder.embeddingDim;
 
   @override
-  Future<List<double>> encode(String text) => OnnxEmbedder.instance.encode(text);
+  Future<List<double>> encode(String text) =>
+      OnnxEmbedder.instance.encode(text);
 
   @override
   void dispose() => _embedder?.dispose();

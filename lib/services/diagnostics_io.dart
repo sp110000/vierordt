@@ -16,8 +16,7 @@ int _mb(int bytes) => (bytes / (1024 * 1024)).round();
 /// durante la importación y en la generación. Nunca lanza.
 void logMemory(String tag) {
   try {
-    _memLog.info(
-        '[MEMORY] $tag  rss=${_mb(ProcessInfo.currentRss)}MB  '
+    _memLog.info('[MEMORY] $tag  rss=${_mb(ProcessInfo.currentRss)}MB  '
         'max=${_mb(ProcessInfo.maxRss)}MB');
   } catch (_) {
     // ProcessInfo puede no estar disponible en alguna plataforma: se ignora.

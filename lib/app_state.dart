@@ -12,7 +12,6 @@ import 'services/database_service.dart';
 import 'services/model_manager.dart'; // Importar el nuevo gestor
 import 'services/llm_engine.dart';
 import 'services/rag_service.dart';
-import 'services/intent_classifier.dart';
 import 'services/conversation_exporter.dart';
 import 'services/conversation_exporter_factory.dart';
 import 'services/import/document_importer.dart';
@@ -28,7 +27,7 @@ import 'services/generation_trace.dart';
 class AppState extends ChangeNotifier {
   final _log = Logger('AppState');
 
-  /// Importación de documentos y exportación de consultas, **seleccionadas por
+  /// Importación de documentos y exportación de conversaciones, **seleccionadas por
   /// plataforma**: reales en escritorio/móvil, no soportadas en web (PDF/OCR y
   /// exportación a fichero son capacidades nativas). Ver `services/import/` y
   /// `services/conversation_exporter_factory.dart`.
@@ -41,7 +40,7 @@ class AppState extends ChangeNotifier {
   /// ID de la conversación que el usuario tiene abierta actualmente.
   String? activeConversationId;
 
-  /// Lista de documentos PDF cargados en la base de conocimiento.
+  /// Lista de documentos PDF importados como fuentes de contexto.
   List<KnowledgeDocument> documents = [];
 
   /// Mensajes de la conversación activa (incluye mensajes en streaming).
@@ -71,11 +70,7 @@ class AppState extends ChangeNotifier {
   /// Progreso de indexación 0..1 (`null` = fase indeterminada, sin barra).
   double? importProgress;
 
-  /// Intención detectada para la consulta actual, visible para la UI.
-  String? currentIntent;
-
-  /// Indica si el modelo GGUF nativo (Qwen2.5 1.5B) se cargó correctamente en el
-  /// dispositivo.
+  /// Indica si hay un modelo GGUF cargado y listo para generar.
   bool nativeModelAvailable = false;
 
   /// Variable de control para tests unitarios.
@@ -209,8 +204,8 @@ class AppState extends ChangeNotifier {
       }
 
       // Registrar el documento con su ruta y tamaño reales.
-      final doc = await DatabaseService.instance.createDocument(fileName,
-          path: storedPath, sizeKb: imported.sizeKb);
+      final doc = await DatabaseService.instance
+          .createDocument(fileName, path: storedPath, sizeKb: imported.sizeKb);
 
       // Generar embeddings e indexar cada fragmento (con progreso).
       final total = imported.chunks.length;
@@ -268,7 +263,9 @@ class AppState extends ChangeNotifier {
       allowedExtensions: ['gguf'],
       withData: true, // necesitamos los bytes para pasarlos al motor
     );
-    if (result == null || result.files.single.bytes == null) return; // cancelado
+    if (result == null || result.files.single.bytes == null) {
+      return; // cancelado
+    }
 
     onStart?.call();
     try {
@@ -282,10 +279,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Crea una nueva consulta médica y la inserta al inicio de la lista.
+  /// Crea una nueva conversación y la inserta al inicio de la lista.
   Future<Conversation> newConversation() async {
     final conv =
-        await DatabaseService.instance.createConversation('Nueva consulta');
+        await DatabaseService.instance.createConversation('Nueva conversación');
     conversations.insert(0, conv);
     notifyListeners();
     return conv;
@@ -306,10 +303,6 @@ class AppState extends ChangeNotifier {
     activeMessages =
         []; // Limpiar la lista de mensajes activos para evitar errores de estado.
   }
-
-  /// TAREA 2: Clasifica la intención del usuario basada en palabras clave.
-  // La clasificación de intención vive en `IntentClassifier` (fuente única).
-  // Se accede vía `IntentClassifier.classify(text)` en `sendMessage`.
 
   /// Proceso principal de envío de mensaje e interacción con la IA.
   ///
@@ -351,7 +344,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
 
       // Auto‑título en el primer mensaje de la conversación.
-      if (conv.title == 'Nueva consulta') {
+      if (conv.title == 'Nueva conversación') {
         final title = text.length > 45 ? '${text.substring(0, 45)}...' : text;
         await DatabaseService.instance
             .updateConversationTitle(activeConversationId!, title);
@@ -359,21 +352,16 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       }
 
-      // TAREA 6: Orquestación
-      // 1. Clasificar intención
-      currentIntent = IntentClassifier.classify(text);
-      notifyListeners(); // Notificar a la UI sobre el cambio de intención (para el badge)
+      _log.info('[PIPE] sendMessage query="$text"');
 
-      _log.info('[PIPE] sendMessage query="$text" intent="$currentIntent"');
-
-      // 2. RAG filtrado por categoría/intención
+      // Recuperación sobre TODOS los documentos del usuario. Antes se filtraba
+      // por categoría clínica (`IntentClassifier`), lo que descartaba fragmentos
+      // relevantes cuya categoría no coincidía con la intención adivinada.
       trace.phase('rag.inicio', data: {
-        'intent': currentIntent,
         'onnx': RagService.instance.isOnnxActive,
         'rssMb': currentRssMb(),
       });
-      final ragChunks = await RagService.instance
-          .retrieve(text, topK: 3, category: currentIntent);
+      final ragChunks = await RagService.instance.retrieve(text, topK: 3);
       trace.phase('rag.fin', data: {
         'chunks': ragChunks.length,
         'chars': ragChunks.fold<int>(0, (a, c) => a + c.content.length),
@@ -385,10 +373,12 @@ class AppState extends ChangeNotifier {
           'fuentes=${ragChunks.isNotEmpty ? RagService.instance.getSources(ragChunks) : '[]'}');
       for (final chunk in ragChunks) {
         _log.finer(
-            '[RAG] - cat: ${chunk.categoria} | ${chunk.documentName} | preview: ${chunk.content.substring(0, 80.clamp(0, chunk.content.length))}...');
+            '[RAG] - ${chunk.documentName} | preview: ${chunk.content.substring(0, 80.clamp(0, chunk.content.length))}...');
       }
       if (ragChunks.isEmpty) {
-        _log.warning('[RAG] Contexto vacío — el modelo responderá sin guías.');
+        // No es un error: sin documentos importados, dropGGUF responde en modo
+        // conversacional normal.
+        _log.info('[RAG] Sin contexto documental — respuesta conversacional.');
       }
 
       // Historial
@@ -430,7 +420,6 @@ class AppState extends ChangeNotifier {
         history: history,
         userMessage: text,
         ragContext: ragChunks,
-        intent: currentIntent!,
         trace: trace,
       );
 
@@ -468,8 +457,8 @@ class AppState extends ChangeNotifier {
                   await DatabaseService.instance.saveMessage(finalMsg);
               notifyListeners();
 
-              // Registrar auditoría médica
-              await _logMedicalAudit(
+              // Registrar los fragmentos citados (alimenta las citas de la UI).
+              await _logCitationTrace(
                 messageId: aiMsgId,
                 userQuery: text,
                 aiResponse: accumulated,
@@ -517,10 +506,10 @@ class AppState extends ChangeNotifier {
   /// Lanza si no hay conversación activa o mensajes que exportar.
   Future<String> exportActiveConversation(ExportFormat format) async {
     final convId = activeConversationId;
-    if (convId == null) throw StateError('No hay una consulta activa.');
+    if (convId == null) throw StateError('No hay una conversación activa.');
     final conv = conversations.firstWhere(
       (c) => c.id == convId,
-      orElse: () => throw StateError('Consulta no encontrada.'),
+      orElse: () => throw StateError('Conversación no encontrada.'),
     );
     final messages = activeMessages
         .where((m) => m.role != MessageRole.system && !m.isStreaming)
@@ -535,8 +524,14 @@ class AppState extends ChangeNotifier {
     return _exporter.export(conv, messages, format: format);
   }
 
-  /// Registra los detalles técnicos de la inferencia para trazabilidad médica.
-  Future<void> _logMedicalAudit({
+  /// Registra la traza de la generación: qué fragmentos se usaron como contexto
+  /// y con qué modelo se respondió.
+  ///
+  /// No es un registro de auditoría clínica (así se llamaba antes), sino la
+  /// fuente de las **citas**: `DatabaseService.getCitations` lee
+  /// `rag_chunks_ids` y resuelve el contenido vivo de cada fragmento para
+  /// mostrarlo bajo la respuesta.
+  Future<void> _logCitationTrace({
     required String messageId,
     required String userQuery,
     required String aiResponse,
@@ -552,7 +547,7 @@ class AppState extends ChangeNotifier {
       'rag_chunks_ids': ragChunksIds,
       'timestamp': DateTime.now().toIso8601String(),
     };
-    _log.info('[PIPE] audit: messageId=$messageId '
+    _log.info('[PIPE] citas: messageId=$messageId '
         'ragChunksIds="$ragChunksIds" (${chunks.length} chunk(s)) '
         '-> determina si aparecen las citas');
     await DatabaseService.instance.saveAuditLog(logEntry);
@@ -570,7 +565,6 @@ class AppState extends ChangeNotifier {
   void _cleanupGenerationState() {
     isLoading = false;
     _currentStreamSubscription = null;
-    currentIntent = null; // Limpiar la intención al finalizar
     // Cerrar el canal de grano fino del streaming. El contenido ya quedó
     // copiado en el `ChatMessage`, así que la burbuja se pinta desde ahí.
     streamingMessageId = null;
@@ -632,10 +626,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Etiqueta descriptiva del motor de IA que está respondiendo actualmente.
+  /// Etiqueta de estado del motor, mostrada bajo el título del chat.
   String get engineLabel {
-    if (nativeModelAvailable) return 'Motor IA Local';
-    if (RagService.instance.isOnnxActive) return 'RAG con Búsqueda Semántica';
-    return 'Modo Offline Básico';
+    if (!nativeModelAvailable) return 'Sin modelo cargado';
+    final name = ModelManager.instance.models[ModelId.general]?.displayName;
+    return name == null || name.isEmpty ? 'Modelo local' : name;
   }
 }

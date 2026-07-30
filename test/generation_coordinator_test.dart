@@ -97,7 +97,9 @@ class HangingEngine with _NoLifecycleEngine implements InferenceEngine {
 /// nativo **correcto** (`abortCompletion` pone `is_interrupted` y el bucle de
 /// `startCompletion` sale, con lo que la llamada retorna y el contexto queda
 /// libre — `fllama.hpp:578`, `LlamaContext.kt:137-139`).
-class AbortableHangingEngine with _NoLifecycleEngine implements InferenceEngine {
+class AbortableHangingEngine
+    with _NoLifecycleEngine
+    implements InferenceEngine {
   int completeCalls = 0;
   int stopCalls = 0;
   Completer<String?>? _pending;

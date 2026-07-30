@@ -89,7 +89,7 @@ class GenerationTrace {
 }
 
 /// Estimación **aproximada** del número de tokens de [texto] para un tokenizador
-/// BPE tipo Qwen2.5 sobre texto clínico en español (~3,5 caracteres por token).
+/// BPE tipo Qwen2.5 sobre texto en español (~3,5 caracteres por token).
 ///
 /// Sirve para interpretar el tiempo de prefill en la traza, no para presupuestar
 /// el contexto: para eso habría que tokenizar de verdad (`fllama.tokenize`, que

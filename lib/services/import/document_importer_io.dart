@@ -40,12 +40,13 @@ class IoDocumentImporter implements DocumentImporter {
     // Copiar el PDF a almacenamiento propio de la app (persistente):
     // file_picker entrega un fichero en caché que puede desaparecer.
     final dir = await _documentsStorageDir();
-    final storedFile = await picked.copy(p.join(dir, '${const Uuid().v4()}.pdf'));
+    final storedFile =
+        await picked.copy(p.join(dir, '${const Uuid().v4()}.pdf'));
     final sizeKb = (await storedFile.length() / 1024).round();
 
     onStatus?.call('Extrayendo texto del documento…');
-    final processing =
-        await PDFProcessor.processBytes(await storedFile.readAsBytes(), fileName);
+    final processing = await PDFProcessor.processBytes(
+        await storedFile.readAsBytes(), fileName);
 
     return ImportedDocument(
       fileName: fileName,
