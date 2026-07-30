@@ -16,8 +16,12 @@
 # solo le dice al runtime que use esa copia. Además contradice el diseño offline
 # del proyecto pedir el renderizador a un CDN.
 #
-# (La otra salida de red del arranque, la fuente Roboto desde fonts.gstatic.com,
-# se cerró empaquetando la fuente: ver assets/fonts/LICENSE-Roboto.txt.)
+# (Las otras dos salidas de red del arranque se cerraron igual: la fuente Roboto
+# se empaqueta —ver assets/fonts/LICENSE-Roboto.txt— y pdf.js se vendoriza en
+# web/pdfjs/ —ver web/pdfjs/README.md—.)
+#
+# En desarrollo, `flutter run -d chrome` acepta el mismo flag:
+#   flutter run -d chrome --no-web-resources-cdn
 #
 # Uso:
 #   scripts/build_web.sh                 # build en build/web
@@ -41,6 +45,7 @@ for f in \
   build/web/sqlite3.wasm \
   build/web/drift_worker.js \
   build/web/canvaskit/canvaskit.wasm \
+  build/web/pdfjs/pdf.min.mjs \
   build/web/_headers
 do
   if [ ! -e "$f" ]; then

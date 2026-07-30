@@ -26,19 +26,54 @@
 </head>
 <body>
   <!--
-    Aquí había etiquetas que cargaban `pdfjs-dist` desde jsdelivr. Se retiraron
-    por dos razones:
+    ══ pdf.js · OBLIGATORIO, y servido en LOCAL ══════════════════════════════
 
-      1. Era código MUERTO. Ningún fichero Dart usa pdf.js: el rasterizador web
-         declara `isSupported => false` (lib/services/pdf/pdf_rasterizer_web.dart)
-         y la extracción de texto en web la hace syncfusion, que es Dart puro
-         (lib/services/import/document_importer_web.dart).
-      2. Un script de otro origen sin cabecera CORP es INCOMPATIBLE con
-         `Cross-Origin-Embedder-Policy: require-corp`, que la app necesita para
-         que wllama pueda usar WebAssembly multihilo (ver `web/_headers`).
+    NO borres estas etiquetas. El paquete `pdfx` declara un **plugin de web**
+    (`platforms.web.pluginClass: PdfxPlugin` en su pubspec), así que Flutter
+    genera `PdfxPlugin.registerWith(registrar)` en el registrante de plugins y lo
+    ejecuta **al arrancar la app**, sin importar que nuestro código no use pdfx en
+    web. El constructor de `PdfxWeb` hace
 
-    Además, cargar desde un CDN contradice el diseño offline del proyecto.
+        assert(checkPdfjsLibInstallation(), 'pdf.js not added in web/index.html…')
+
+    y esa comprobación es `globalThis.pdfjsLib != null`
+    (`pdfx/src/renderer/web/{platform.dart:28,pdfjs.dart:25}`). Sin estas
+    etiquetas, la app **no arranca en debug**: el assert falla antes de montar el
+    primer widget. En release no se nota porque Dart elimina los `assert`, que es
+    exactamente por qué esta regresión pasó desapercibida (ver docs/17 §4.5).
+
+    Se sirve desde `web/pdfjs/` y no desde un CDN por dos razones:
+      · un script de otro origen sin cabecera CORP es incompatible con
+        `Cross-Origin-Embedder-Policy: require-corp`, que la app necesita para el
+        WebAssembly multihilo de wllama (ver `web/_headers`);
+      · el proyecto es offline por diseño.
+
+    La versión está fijada en **4.6.82** porque es la que espera pdfx 2.9.2 (su
+    `bin/install_web.dart` la instala y verifica). Al subir de pdfx, comprueba si
+    cambia y actualiza `web/pdfjs/` (ver `web/pdfjs/README.md`).
   -->
+  <script src="pdfjs/pdf.min.mjs" type="module"></script>
+  <script type="module">
+    // El worker es PEREZOSO: solo se descarga al abrir un documento, así que
+    // vendorizarlo no cuesta nada en el arranque.
+    globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.mjs';
+
+    // ⚠️ La asignación es a `globalThis` A PROPÓSITO, no `var`. Dentro de un
+    // `<script type="module">` el ámbito es el del módulo, así que un `var` NO
+    // crea una propiedad global y `pdfx` no la vería. (La plantilla que instala
+    // `pdfx:install_web` usa `var` y tiene ese mismo defecto: comprobado, deja
+    // `globalThis.pdfRenderOptions` en `undefined`.)
+    //
+    // Y `pdfRenderOptions` DEBE existir: si falta, pdfx cae en
+    // `Constants.defaultPdfjsRenderOptions`, que apunta los cMaps a
+    // `cdn.jsdelivr.net` (`pdfx/src/renderer/web/constants.dart:5`) y
+    // reintroduce el CDN por la puerta de atrás.
+    globalThis.pdfRenderOptions = {
+      cMapUrl: 'pdfjs/cmaps/',
+      cMapPacked: true,
+    };
+  </script>
+
   <script type="module" src="wllama_glue.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

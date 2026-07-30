@@ -125,6 +125,16 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - ⚠️ **No quites la comprobación de la firma `GGUF`** de `web/wllama_glue.js`:
   wllama acepta un fichero inválido sin rechazar y el fallo aparece después como
   un `RangeError` opaco (`docs/17` §4.9).
+- ⚠️ **No quites las etiquetas de pdf.js de `web/index.html`, ni ejecutes
+  `pdfx:install_web`.** `pdfx` declara un plugin de web, así que Flutter registra
+  `PdfxWeb` al arrancar aunque nada nuestro use pdfx, y su constructor hace
+  `assert(globalThis.pdfjsLib != null)`. Sin esas etiquetas la app **no arranca en
+  debug**; en release no se nota porque los `assert` se eliminan. pdf.js está
+  vendorizado en `web/pdfjs/` (no CDN: rompería COEP). Historia y evidencia en
+  `docs/17` §4.5; procedimiento de actualización en `web/pdfjs/README.md`.
+- ⚠️ **Verifica web en DEBUG, no solo en release.** Los `assert` solo se ejecutan
+  en debug: es lo que dejó pasar la regresión anterior. Para probar el bundle:
+  `flutter build web --debug --no-web-resources-cdn` y servirlo con COOP/COEP.
 - ⚠️ **No uses `withData: true` / `readAsBytes` para modelos.** Es lo que hacía
   imposible el rango de 2–8 GB; la ruta correcta es `ModelSourcePicker` →
   `ModelStore.importFile` (streaming).

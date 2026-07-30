@@ -60,6 +60,7 @@ Además del bundle de Flutter, `build/web` incluye estos assets, todos necesario
 | `drift_worker.js` | worker precompilado de drift | idem |
 | `canvaskit/canvaskit.wasm` | renderizador de Flutter | **la app no pinta nada** |
 | `assets/fonts/Roboto-*.ttf` | fuente empaquetada | la interfaz sale **sin texto** |
+| `pdfjs/pdf.min.mjs` | pdf.js 4.6.82 vendorizado | **la app no arranca en debug** (assert de `pdfx`) |
 
 ⚠️ Los `.wasm` deben servirse con `Content-Type: application/wasm`. Si el host
 devuelve el `index.html` de *fallback* para una ruta no encontrada, el navegador
@@ -99,10 +100,11 @@ Es decir: **GitHub Pages no es un bloqueo**, solo una penalización de
 rendimiento.
 
 ⚠️ `require-corp` bloquea todo subrecurso de otro origen que no envíe
-`Cross-Origin-Resource-Policy`. Por eso `web/index.html` no carga nada de un CDN;
-las etiquetas de pdf.js que había se retiraron (además de ser código muerto: nada
-en Dart usa pdf.js). Si añades un recurso externo, sírvelo desde este mismo
-origen o perderás el aislamiento.
+`Cross-Origin-Resource-Policy`. Por eso `web/index.html` no carga **nada** de un
+CDN: pdf.js está vendorizado en `web/pdfjs/` (obligatorio, aunque no se use: ver
+`docs/17` §4.5), la fuente en `assets/fonts/` y CanvasKit se sirve desde el propio
+build. Si añades un recurso externo, sírvelo desde este mismo origen o perderás el
+aislamiento — y con él el multihilo.
 
 ### Cloudflare Pages
 

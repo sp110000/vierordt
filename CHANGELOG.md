@@ -32,6 +32,44 @@ decisiones en `docs/17-plan-dropgguf.md`.
 - Fuente **Roboto empaquetada** (`assets/fonts/`, Apache-2.0).
 
 #### Corregido
+- **Regresión: la app no arrancaba en web en modo debug.** `flutter run -d chrome`
+  fallaba con
+  `Assertion failed: "pdf.js not added in web/index.html…"` desde
+  `pdfx/src/renderer/web/platform.dart`.
+
+  Causa raíz: `pdfx` declara un **plugin de web** en su `pubspec.yaml`
+  (`platforms.web.pluginClass: PdfxPlugin`), así que Flutter genera un registrante
+  que llama a `PdfxPlugin.registerWith(...)` **al arrancar**, con independencia de
+  que ningún fichero Dart nuestro use pdfx en web. Ese `registerWith` construye
+  `PdfxWeb()`, cuyo constructor hace `assert(globalThis.pdfjsLib != null)`. Al
+  retirar en la fase 0 las etiquetas de pdf.js, ese global desapareció.
+
+  Por qué pasó desapercibido: los `assert` **se ejecutan en debug y Dart los
+  elimina en release**, y toda la verificación de la fase 1 se hizo en release.
+  El análisis de la fase 0 concluyó que las etiquetas eran «código muerto»; era
+  cierto para la ruta de datos (el rasterizador web es un stub y la extracción de
+  texto la hace syncfusion) pero **falso para la de arranque**. Tampoco eran
+  «restos de `flutter create`»: las inyecta `flutter pub run pdfx:install_web`.
+
+  Corrección: pdf.js se **vendoriza** en `web/pdfjs/` (pdfjs-dist **4.6.82**, la
+  versión que pdfx 2.9.2 espera y verifica) y `web/index.html` lo carga con rutas
+  relativas. Así la precondición del plugin es genuinamente cierta sin CDN, sin
+  romper `COEP: require-corp` y sin salir de la app. El worker (1,4 MB) es
+  perezoso: no se descarga en el arranque.
+
+  Dos detalles que solo aparecieron al ejecutar:
+  - `pdfRenderOptions` se asigna a `globalThis`, **no** con `var`: dentro de un
+    `<script type="module">` un `var` no crea la propiedad global. La plantilla de
+    `pdfx:install_web` usa `var` y tiene ese mismo defecto.
+  - Y hay que asignarlo, porque si falta pdfx cae en
+    `Constants.defaultPdfjsRenderOptions`, que apunta los cMaps a
+    `cdn.jsdelivr.net` y reintroduciría el CDN por la puerta de atrás.
+
+  Verificado en Chromium **en debug y en release**: la app monta,
+  `crossOriginIsolated` sigue `true`, **cero peticiones a otros orígenes**, y la
+  importación de PDF en web funciona extremo a extremo (extracción →
+  fragmentación → indexado en SQLite/WASM → visible en «Fuentes»). Android,
+  escritorio, RAG, OCR e indexación no se tocan: el cambio es solo de assets web.
 - **La inferencia web no podía cargar ningún modelo.** `web/wllama_glue.js` estaba
   escrito contra la API de **wllama 2.x** y el paquete vendorizado es **3.5.1**:
   `pathConfig` sin la clave `default` que `loadModel` exige (lanzaba

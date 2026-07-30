@@ -1,11 +1,13 @@
 # 17 · Plan de refactorización y evolución a dropGGUF
 
-> **Estado del documento: diseño, pendiente de confirmación.** No se ha
-> modificado código de producción para escribirlo. Todo lo marcado como
-> *verificado* se comprobó leyendo el código del repositorio o el código fuente
-> de la dependencia vendorizada (`node_modules/@wllama/wllama` 3.5.1); lo marcado
-> como *hipótesis* requiere ejecución en navegador o dispositivo.
-> Criterio de confianza igual que `docs/09-known-issues.md`.
+> **Estado: fases 0 y 1 ejecutadas y verificadas.** Este documento nació como
+> diseño previo, escrito sin toolchain; hoy el SDK está instalado (§7 Q1) y las
+> fases 0 y 1 están implementadas, con la verificación en navegador en §4.7.
+>
+> El diagnóstico original se **conserva** —incluido un análisis que resultó
+> erróneo y causó una regresión (§4.5)— porque explica por qué el código es como
+> es. Lo que cambió de estado está marcado en su apartado. Criterio de confianza
+> igual que `docs/09-known-issues.md`.
 
 Este documento responde a la *Instrucción final* de la especificación maestra:
 (1) análisis de acoplamiento, (2) diseño de interfaces y estrategia de migración
@@ -121,6 +123,12 @@ Esto no se resuelve solo; es la **decisión Q3** de §7.
 ---
 
 ## 2 · Bloqueo de entorno: no hay toolchain de Flutter
+
+> **Resuelto.** Se instaló Flutter 3.38.10 en `/opt/flutter` (decisión Q1), así
+> que `analyze`, `dart test` y los builds de web y escritorio **sí** se ejecutan.
+> Se conserva el apartado porque su advertencia se cumplió: escribir código web
+> sin poder ejecutarlo produjo el motor roto de §4.1–4.3 — y verificar **solo en
+> release** dejó pasar la regresión de §4.5. Sigue sin haber SDK de Android.
 
 ```
 $ which flutter dart      → (vacío)
@@ -349,20 +357,97 @@ Lo mismo aplica al selector de PDF (`document_importer_web.dart:27-31`,
 
 ### 4.5 COOP/COEP y el CDN de pdf.js son mutuamente excluyentes
 
-`web/index.html:34-44` carga `pdfjs-dist` desde `cdn.jsdelivr.net`. Dos
-problemas:
+> ⚠️ **Este apartado contenía un análisis ERRÓNEO que causó una regresión.** Se
+> conserva el error, marcado, porque la corrección es la parte instructiva. La
+> conclusión correcta está en §4.5.1.
+
+`web/index.html:34-44` carga `pdfjs-dist` desde `cdn.jsdelivr.net`. Dos problemas
+reales, y estos siguen siendo ciertos:
 
 1. Viola el «sin dependencias cloud / offline por diseño» del proyecto.
 2. Es **incompatible** con `Cross-Origin-Embedder-Policy: require-corp`, que la
    fase 1 debe activar: un script de otro origen sin cabecera CORP queda
-   bloqueado. Activar COEP rompería esas etiquetas.
+   bloqueado.
 
-Verificado que **es código muerto**: ningún fichero Dart usa pdf.js. El
-rasterizador web declara `isSupported => false` y devuelve `null`
-(`lib/services/pdf/pdf_rasterizer_web.dart:14-17`), y la extracción de texto en
-web usa **syncfusion** (Dart puro) vía `PDFProcessor.processBytes`
-(`document_importer_web.dart:39`). Son restos de `flutter create` y de la
-documentación de `pdfx`. **Se eliminan**: desbloquea COEP sin perder nada.
+~~Verificado que **es código muerto**: ningún fichero Dart usa pdf.js. […] Son
+restos de `flutter create` y de la documentación de `pdfx`. **Se eliminan**:
+desbloquea COEP sin perder nada.~~ ← **FALSO.**
+
+### 4.5.1 Por qué era falso · pdf.js es obligatorio aunque no se use
+
+Dos afirmaciones del análisis anterior eran incorrectas:
+
+**«Son restos de `flutter create`.»** No: los inyecta la herramienta del propio
+paquete, `flutter pub run pdfx:install_web`, cuyo `bin/install_web.dart` contiene
+literalmente esas etiquetas apuntando a `cdn.jsdelivr.net`.
+
+**«Es código muerto.»** Lo era en la ruta de **datos** —eso sí se comprobó bien:
+`WebPdfRasterizer.isSupported => false` y la extracción de texto la hace
+syncfusion— pero **no en la de arranque**. `pdfx` declara un **plugin de web** en
+su `pubspec.yaml`:
+
+```yaml
+platforms:
+  web:
+    pluginClass: PdfxPlugin
+    fileName: src/renderer/web/pdfx_plugin.dart
+```
+
+Flutter genera entonces un registrante de plugins que llama a
+`PdfxPlugin.registerWith(registrar)` **al arrancar la app**. Comprobado en el
+fichero generado (`.dart_tool/.../web_plugin_registrant.dart`). La registración la
+decide la **dependencia del pubspec**, no nuestros imports: da igual que ningún
+`.dart` nuestro toque pdfx en web.
+
+Y `registerWith` construye `PdfxWeb()`, cuyo constructor hace
+(`pdfx/src/renderer/web/platform.dart:28-31`):
+
+```dart
+assert(checkPdfjsLibInstallation(),
+    'pdf.js not added in web/index.html. Run «flutter pub run pdfx:install_web»…');
+```
+
+con `checkPdfjsLibInstallation() => _pdfjsLib != null`, es decir
+`globalThis.pdfjsLib` (`pdfjs.dart:25-28`) — precisamente lo que definían las
+etiquetas retiradas.
+
+**Por qué la fase 1 lo dio por bueno:** `assert` se ejecuta en **debug** y Dart lo
+**elimina en release**. Toda la verificación de §4.7 se hizo con
+`flutter build web --release`, donde el assert no existe. `flutter run -d chrome`
+es debug, y ahí la app **no arranca**: el assert falla antes de montar el primer
+widget. Reproducido con `flutter build web --debug`:
+
+```
+Assertion failed: "pdf.js not added in web/index.html. Run «flutter pub run
+pdfx:install_web» or add script manually"
+```
+
+Es una lección de método, no solo un bug: **verificar solo en release deja ciego a
+todo lo que dependa de `assert`.**
+
+**Corrección aplicada.** pdf.js se **vendoriza** en `web/pdfjs/` (pdfjs-dist
+**4.6.82**, la versión que pdfx 2.9.2 espera y verifica) y `web/index.html` lo
+carga con rutas relativas. Así la precondición del plugin es genuinamente cierta,
+sin CDN y sin romper COEP ni el diseño offline. Detalle y procedimiento de
+actualización en `web/pdfjs/README.md`.
+
+Dos detalles que solo aparecieron al ejecutar:
+
+- **`pdfRenderOptions` hay que asignarlo a `globalThis`, no con `var`.** Dentro de
+  un `<script type="module">` el ámbito es el del módulo, así que un `var` no crea
+  la propiedad global. La plantilla de `pdfx:install_web` usa `var` y **tiene ese
+  mismo defecto**: comprobado, deja `globalThis.pdfRenderOptions` en `undefined`.
+- **Y asignarlo importa**, porque si falta, pdfx cae en
+  `Constants.defaultPdfjsRenderOptions`, que apunta los cMaps a
+  `cdn.jsdelivr.net` (`constants.dart:5`) y reintroduce el CDN por la puerta de
+  atrás. Ahora apunta a `pdfjs/cmaps/`.
+
+Verificado tras la corrección, en **debug y en release**: `globalThis.pdfjsLib`
+presente, la app monta, `crossOriginIsolated` sigue `true`, **cero peticiones a
+otros orígenes**, y el worker de pdf.js (1,4 MB) **no** se descarga en el arranque
+porque es perezoso. La importación de PDF en web sigue funcionando extremo a
+extremo (extracción → fragmentación → indexado en SQLite/WASM → visible en
+«Fuentes»).
 
 ### 4.6 Hallazgo que *de-riesga* el despliegue: wllama 3.x degrada a un hilo
 
