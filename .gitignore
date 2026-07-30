@@ -27,6 +27,19 @@ build/
 .flutter-plugins
 .flutter-plugins-dependencies
 
+# Dependencias de npm. `package.json` fija @wllama/wllama, pero el paquete NO se
+# consume desde node_modules en runtime: se vendoriza en `web/wllama/` (offline
+# por diseño). `node_modules/` es solo el intermediario de la instalación y
+# estuvo versionado por error (90 ficheros, 18 MB).
+node_modules/
+
+# Salida de `dart compile js` en la raíz. Es el paso intermedio para generar
+# `web/drift_worker.js` (que SÍ se versiona, por ser un asset que la app
+# necesita servir); el compilado en bruto no.
+/out.js
+/out.js.deps
+/out.js.map
+
 # ----------------------------------------------------
 # --- Reglas Específicas para el Proyecto Vierordt ---
 # ----------------------------------------------------

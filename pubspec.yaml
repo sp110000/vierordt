@@ -1,5 +1,7 @@
-name: vierordt
-description: Asistente médico clínico offline con RAG local.
+name: dropgguf
+description: >-
+  dropGGUF · plataforma de IA local: ejecuta modelos GGUF y consulta tus
+  documentos 100% offline, en el navegador o en app nativa.
 publish_to: 'none'
 version: 1.1.0+1
 

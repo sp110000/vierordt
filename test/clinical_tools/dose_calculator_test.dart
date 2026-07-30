@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/clinical_tools/dose_calculator.dart';
+import 'package:dropgguf/services/clinical_tools/dose_calculator.dart';
 
 void main() {
   group('DoseCalculator', () {

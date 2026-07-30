@@ -49,7 +49,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Vierordt',
+              Text('dropGGUF',
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 17,

@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/clinical_tools/iv_drip.dart';
+import 'package:dropgguf/services/clinical_tools/iv_drip.dart';
 
 void main() {
   group('IvDripCalculator', () {

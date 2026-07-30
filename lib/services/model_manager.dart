@@ -1,8 +1,9 @@
 // lib/services/model_manager.dart
 
 import 'dart:async';
-import 'dart:typed_data';
 import 'package:logging/logging.dart';
+// `foundation` ya reexporta `Uint8List` (de `dart:typed_data`), así que no hace
+// falta importar `dart:typed_data` por separado.
 import 'package:flutter/foundation.dart';
 
 import 'generation_coordinator.dart';

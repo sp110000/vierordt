@@ -8,8 +8,8 @@
 //     almacenamiento real (locate/download) fallan con UnimplementedError claro.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/storage/model_store.dart';
-import 'package:vierordt/services/storage/web_model_store.dart';
+import 'package:dropgguf/services/storage/model_store.dart';
+import 'package:dropgguf/services/storage/web_model_store.dart';
 
 void main() {
   group('WebModelStore (esqueleto de almacenamiento)', () {

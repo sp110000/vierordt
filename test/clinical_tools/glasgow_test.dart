@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/clinical_tools/glasgow.dart';
+import 'package:dropgguf/services/clinical_tools/glasgow.dart';
 
 void main() {
   group('GlasgowScale', () {

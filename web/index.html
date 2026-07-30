@@ -2,47 +2,43 @@
 <html>
 <head>
   <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
+    Si la app se sirve en una ruta distinta de la raíz, cambia el `href` de abajo
+    para reflejarla (debe empezar y terminar con "/"). `flutter build` sustituye
+    el marcador por el valor de `--base-href`.
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="dropGGUF · ejecuta modelos GGUF y consulta tus documentos 100% offline. Nada sale de tu dispositivo.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="vierordt">
+  <meta name="apple-mobile-web-app-title" content="dropGGUF">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>vierordt</title>
+  <title>dropGGUF</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <script src='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs' type='module'></script>
-  <script type='module'>
-  var { pdfjsLib } = globalThis;
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.mjs';
+  <!--
+    Aquí había etiquetas que cargaban `pdfjs-dist` desde jsdelivr. Se retiraron
+    por dos razones:
 
-  var pdfRenderOptions = {
-    cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/cmaps/',
-    cMapPacked: true,
-  }
-  </script>
+      1. Era código MUERTO. Ningún fichero Dart usa pdf.js: el rasterizador web
+         declara `isSupported => false` (lib/services/pdf/pdf_rasterizer_web.dart)
+         y la extracción de texto en web la hace syncfusion, que es Dart puro
+         (lib/services/import/document_importer_web.dart).
+      2. Un script de otro origen sin cabecera CORP es INCOMPATIBLE con
+         `Cross-Origin-Embedder-Policy: require-corp`, que la app necesita para
+         que wllama pueda usar WebAssembly multihilo (ver `web/_headers`).
+
+    Además, cargar desde un CDN contradice el diseño offline del proyecto.
+  -->
   <script type="module" src="wllama_glue.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

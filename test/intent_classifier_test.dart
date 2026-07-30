@@ -2,7 +2,7 @@
 // Ejecutar con: dart test test/intent_classifier_test.dart
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/intent_classifier.dart';
+import 'package:dropgguf/services/intent_classifier.dart';
 
 void main() {
   test('clasifica tratamiento por palabras clave', () {

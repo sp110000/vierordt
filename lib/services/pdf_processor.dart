@@ -17,7 +17,8 @@ import 'package:uuid/uuid.dart';
 import '../models/knowledge_chunk.dart';
 import '../models/processing_result.dart';
 import 'intent_classifier.dart';
-import 'pdf/ocr_service.dart';
+// El tipo `OcrService` no se nombra aquí (se usa vía `createOcrService()`, que
+// ya lo reexporta a través de su factory), así que no se importa.
 import 'pdf/ocr_service_factory.dart';
 import 'pdf/pdf_rasterizer.dart';
 import 'pdf/pdf_rasterizer_factory.dart';

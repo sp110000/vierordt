@@ -200,29 +200,27 @@ class SettingsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Vierordt v$kAppVersion (Offline)',
+            'dropGGUF v$kAppVersion',
             style:
                 TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
           ),
           SizedBox(height: 6),
           Text(
-            'Arquitectura: Flutter + SQLite + RAG local\n'
-            'Motor IA: Multi-motor (llama.cpp) con modelos GGUF\n'
-            'PDF Pipeline: Extracción propia + chunking + TF-IDF\n'
-            'Datos: 100% locales, sin telemetría, sin conexión a internet\n\n'
-            'Roadmap (Objetivos Estratégicos):\n'
-            '**Obj. 1:** Sistema de soporte 100% offline (TRL 7).\n'
-            '**Obj. 2:** Motor de búsqueda RAG híbrido (TRL 6).\n'
-            '**Obj. 3:** Plataforma para el desarrollo y fine-tuning de modelos médicos especializados sobre corpus de datos latinoamericanos (TRL 4-5).',
+            'Motor de inferencia: llama.cpp con modelos GGUF\n'
+            '  · escritorio y móvil: fllama (nativo)\n'
+            '  · navegador: wllama (WebAssembly)\n'
+            'Documentos: extracción de texto + fragmentación + recuperación\n'
+            'híbrida (BM25 sobre SQLite FTS5 + embeddings cuando están disponibles)\n'
+            'Datos: 100% locales, sin telemetría, sin conexión a internet',
             style: TextStyle(
                 color: AppColors.textMuted, fontSize: 12, height: 1.6),
           ),
           SizedBox(height: 10),
           Text(
-            'Este asistente es una herramienta de apoyo clínico. '
-            'La decisión médica final es siempre responsabilidad del profesional de salud.',
-            style:
-                TextStyle(color: AppColors.warning, fontSize: 11, height: 1.5),
+            'Toda la inferencia ocurre en tu dispositivo: ni los modelos ni tus '
+            'documentos ni tus conversaciones salen de él.',
+            style: TextStyle(
+                color: AppColors.textMuted, fontSize: 11, height: 1.5),
           ),
         ],
       ),

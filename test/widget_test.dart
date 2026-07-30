@@ -1,5 +1,5 @@
 // test/widget_test.dart
-// Batería de tests de widget para Vierordt (Offline).
+// Batería de tests de widget para dropGGUF (offline).
 //
 // Requiere que el backend nativo de `sqlite3` (vía drift/NativeDatabase) esté
 // disponible en el entorno de ejecución (normal en escritorio/CI con red).
@@ -15,11 +15,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:vierordt/main.dart';
-import 'package:vierordt/services/database_service.dart';
-import 'package:vierordt/services/rag_service.dart';
-import 'package:vierordt/app_state.dart';
-import 'package:vierordt/widgets/message_bubble.dart';
+import 'package:dropgguf/main.dart';
+import 'package:dropgguf/services/database_service.dart';
+import 'package:dropgguf/services/rag_service.dart';
+import 'package:dropgguf/app_state.dart';
+import 'package:dropgguf/widgets/message_bubble.dart';
 
 void main() {
   late Directory tempDir;
@@ -67,7 +67,7 @@ void main() {
   Future<void> launchApp(WidgetTester tester) async {
     AppState.testMode = true;
     await tester.runAsync(() async {
-      runApp(VierordtApp(databaseService: DatabaseService.instance));
+      runApp(DropGgufApp(databaseService: DatabaseService.instance));
     });
     await tester.pumpAndSettle();
   }
@@ -75,7 +75,7 @@ void main() {
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
-    expect(find.text('Vierordt'), findsOneWidget);
+    expect(find.text('dropGGUF'), findsOneWidget);
     expect(find.byType(BottomNavigationBar), findsOneWidget);
   });
 

@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/database/fts_query.dart';
+import 'package:dropgguf/services/database/fts_query.dart';
 
 void main() {
   group('buildFtsMatchQuery', () {

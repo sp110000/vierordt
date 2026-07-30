@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
-import 'package:vierordt/services/model_downloader.dart';
+import 'package:dropgguf/services/model_downloader.dart';
 
 void main() {
   late HttpServer server;

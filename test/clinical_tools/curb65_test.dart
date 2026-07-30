@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/clinical_tools/curb65.dart';
+import 'package:dropgguf/services/clinical_tools/curb65.dart';
 
 void main() {
   group('Curb65', () {
