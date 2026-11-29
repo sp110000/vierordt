@@ -1,9 +1,9 @@
 // lib/services/engine/llama_cpp_engine.dart
 //
-// Motor de **escritorio** (Linux, Windows): llama.cpp actual a través del
-// paquete `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo).
-// `fllama` 0.0.1 solo existe para Android/iOS (D1), así que sin este motor la
-// app de escritorio no podía generar.
+// Motor llama.cpp **actual** (Android, Linux, Windows) a través del paquete
+// `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo). Sustituye a
+// `fllama` 0.0.1 (llama.cpp antiguo, sin `gemma3`), que queda solo para iOS.
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
@@ -31,11 +31,17 @@ class LlamaCppEngine implements InferenceEngine {
 
   @override
   Future<double?> loadContext(String path,
-      {required int nCtx, required int nThreads, required bool useMlock}) async {
+      {required int nCtx,
+      required int nThreads,
+      required bool useMlock}) async {
     try {
-      // nThreads=0: la librería elige (núcleos físicos aprox.). En escritorio
-      // hay más RAM que en móvil: se permite el doble de contexto.
-      final model = await LlamaModel.load(path, nCtx: nCtx * 2, nThreads: 0);
+      // nThreads=0: la librería elige (mitad de núcleos: en móvil big.LITTLE
+      // evita los núcleos lentos). En escritorio hay más RAM: el doble de
+      // contexto. En móvil se respeta el tope de ModelManager (memoria del KV).
+      final desktop =
+          Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+      final model = await LlamaModel.load(path,
+          nCtx: desktop ? nCtx * 2 : nCtx, nThreads: 0);
       final id = _nextId++;
       _models[id] = model;
       _templates[path] = model.chatTemplate;
