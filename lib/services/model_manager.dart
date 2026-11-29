@@ -244,11 +244,13 @@ class ModelManager extends ChangeNotifier {
   // --- Catálogo de modelos ---
 
   /// URL del manifiesto remoto del catálogo (JSON, mismo formato que
-  /// `catalog/models.json`). **Vacía = sin red**: la app usa el catálogo
-  /// empaquetado. Publica el manifiesto en un origen público (p. ej. GitHub
-  /// Pages) y pon aquí su URL para actualizar el catálogo sin publicar una
-  /// versión nueva de la app. Solo se consulta cuando el usuario lo pide.
-  static const String catalogManifestUrl = '';
+  /// `catalog/models.json`), publicado en GitHub Pages por
+  /// `.github/workflows/pages.yml` en cada push a `main`. Para actualizar el
+  /// catálogo sin publicar una versión nueva de la app: edita
+  /// `catalog/models.json`, sube `version` y haz push. Solo se consulta cuando
+  /// el usuario lo pide (vacía = sin red: solo el catálogo empaquetado).
+  static const String catalogManifestUrl =
+      'https://sp110000.github.io/vierordt/catalog/models.json';
 
   static const _catalogCacheFile = 'model_catalog.json';
   static const _selectionFile = 'model_selection.json';
