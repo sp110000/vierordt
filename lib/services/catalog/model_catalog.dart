@@ -49,6 +49,27 @@ class CatalogEntry {
     this.excludedPlatforms = const {},
   });
 
+  /// Requisitos mínimos para ofrecer la descarga: HTTPS y checksum.
+  bool get isValid =>
+      id.isNotEmpty &&
+      url.startsWith('https://') &&
+      sha256 != null &&
+      RegExp(r'^[0-9a-f]{64}$').hasMatch(sha256!) &&
+      sizeMb > 0;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'displayName': displayName,
+        'sizeMb': sizeMb,
+        'minRamMb': minRamMb,
+        'url': url,
+        'sha256': sha256,
+        'template': template.name,
+        'quality': quality,
+        if (excludedPlatforms.isNotEmpty)
+          'excludedPlatforms': excludedPlatforms.toList()..sort(),
+      };
+
   factory CatalogEntry.fromJson(Map<String, dynamic> j) => CatalogEntry(
         id: j['id'] as String,
         displayName: j['displayName'] as String,
@@ -89,13 +110,35 @@ class ModelCatalog {
 
   const ModelCatalog({required this.version, required this.entries});
 
-  factory ModelCatalog.fromJson(Map<String, dynamic> j) => ModelCatalog(
-        version: (j['version'] as num).toInt(),
-        entries: [
-          for (final e in (j['models'] as List))
-            CatalogEntry.fromJson(e as Map<String, dynamic>),
-        ],
-      );
+  /// Lee un manifiesto. Es **tolerante por entrada**: una entrada inválida o de
+  /// una familia que esta versión de la app no conoce se descarta en vez de
+  /// invalidar todo el catálogo (un manifiesto nuevo no debe romper apps
+  /// antiguas). Solo se aceptan descargas HTTPS con SHA-256.
+  factory ModelCatalog.fromJson(Map<String, dynamic> j) {
+    final entries = <CatalogEntry>[];
+    for (final e in (j['models'] as List? ?? const [])) {
+      try {
+        final entry = CatalogEntry.fromJson(e as Map<String, dynamic>);
+        if (entry.isValid) entries.add(entry);
+      } catch (_) {
+        // Entrada mal formada o plantilla desconocida: se ignora.
+      }
+    }
+    return ModelCatalog(
+        version: (j['version'] as num).toInt(), entries: entries);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'version': version,
+        'models': [for (final e in entries) e.toJson()],
+      };
+
+  CatalogEntry? byId(String id) {
+    for (final e in entries) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
 
   bool newerThan(ModelCatalog other) => version > other.version;
 

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:test/test.dart';
 import 'package:vierordt/services/catalog/model_catalog.dart';
 import 'package:vierordt/services/chat_template.dart';
@@ -50,6 +53,8 @@ void main() {
           'sizeMb': 900,
           'minRamMb': 2048,
           'url': 'https://example.invalid/m.gguf',
+          'sha256':
+              'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
           'excludedPlatforms': ['web'],
         }
       ],
@@ -62,5 +67,51 @@ void main() {
   test('parseMemTotalMb lee /proc/meminfo', () {
     expect(parseMemTotalMb('MemTotal:        3874816 kB\nMemFree: 1 kB'), 3784);
     expect(parseMemTotalMb('basura'), isNull);
+  });
+
+  group('manifiesto JSON', () {
+    test('catalog/models.json coincide con el catálogo empaquetado', () {
+      final file = jsonDecode(File('catalog/models.json').readAsStringSync());
+      expect(file, jsonDecode(jsonEncode(cat.toJson())),
+          reason:
+              'Regenera catalog/models.json tras cambiar ModelCatalog.bundled '
+              '(y sube "version").');
+    });
+
+    test('ida y vuelta toJson/fromJson conserva todo', () {
+      final again = ModelCatalog.fromJson(
+          jsonDecode(jsonEncode(cat.toJson())) as Map<String, dynamic>);
+      expect(jsonEncode(again.toJson()), jsonEncode(cat.toJson()));
+    });
+
+    test('descarta entradas inválidas sin romper el resto', () {
+      Map<String, dynamic> m(String id,
+              {String url = 'https://x/m.gguf',
+              String? sha =
+                  'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+              String template = 'chatml'}) =>
+          {
+            'id': id,
+            'displayName': id,
+            'sizeMb': 100,
+            'minRamMb': 1024,
+            'url': url,
+            'sha256': sha,
+            'template': template,
+          };
+      final c = ModelCatalog.fromJson({
+        'version': 9,
+        'models': [
+          m('ok'),
+          m('http', url: 'http://x/m.gguf'),
+          m('sin-sha', sha: null),
+          m('familia-futura', template: 'deepseek-v9'),
+          'basura',
+        ],
+      });
+      expect(c.entries.map((e) => e.id), ['ok']);
+      expect(c.byId('ok'), isNotNull);
+      expect(c.byId('http'), isNull);
+    });
   });
 }

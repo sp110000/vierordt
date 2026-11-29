@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vierordt/services/catalog/model_catalog.dart';
 import 'package:vierordt/services/model_manager.dart';
 
 class ModelManagementScreen extends StatefulWidget {
@@ -38,9 +39,10 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
       ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
-        children: _modelManager.models.values
-            .map((config) => _buildModelTile(config))
-            .toList(),
+        children: [
+          ..._modelManager.models.values.map(_buildModelTile),
+          ..._buildCatalogSection(),
+        ],
       ),
     );
   }
@@ -102,6 +104,143 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         ),
       ),
     );
+  }
+
+  // --- Catálogo ---
+
+  bool _refreshing = false;
+
+  List<Widget> _buildCatalogSection() {
+    final mm = _modelManager;
+    final platform = mm.deviceProfile?.platform ?? 'android';
+    final ram = mm.deviceProfile?.totalRamMb;
+    final busy = {
+      ModelState.downloading,
+      ModelState.loading,
+      ModelState.unloading
+    }.contains(mm.getState(ModelId.general));
+    final theme = Theme.of(context);
+
+    return [
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child:
+                Text('Catálogo de modelos', style: theme.textTheme.titleLarge),
+          ),
+          TextButton.icon(
+            onPressed: _refreshing ? null : _refreshCatalog,
+            icon: _refreshing
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh),
+            label: const Text('Buscar nuevos'),
+          ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          ram == null
+              ? 'No se pudo medir la memoria de este dispositivo; se asume 4 GB.'
+              : 'Memoria del dispositivo: ${(ram / 1024).toStringAsFixed(1)} GB. '
+                  'Se recomienda el mejor modelo que cabe con holgura.',
+          style: theme.textTheme.bodySmall,
+        ),
+      ),
+      for (final e in mm.catalog.forPlatform(platform))
+        _buildCatalogTile(e, ram, busy),
+    ];
+  }
+
+  Widget _buildCatalogTile(CatalogEntry e, int? ram, bool busy) {
+    final mm = _modelManager;
+    final installed = mm.installedCatalogId == e.id;
+    final recommended = mm.recommendedModel?.id == e.id;
+    final tooBig = e.minRamMb > (ram ?? DeviceProfile.assumedRamMb);
+    final size = e.sizeMb >= 1024
+        ? '${(e.sizeMb / 1024).toStringAsFixed(1)} GB'
+        : '${e.sizeMb} MB';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        title: Text(e.displayName),
+        subtitle: Text([
+          size,
+          'formato ${e.template.name}',
+          if (tooBig) 'puede ir lento o no caber en memoria',
+        ].join(' · ')),
+        leading: Icon(
+          installed
+              ? Icons.check_circle
+              : recommended
+                  ? Icons.star
+                  : Icons.memory,
+          color: installed
+              ? Colors.green
+              : recommended
+                  ? Colors.amber.shade700
+                  : null,
+        ),
+        trailing: installed
+            ? const Text('Instalado')
+            : TextButton(
+                onPressed: busy ? null : () => _confirmInstall(e),
+                child:
+                    Text(recommended ? 'Instalar (recomendado)' : 'Instalar'),
+              ),
+      ),
+    );
+  }
+
+  Future<void> _confirmInstall(CatalogEntry e) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Instalar ${e.displayName}'),
+        content: const Text(
+            'Sustituirá al modelo actual, que se borrará del dispositivo antes de '
+            'descargar el nuevo. La descarga necesita conexión; después todo '
+            'funciona sin internet.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Instalar')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _modelManager.installCatalogModel(e);
+    } catch (err) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$err')));
+      }
+    }
+  }
+
+  Future<void> _refreshCatalog() async {
+    setState(() => _refreshing = true);
+    final r = await _modelManager.refreshCatalog();
+    if (!mounted) return;
+    setState(() => _refreshing = false);
+    final msg = switch (r) {
+      CatalogRefresh.updated => 'Catálogo actualizado.',
+      CatalogRefresh.upToDate => 'Ya tienes el catálogo más reciente.',
+      CatalogRefresh.notConfigured =>
+        'La actualización del catálogo aún no está disponible en esta versión.',
+      CatalogRefresh.failed =>
+        'No se pudo consultar el catálogo. Comprueba la conexión.',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Widget _buildStateChip(ModelState state) {

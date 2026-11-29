@@ -1,9 +1,13 @@
 // lib/services/model_manager.dart
 
 import 'chat_template.dart';
+import 'catalog/catalog_persistence.dart';
 import 'catalog/model_catalog.dart';
 import 'platform/device_info.dart';
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 // `foundation` ya reexporta `Uint8List` (de `dart:typed_data`), así que no hace
 // falta importar `dart:typed_data` por separado.
@@ -237,38 +241,183 @@ class ModelManager extends ChangeNotifier {
         '(origen=${detectFromJinja(jinja) != null ? "gguf" : detectFromName(name) != null ? "nombre" : "por-defecto"})');
   }
 
+  // --- Catálogo de modelos ---
+
+  /// URL del manifiesto remoto del catálogo (JSON, mismo formato que
+  /// `catalog/models.json`). **Vacía = sin red**: la app usa el catálogo
+  /// empaquetado. Publica el manifiesto en un origen público (p. ej. GitHub
+  /// Pages) y pon aquí su URL para actualizar el catálogo sin publicar una
+  /// versión nueva de la app. Solo se consulta cuando el usuario lo pide.
+  static const String catalogManifestUrl = '';
+
+  static const _catalogCacheFile = 'model_catalog.json';
+  static const _selectionFile = 'model_selection.json';
+
+  /// Catálogo activo: el empaquetado, o un manifiesto remoto más nuevo que se
+  /// descargó antes y quedó en caché.
+  ModelCatalog catalog = ModelCatalog.bundled;
+
   /// Modelo del catálogo recomendado para este dispositivo (null hasta
   /// `initialize`).
   CatalogEntry? recommendedModel;
   DeviceProfile? deviceProfile;
 
-  /// Elige el modelo por defecto según el dispositivo ([ModelCatalog]).
-  ///
-  /// Solo actúa si aún **no** hay modelo general descargado: nunca sustituye un
-  /// modelo que el usuario ya tiene. El fichero sigue llamándose
-  /// `general.gguf` para no romper instalaciones existentes.
+  /// Id del modelo del catálogo instalado como modelo general (null si el
+  /// modelo vino de otra fuente: sideload, `.gguf` del usuario…).
+  String? installedCatalogId;
+
+  /// Configura el modelo general a partir de una entrada del catálogo. El
+  /// fichero sigue llamándose `general.gguf` para no romper instalaciones.
+  void _configureFrom(CatalogEntry e) {
+    models[ModelId.general] = models[ModelId.general]!.copyWith(
+      url: e.url,
+      sha256: e.sha256,
+      displayName: e.displayName,
+      // Suelo bajo a propósito (ver `isDownloaded`): descarta descargas
+      // truncadas sin rechazar otra cuantización del mismo modelo.
+      estimatedSizeMb: (e.sizeMb * 0.55).round(),
+    );
+  }
+
+  Future<void> _persistSelection(String id) async {
+    installedCatalogId = id;
+    try {
+      await writeCatalogFile(_selectionFile, jsonEncode({'id': id}));
+    } catch (e) {
+      _log.warning('No se pudo guardar el modelo elegido: $e');
+    }
+  }
+
+  /// Antes de escanear el disco: catálogo en caché y selección del usuario,
+  /// para que `isDownloaded` use el tamaño del modelo realmente instalado.
+  Future<void> _restoreCatalogState() async {
+    try {
+      final cached = await readCatalogFile(_catalogCacheFile);
+      if (cached != null) {
+        final c =
+            ModelCatalog.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+        if (c.newerThan(catalog) && c.entries.isNotEmpty) catalog = c;
+      }
+    } catch (e) {
+      _log.warning('Catálogo en caché ilegible, se usa el empaquetado: $e');
+    }
+    try {
+      final raw = await readCatalogFile(_selectionFile);
+      final id = raw == null
+          ? null
+          : (jsonDecode(raw) as Map<String, dynamic>)['id'] as String?;
+      final entry =
+          id == null ? null : catalog.byId(id) ?? ModelCatalog.bundled.byId(id);
+      if (entry != null) {
+        installedCatalogId = entry.id;
+        _configureFrom(entry);
+      }
+    } catch (e) {
+      _log.warning('Selección de modelo ilegible: $e');
+    }
+  }
+
+  /// Tras escanear: perfil del dispositivo y recomendación. Solo configura el
+  /// modelo recomendado si no hay ni selección previa ni modelo en disco:
+  /// nunca sustituye un modelo que el usuario ya tiene.
   Future<void> _applyCatalogRecommendation() async {
     try {
       deviceProfile = await readDeviceProfile();
-      recommendedModel = ModelCatalog.bundled.recommend(deviceProfile!);
+      recommendedModel = catalog.recommend(deviceProfile!);
     } catch (e) {
       _log.warning('No se pudo leer el perfil del dispositivo: $e');
       return;
     }
     final rec = recommendedModel;
     _log.info('[MODEL] dispositivo=${deviceProfile!.platform} '
-        'ramMb=${deviceProfile!.totalRamMb ?? "?"} recomendado=${rec?.id}');
-    if (rec == null || getState(ModelId.general) != ModelState.notDownloaded) {
+        'ramMb=${deviceProfile!.totalRamMb ?? "?"} recomendado=${rec?.id} '
+        'instalado=${installedCatalogId ?? "-"}');
+    if (rec == null ||
+        installedCatalogId != null ||
+        getState(ModelId.general) != ModelState.notDownloaded) {
       return;
     }
-    models[ModelId.general] = models[ModelId.general]!.copyWith(
-      url: rec.url,
-      sha256: rec.sha256,
-      displayName: rec.displayName,
-      // Suelo bajo a propósito (ver `isDownloaded`): descarta descargas
-      // truncadas sin rechazar otra cuantización del mismo modelo.
-      estimatedSizeMb: (rec.sizeMb * 0.55).round(),
-    );
+    _configureFrom(rec);
+    if (!kIsWeb) await _persistSelection(rec.id);
+  }
+
+  /// Instala [entry] como modelo general **sustituyendo** al actual.
+  ///
+  /// Nativo: descarga verificada por SHA-256 y carga. El modelo anterior se
+  /// borra **antes** de descargar (el almacén usa un único nombre de fichero),
+  /// así que la UI debe avisar. Web: wllama descarga desde la URL y lo cachea
+  /// en OPFS al cargarlo.
+  ///
+  /// Lanza [StateError] si hay una generación en curso.
+  Future<void> installCatalogModel(CatalogEntry entry) async {
+    const id = ModelId.general;
+    if (_isGenerating[id] == true) {
+      throw StateError('Espera a que termine la respuesta en curso.');
+    }
+    _log.info('[MODEL] Instalando del catálogo: ${entry.id}');
+
+    if (kIsWeb) {
+      if (getState(id) == ModelState.ready) await unloadModel(id, force: true);
+      _setState(id, ModelState.loading);
+      try {
+        await _loadFromLocator(
+            id,
+            StoredModel(
+                locator: entry.url,
+                name: entry.displayName,
+                sizeBytes: entry.sizeMb * 1024 * 1024));
+        _configureFrom(entry);
+        await _persistSelection(entry.id);
+      } catch (e) {
+        _setState(id, ModelState.error,
+            error: 'No se pudo cargar ${entry.displayName}: $e');
+      }
+      return;
+    }
+
+    await cancelDownload(id);
+    if (getState(id) == ModelState.ready) await unloadModel(id, force: true);
+    try {
+      await _store.delete(models[id]!.fileName);
+    } catch (e) {
+      _log.warning('No se pudo borrar el modelo anterior: $e');
+    }
+    _configureFrom(entry);
+    await _persistSelection(entry.id);
+    _setState(id, ModelState.notDownloaded);
+    await downloadModel(id);
+    if (getState(id) == ModelState.downloaded) await loadModel(id);
+  }
+
+  /// Consulta [catalogManifestUrl] y, si trae un catálogo **más nuevo**, lo
+  /// adopta y lo guarda en caché para el uso sin red. Solo bajo demanda del
+  /// usuario: no hay consultas en segundo plano.
+  Future<CatalogRefresh> refreshCatalog({http.Client? client}) async {
+    if (catalogManifestUrl.isEmpty) return CatalogRefresh.notConfigured;
+    final c = client ?? http.Client();
+    try {
+      final res = await c
+          .get(Uri.parse(catalogManifestUrl))
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) return CatalogRefresh.failed;
+      final remote = ModelCatalog.fromJson(
+          jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+      if (!remote.newerThan(catalog) || remote.entries.isEmpty) {
+        return CatalogRefresh.upToDate;
+      }
+      catalog = remote;
+      await writeCatalogFile(_catalogCacheFile, jsonEncode(remote.toJson()));
+      if (deviceProfile != null) {
+        recommendedModel = catalog.recommend(deviceProfile!);
+      }
+      notifyListeners();
+      return CatalogRefresh.updated;
+    } catch (e) {
+      _log.warning('No se pudo actualizar el catálogo: $e');
+      return CatalogRefresh.failed;
+    } finally {
+      if (client == null) c.close();
+    }
   }
 
   // TAREA 4j: Inicialización
@@ -279,6 +428,7 @@ class ModelManager extends ChangeNotifier {
       _isGenerating[id] = false;
     }
 
+    await _restoreCatalogState();
     await _scanForExistingModels();
     await _applyCatalogRecommendation();
 
@@ -764,3 +914,6 @@ class ModelManager extends ChangeNotifier {
     return completer.future;
   }
 }
+
+/// Resultado de [ModelManager.refreshCatalog].
+enum CatalogRefresh { updated, upToDate, notConfigured, failed }
