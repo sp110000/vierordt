@@ -45,6 +45,10 @@ abstract class InferenceEngine {
   Future<double?> loadContextFromBytes(Uint8List bytes,
       {required int nCtx, required int nThreads});
 
+  /// Plantilla de chat Jinja (`tokenizer.chat_template`) del modelo de [path],
+  /// o `null` si no la trae o no se puede leer. Se consulta tras cargarlo.
+  Future<String?> readChatTemplate(String path);
+
   /// Libera de memoria el contexto [contextId] cargado por [loadContext].
   Future<void> releaseContext(double contextId);
 

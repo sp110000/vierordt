@@ -24,6 +24,7 @@
 //   - No hay `TokenBus` (el streaming llega por callback JS directo), de modo que
 //     `tokenBusStats` devuelve contadores en cero.
 
+import '../chat_template.dart';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -51,14 +52,7 @@ class WebLlamaEngine implements InferenceEngine {
   /// Cubren ChatML (Qwen y muchos *fine-tunes*), Llama 3, y la familia
   /// Mistral/Gemma. Las que el modelo cargado no use simplemente no aparecen, y
   /// una secuencia que nunca aparece no tiene coste.
-  static const List<String> _stopSequences = [
-    '<|im_end|>',
-    '<|endoftext|>',
-    '<|eot_id|>',
-    '<|end_of_text|>',
-    '<end_of_turn>',
-    '</s>',
-  ];
+  static const List<String> _stopSequences = allStopSequences;
 
   /// wllama mantiene un único contexto por instancia: `contextId` sintético.
   static const double _webContextId = 1.0;
@@ -139,4 +133,15 @@ class WebLlamaEngine implements InferenceEngine {
   /// trae. La usará el `PromptBuilder` de la fase 2 para no asumir ChatML con
   /// cualquier modelo.
   String? get chatTemplate => vierordtGlue?.chatTemplate();
+
+  /// En web la plantilla la expone wllama del modelo **ya cargado** (el
+  /// fichero vive en OPFS y no se lee desde Dart); [path] no se usa.
+  @override
+  Future<String?> readChatTemplate(String path) async {
+    try {
+      return chatTemplate;
+    } catch (_) {
+      return null;
+    }
+  }
 }

@@ -1,0 +1,266 @@
+// lib/services/catalog/model_catalog.dart
+//
+// Catálogo de modelos GGUF recomendados y selección automática según el
+// dispositivo. Lógica pura (sin Flutter ni E/S), probada en
+// `test/model_catalog_test.dart`.
+//
+// Diseño para "mantenerla vigente actualizando": el catálogo es DATOS, no
+// código. Hoy viaja empaquetado ([ModelCatalog.bundled]); `fromJson` y
+// `newerThan` dejan lista la actualización desde un manifiesto JSON sin
+// publicar una versión nueva de la app.
+
+import '../chat_template.dart';
+
+/// Un modelo del catálogo.
+class CatalogEntry {
+  final String id;
+  final String displayName;
+
+  /// Tamaño del fichero GGUF en MB (aprox.).
+  final int sizeMb;
+
+  /// RAM total mínima del dispositivo (MB) para recomendarlo.
+  final int minRamMb;
+
+  final String url;
+
+  /// SHA-256 esperado (hex). `null` = sin verificación de integridad.
+  final String? sha256;
+
+  final ChatTemplate template;
+
+  /// Calidad relativa (mayor = mejor). Decide entre los modelos que caben en el
+  /// dispositivo; no tiene por qué coincidir con el tamaño.
+  final int quality;
+
+  /// Plataformas excluidas (p. ej. `web` para modelos que superan lo que un
+  /// navegador gestiona con holgura).
+  final Set<String> excludedPlatforms;
+
+  const CatalogEntry({
+    required this.id,
+    required this.displayName,
+    required this.sizeMb,
+    required this.minRamMb,
+    required this.url,
+    this.sha256,
+    required this.template,
+    required this.quality,
+    this.excludedPlatforms = const {},
+  });
+
+  factory CatalogEntry.fromJson(Map<String, dynamic> j) => CatalogEntry(
+        id: j['id'] as String,
+        displayName: j['displayName'] as String,
+        sizeMb: (j['sizeMb'] as num).toInt(),
+        minRamMb: (j['minRamMb'] as num).toInt(),
+        url: j['url'] as String,
+        sha256: j['sha256'] as String?,
+        template:
+            ChatTemplate.values.byName(j['template'] as String? ?? 'chatml'),
+        quality: (j['quality'] as num?)?.toInt() ?? 0,
+        excludedPlatforms: {
+          ...((j['excludedPlatforms'] as List?) ?? const []).cast<String>()
+        },
+      );
+}
+
+/// Perfil del dispositivo usado para recomendar.
+class DeviceProfile {
+  /// `android`, `ios`, `web`, `macos`, `windows`, `linux`.
+  final String platform;
+
+  /// RAM total en MB; `null` si la plataforma no permite leerla.
+  final int? totalRamMb;
+
+  const DeviceProfile({required this.platform, this.totalRamMb});
+
+  /// RAM supuesta cuando no se puede medir: conservadora (gama media móvil).
+  static const int assumedRamMb = 4096;
+
+  int get effectiveRamMb => totalRamMb ?? assumedRamMb;
+}
+
+class ModelCatalog {
+  /// Versión del catálogo; un manifiesto remoto solo sustituye al local si es
+  /// más nuevo.
+  final int version;
+  final List<CatalogEntry> entries;
+
+  const ModelCatalog({required this.version, required this.entries});
+
+  factory ModelCatalog.fromJson(Map<String, dynamic> j) => ModelCatalog(
+        version: (j['version'] as num).toInt(),
+        entries: [
+          for (final e in (j['models'] as List))
+            CatalogEntry.fromJson(e as Map<String, dynamic>),
+        ],
+      );
+
+  bool newerThan(ModelCatalog other) => version > other.version;
+
+  /// Recomienda el modelo de **mayor calidad** que el dispositivo soporta con
+  /// holgura (`minRamMb`). Si ninguno cabe, devuelve el más pequeño compatible
+  /// (mejor un modelo modesto que ninguno). `null` solo si no hay entradas para
+  /// la plataforma.
+  CatalogEntry? recommend(DeviceProfile device) {
+    final candidates = entries
+        .where((e) => !e.excludedPlatforms.contains(device.platform))
+        .toList();
+    if (candidates.isEmpty) return null;
+    final ram = device.effectiveRamMb;
+    final fitting = candidates.where((e) => e.minRamMb <= ram).toList()
+      ..sort((a, b) => a.quality.compareTo(b.quality));
+    if (fitting.isNotEmpty) return fitting.last;
+    candidates.sort((a, b) => a.sizeMb.compareTo(b.sizeMb));
+    return candidates.first;
+  }
+
+  /// Modelos compatibles con la plataforma, de mejor a peor (para la UI).
+  List<CatalogEntry> forPlatform(String platform) =>
+      entries.where((e) => !e.excludedPlatforms.contains(platform)).toList()
+        ..sort((a, b) => b.quality.compareTo(a.quality));
+
+  static const _web = {'web'};
+
+  /// Catálogo empaquetado con la app (funciona sin red).
+  ///
+  /// Varias familias (Qwen, Llama, Gemma, Phi, Mistral), Q4_K_M. URLs, tamaños
+  /// y SHA-256 verificados contra Hugging Face (cabeceras `x-linked-size` /
+  /// `x-linked-etag`) el 2026-11-29. `minRamMb` deja margen para el KV cache,
+  /// el sistema y la propia app. En web se excluyen los modelos de más de
+  /// ~2 GB: en WASM son frágiles por memoria.
+  ///
+  /// Gemma 3 no está: el llama.cpp que trae `fllama` 0.0.1 no conoce la
+  /// arquitectura `gemma3` (wllama sí). Añadirlo cuando se actualice el motor
+  /// nativo.
+  static const bundled = ModelCatalog(version: 1, entries: [
+    CatalogEntry(
+      id: 'qwen2.5-0.5b-instruct-q4_k_m',
+      displayName: 'Qwen2.5 0.5B Instruct',
+      sizeMb: 468,
+      minRamMb: 2048,
+      template: ChatTemplate.chatml,
+      quality: 10,
+      url:
+          'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/'
+          'qwen2.5-0.5b-instruct-q4_k_m.gguf',
+      sha256:
+          '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db',
+    ),
+    CatalogEntry(
+      id: 'llama-3.2-1b-instruct-q4_k_m',
+      displayName: 'Llama 3.2 1B Instruct',
+      sizeMb: 770,
+      minRamMb: 3072,
+      template: ChatTemplate.llama3,
+      quality: 20,
+      url: 'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/'
+          'resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',
+      sha256:
+          '6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83',
+    ),
+    CatalogEntry(
+      id: 'qwen2.5-1.5b-instruct-q4_k_m',
+      displayName: 'Qwen2.5 1.5B Instruct',
+      sizeMb: 1065,
+      minRamMb: 4096,
+      template: ChatTemplate.chatml,
+      quality: 30,
+      url:
+          'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/'
+          'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+      sha256:
+          '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e',
+    ),
+    CatalogEntry(
+      id: 'gemma-2-2b-it-q4_k_m',
+      displayName: 'Gemma 2 2B Instruct',
+      sizeMb: 1629,
+      minRamMb: 6144,
+      template: ChatTemplate.gemma,
+      quality: 35,
+      url: 'https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/'
+          'gemma-2-2b-it-Q4_K_M.gguf',
+      sha256:
+          'e0aee85060f168f0f2d8473d7ea41ce2f3230c1bc1374847505ea599288a7787',
+    ),
+    CatalogEntry(
+      id: 'llama-3.2-3b-instruct-q4_k_m',
+      displayName: 'Llama 3.2 3B Instruct',
+      sizeMb: 1925,
+      minRamMb: 6144,
+      template: ChatTemplate.llama3,
+      quality: 40,
+      url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/'
+          'resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',
+      sha256:
+          '6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff',
+    ),
+    CatalogEntry(
+      id: 'qwen2.5-3b-instruct-q4_k_m',
+      displayName: 'Qwen2.5 3B Instruct',
+      sizeMb: 2007,
+      minRamMb: 6144,
+      template: ChatTemplate.chatml,
+      quality: 42,
+      excludedPlatforms: _web,
+      url: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/'
+          'qwen2.5-3b-instruct-q4_k_m.gguf',
+      sha256:
+          '626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d',
+    ),
+    CatalogEntry(
+      id: 'phi-3.5-mini-instruct-q4_k_m',
+      displayName: 'Phi-3.5 Mini Instruct',
+      sizeMb: 2282,
+      minRamMb: 8192,
+      template: ChatTemplate.phi3,
+      quality: 45,
+      excludedPlatforms: _web,
+      url: 'https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/'
+          'resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf',
+      sha256:
+          'e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5',
+    ),
+    CatalogEntry(
+      id: 'mistral-7b-instruct-v0.3-q4_k_m',
+      displayName: 'Mistral 7B Instruct v0.3',
+      sizeMb: 4170,
+      minRamMb: 12288,
+      template: ChatTemplate.mistral,
+      quality: 55,
+      excludedPlatforms: _web,
+      url: 'https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF/'
+          'resolve/main/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf',
+      sha256:
+          '1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6',
+    ),
+    CatalogEntry(
+      id: 'llama-3.1-8b-instruct-q4_k_m',
+      displayName: 'Llama 3.1 8B Instruct',
+      sizeMb: 4692,
+      minRamMb: 12288,
+      template: ChatTemplate.llama3,
+      quality: 62,
+      excludedPlatforms: _web,
+      url: 'https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/'
+          'resolve/main/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf',
+      sha256:
+          '7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c',
+    ),
+    CatalogEntry(
+      id: 'qwen2.5-7b-instruct-q4_k_m',
+      displayName: 'Qwen2.5 7B Instruct',
+      sizeMb: 4466,
+      minRamMb: 12288,
+      template: ChatTemplate.chatml,
+      quality: 65,
+      excludedPlatforms: _web,
+      url: 'https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/'
+          'resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf',
+      sha256:
+          '65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423',
+    ),
+  ]);
+}

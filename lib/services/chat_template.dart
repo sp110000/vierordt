@@ -1,0 +1,239 @@
+// lib/services/chat_template.dart
+//
+// Plantillas de chat por familia de modelo, detección automática y lectura de
+// la plantilla incrustada en la cabecera de un GGUF. Lógica pura (sin Flutter
+// ni E/S), probada en `test/chat_template_test.dart`.
+//
+// Por qué: cada familia de modelos espera su propio formato de turnos. Con el
+// formato equivocado el modelo no distingue dónde termina su turno y divaga o
+// simula al usuario. Antes Vierordt asumía ChatML (Qwen) para todo.
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+/// Familias de plantilla soportadas.
+enum ChatTemplate {
+  /// Qwen, Phi-4, SmolLM, Hermes, Yi y muchos *fine-tunes*.
+  chatml,
+
+  /// Llama 3 / 3.1 / 3.2 / 3.3.
+  llama3,
+
+  /// Gemma 1/2/3 (sin rol de sistema: se antepone al primer turno de usuario).
+  gemma,
+
+  /// Phi-3 / Phi-3.5.
+  phi3,
+
+  /// Mistral / Mixtral (`[INST]`); sin rol de sistema propio.
+  mistral,
+}
+
+/// Unión de los fines de turno de todas las plantillas. Los motores la usan
+/// como `stop`: una secuencia que el modelo cargado no emite no tiene coste, y
+/// así no hay que reconfigurar el motor al cambiar de modelo.
+const List<String> allStopSequences = [
+  '<|im_end|>',
+  '<|im_start|>',
+  '<|endoftext|>',
+  '<|eot_id|>',
+  '<|end_of_text|>',
+  '<end_of_turn>',
+  '<|end|>',
+  '<|user|>',
+  '</s>',
+  '[INST]',
+];
+
+/// Un turno ya resuelto (rol `system` | `user` | `assistant`).
+class TemplateTurn {
+  final String role;
+  final String content;
+  const TemplateTurn(this.role, this.content);
+}
+
+/// Formatea [turns] (el primero puede ser `system`) y deja abierto el turno
+/// del asistente. No añade BOS (`<s>`, `<|begin_of_text|>`): llama.cpp lo
+/// inserta al tokenizar según los metadatos del modelo, y duplicarlo degrada
+/// la respuesta.
+String formatChat(ChatTemplate t, List<TemplateTurn> turns) {
+  final b = StringBuffer();
+  switch (t) {
+    case ChatTemplate.chatml:
+      for (final x in turns) {
+        b.write('<|im_start|>${x.role}\n${x.content}<|im_end|>\n');
+      }
+      b.write('<|im_start|>assistant\n');
+    case ChatTemplate.llama3:
+      for (final x in turns) {
+        b.write('<|start_header_id|>${x.role}<|end_header_id|>\n\n'
+            '${x.content}<|eot_id|>');
+      }
+      b.write('<|start_header_id|>assistant<|end_header_id|>\n\n');
+    case ChatTemplate.phi3:
+      for (final x in turns) {
+        b.write('<|${x.role}|>\n${x.content}<|end|>\n');
+      }
+      b.write('<|assistant|>\n');
+    case ChatTemplate.gemma:
+      for (final x in _foldSystem(turns)) {
+        final role = x.role == 'assistant' ? 'model' : 'user';
+        b.write('<start_of_turn>$role\n${x.content}<end_of_turn>\n');
+      }
+      b.write('<start_of_turn>model\n');
+    case ChatTemplate.mistral:
+      for (final x in _foldSystem(turns)) {
+        if (x.role == 'assistant') {
+          b.write(' ${x.content}</s>');
+        } else {
+          b.write('[INST] ${x.content} [/INST]');
+        }
+      }
+  }
+  return b.toString();
+}
+
+/// Para plantillas sin rol de sistema: lo antepone al primer turno de usuario.
+List<TemplateTurn> _foldSystem(List<TemplateTurn> turns) {
+  if (turns.isEmpty || turns.first.role != 'system') return turns;
+  final sys = turns.first.content;
+  final rest = turns.sublist(1);
+  final i = rest.indexWhere((x) => x.role == 'user');
+  if (i < 0) return [TemplateTurn('user', sys), ...rest];
+  return [
+    ...rest.sublist(0, i),
+    TemplateTurn('user', '$sys\n\n${rest[i].content}'),
+    ...rest.sublist(i + 1),
+  ];
+}
+
+/// Deduce la familia desde la plantilla Jinja incrustada en el GGUF
+/// (`tokenizer.chat_template`). `null` si no se reconoce.
+ChatTemplate? detectFromJinja(String? jinja) {
+  if (jinja == null || jinja.isEmpty) return null;
+  if (jinja.contains('<|start_header_id|>')) return ChatTemplate.llama3;
+  if (jinja.contains('<start_of_turn>')) return ChatTemplate.gemma;
+  if (jinja.contains('<|im_start|>')) return ChatTemplate.chatml;
+  if (jinja.contains('<|assistant|>') && jinja.contains('<|end|>')) {
+    return ChatTemplate.phi3;
+  }
+  if (jinja.contains('[INST]')) return ChatTemplate.mistral;
+  return null;
+}
+
+/// Deduce la familia desde el nombre del modelo o del fichero. `null` si no
+/// se reconoce.
+ChatTemplate? detectFromName(String? name) {
+  if (name == null) return null;
+  final n = name.toLowerCase().replaceAll(RegExp(r'[\s_.]'), '-');
+  if (RegExp(r'llama-?3').hasMatch(n)) return ChatTemplate.llama3;
+  if (n.contains('gemma')) return ChatTemplate.gemma;
+  if (RegExp(r'phi-?3').hasMatch(n)) return ChatTemplate.phi3;
+  if (n.contains('mistral') || n.contains('mixtral')) {
+    return ChatTemplate.mistral;
+  }
+  if (n.contains('qwen') ||
+      RegExp(r'phi-?4').hasMatch(n) ||
+      n.contains('smollm') ||
+      n.contains('hermes')) {
+    return ChatTemplate.chatml;
+  }
+  return null;
+}
+
+/// Resolución completa: plantilla del GGUF → nombre → ChatML por defecto.
+ChatTemplate resolveTemplate({String? jinja, String? name}) =>
+    detectFromJinja(jinja) ?? detectFromName(name) ?? ChatTemplate.chatml;
+
+/// Lee `tokenizer.chat_template` de los **primeros bytes** de un GGUF (v2/v3).
+///
+/// Recorre los metadatos clave-valor saltando los arrays (vocabulario,
+/// *merges*). Devuelve `null` si los bytes no son un GGUF, si la clave no
+/// existe o si [header] se corta antes de llegar a ella (basta con leer los
+/// primeros ~32 MB del fichero).
+String? readGgufChatTemplate(Uint8List header) {
+  final r = _Reader(header);
+  try {
+    if (r.u32() != 0x46554747) return null; // 'GGUF' little-endian
+    final version = r.u32();
+    if (version < 2) return null;
+    r.u64(); // tensor_count
+    final kvCount = r.u64();
+    for (var i = 0; i < kvCount; i++) {
+      final key = r.str();
+      final type = r.u32();
+      if (key == 'tokenizer.chat_template' && type == 8) return r.str();
+      r.skipValue(type);
+    }
+  } on RangeError {
+    return null; // cabecera truncada
+  }
+  return null;
+}
+
+class _Reader {
+  final ByteData _d;
+  int _o = 0;
+  _Reader(Uint8List b) : _d = ByteData.sublistView(b);
+
+  int u32() {
+    final v = _d.getUint32(_o, Endian.little);
+    _o += 4;
+    return v;
+  }
+
+  int u64() {
+    final lo = _d.getUint32(_o, Endian.little);
+    final hi = _d.getUint32(_o + 4, Endian.little);
+    _o += 8;
+    return hi * 0x100000000 + lo;
+  }
+
+  String str() {
+    final n = u64();
+    if (_o + n > _d.lengthInBytes) throw RangeError('cabecera truncada');
+    final s = utf8.decode(Uint8List.sublistView(_d, _o, _o + n),
+        allowMalformed: true);
+    _o += n;
+    return s;
+  }
+
+  static const _fixed = {
+    0: 1,
+    1: 1,
+    2: 2,
+    3: 2,
+    4: 4,
+    5: 4,
+    6: 4,
+    7: 1,
+    10: 8,
+    11: 8,
+    12: 8
+  };
+
+  void skipValue(int type) {
+    final size = _fixed[type];
+    if (size != null) {
+      _o += size;
+    } else if (type == 8) {
+      // No `_o += u64()`: Dart leería `_o` ANTES de que u64() lo avance.
+      final n = u64();
+      _o += n;
+    } else if (type == 9) {
+      final itemType = u32();
+      final count = u64();
+      final itemSize = _fixed[itemType];
+      if (itemSize != null) {
+        _o += itemSize * count;
+      } else {
+        for (var i = 0; i < count; i++) {
+          skipValue(itemType);
+        }
+      }
+    } else {
+      throw RangeError('tipo GGUF desconocido: $type');
+    }
+    if (_o > _d.lengthInBytes) throw RangeError('cabecera truncada');
+  }
+}

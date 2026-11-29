@@ -9,6 +9,9 @@
 // `engine_factory.dart`). En web se usa `WebLlamaEngine` en su lugar, que no
 // arrastra el binding nativo.
 
+import 'dart:io';
+
+import '../chat_template.dart';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
@@ -29,15 +32,11 @@ class FllamaEngine implements InferenceEngine {
   /// respuesta normal.
   static const int _maxResponseTokens = 512;
 
-  /// Secuencias de fin de turno de **Qwen2.5 (ChatML)**: `<|im_end|>` cierra el
-  /// turno del asistente; `<|endoftext|>` es el EOS del modelo; `<|im_start|>`
-  /// se añade por seguridad para cortar si el modelo intenta abrir un turno
-  /// nuevo (p. ej. simular al usuario) en vez de terminar.
-  static const List<String> _stopSequences = [
-    '<|im_end|>',
-    '<|endoftext|>',
-    '<|im_start|>',
-  ];
+  /// Fines de turno de **todas** las plantillas soportadas (ChatML, Llama 3,
+  /// Gemma, Phi-3, Mistral): el motor no depende de la familia del modelo
+  /// cargado. Incluye los marcadores de apertura de turno para cortar si el
+  /// modelo intenta simular al usuario en vez de terminar.
+  static const List<String> _stopSequences = allStopSequences;
 
   /// Temperatura baja para respuestas **factuales**: el default (0.8)
   /// producía texto con invenciones/divagaciones. 0.3 enfoca la generación.
@@ -104,6 +103,27 @@ class FllamaEngine implements InferenceEngine {
     throw UnsupportedError(
         'FllamaEngine carga modelos desde disco (ruta), no desde bytes en memoria.');
   }
+
+  /// Lee la plantilla Jinja de la cabecera del GGUF. Los metadatos van al
+  /// principio del fichero; 32 MB cubren vocabularios y *merges* grandes
+  /// (p. ej. Llama 3, 128k tokens).
+  @override
+  Future<String?> readChatTemplate(String path) async {
+    RandomAccessFile? raf;
+    try {
+      raf = await File(path).open();
+      final len = await raf.length();
+      final bytes = await raf.read(len < _headerBytes ? len : _headerBytes);
+      return readGgufChatTemplate(bytes);
+    } catch (e) {
+      _log.warning('No se pudo leer la plantilla del GGUF: $e');
+      return null;
+    } finally {
+      await raf?.close();
+    }
+  }
+
+  static const int _headerBytes = 32 * 1024 * 1024;
 
   @override
   Future<void> releaseContext(double contextId) async {

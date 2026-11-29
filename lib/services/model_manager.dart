@@ -1,5 +1,8 @@
 // lib/services/model_manager.dart
 
+import 'chat_template.dart';
+import 'catalog/model_catalog.dart';
+import 'platform/device_info.dart';
 import 'dart:async';
 import 'package:logging/logging.dart';
 // `foundation` ya reexporta `Uint8List` (de `dart:typed_data`), así que no hace
@@ -64,13 +67,18 @@ class ModelConfig {
     this.isRequired = false,
   });
 
-  ModelConfig copyWith({String? url, String? sha256}) => ModelConfig(
+  ModelConfig copyWith(
+          {String? url,
+          String? sha256,
+          String? displayName,
+          int? estimatedSizeMb}) =>
+      ModelConfig(
         id: id,
         fileName: fileName,
         url: url ?? this.url,
         sha256: sha256 ?? this.sha256,
-        displayName: displayName,
-        estimatedSizeMb: estimatedSizeMb,
+        displayName: displayName ?? this.displayName,
+        estimatedSizeMb: estimatedSizeMb ?? this.estimatedSizeMb,
         isRequired: isRequired,
       );
 }
@@ -213,6 +221,56 @@ class ModelManager extends ChangeNotifier {
   String? getError(ModelId id) => _errorMessages[id];
   bool isModelReady(ModelId id) => getState(id) == ModelState.ready;
 
+  /// Plantilla de chat del modelo cargado. Se resuelve al cargar: plantilla
+  /// Jinja del GGUF → nombre del modelo → ChatML ([resolveTemplate]).
+  ChatTemplate activeTemplate = ChatTemplate.chatml;
+
+  Future<void> _detectTemplate(String path, String name) async {
+    String? jinja;
+    try {
+      jinja = await _engine.readChatTemplate(path);
+    } catch (e) {
+      _log.warning('No se pudo leer la plantilla de chat: $e');
+    }
+    activeTemplate = resolveTemplate(jinja: jinja, name: name);
+    _log.info('[MODEL] plantilla=${activeTemplate.name} '
+        '(origen=${detectFromJinja(jinja) != null ? "gguf" : detectFromName(name) != null ? "nombre" : "por-defecto"})');
+  }
+
+  /// Modelo del catálogo recomendado para este dispositivo (null hasta
+  /// `initialize`).
+  CatalogEntry? recommendedModel;
+  DeviceProfile? deviceProfile;
+
+  /// Elige el modelo por defecto según el dispositivo ([ModelCatalog]).
+  ///
+  /// Solo actúa si aún **no** hay modelo general descargado: nunca sustituye un
+  /// modelo que el usuario ya tiene. El fichero sigue llamándose
+  /// `general.gguf` para no romper instalaciones existentes.
+  Future<void> _applyCatalogRecommendation() async {
+    try {
+      deviceProfile = await readDeviceProfile();
+      recommendedModel = ModelCatalog.bundled.recommend(deviceProfile!);
+    } catch (e) {
+      _log.warning('No se pudo leer el perfil del dispositivo: $e');
+      return;
+    }
+    final rec = recommendedModel;
+    _log.info('[MODEL] dispositivo=${deviceProfile!.platform} '
+        'ramMb=${deviceProfile!.totalRamMb ?? "?"} recomendado=${rec?.id}');
+    if (rec == null || getState(ModelId.general) != ModelState.notDownloaded) {
+      return;
+    }
+    models[ModelId.general] = models[ModelId.general]!.copyWith(
+      url: rec.url,
+      sha256: rec.sha256,
+      displayName: rec.displayName,
+      // Suelo bajo a propósito (ver `isDownloaded`): descarta descargas
+      // truncadas sin rechazar otra cuantización del mismo modelo.
+      estimatedSizeMb: (rec.sizeMb * 0.55).round(),
+    );
+  }
+
   // TAREA 4j: Inicialización
   Future<void> initialize() async {
     _log.info('Inicializando...');
@@ -222,6 +280,7 @@ class ModelManager extends ChangeNotifier {
     }
 
     await _scanForExistingModels();
+    await _applyCatalogRecommendation();
 
     // Lógica de inicialización del modelo general refactorizada para mayor robustez.
     const generalModelId = ModelId.general;
@@ -424,6 +483,7 @@ class ModelManager extends ChangeNotifier {
       }
 
       _contexts[id] = contextId;
+      await _detectTemplate(path, models[id]!.displayName);
       _setState(id, ModelState.ready);
       _log.info('[MODEL] ${id.name} listo en ${sw.elapsedMilliseconds}ms');
     } catch (e, stackTrace) {
@@ -520,6 +580,7 @@ class ModelManager extends ChangeNotifier {
     }
     _contexts[id] = contextId;
     _activeModel = stored;
+    await _detectTemplate(stored.locator, stored.name);
     markUsed(id);
     _setState(id, ModelState.ready);
     logMemory('tras-cargar-contexto');

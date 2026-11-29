@@ -21,6 +21,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `AppState`) se descartaba en `LLMEngine.chat`. Ahora `PromptBuilder` lo incluye
   como turnos ChatML previos, recortado a un presupuesto de caracteres y sin
   duplicar el mensaje actual. 6 tests nuevos (`test/prompt_builder_test.dart`).
+- **Cualquier familia de modelos, no solo ChatML** (`lib/services/chat_template.dart`):
+  plantillas ChatML (Qwen, Phi-4, SmolLM…), Llama 3, Gemma, Phi-3 y Mistral.
+  La plantilla se **detecta al cargar** el modelo: primero la plantilla Jinja
+  incrustada en el GGUF (lector de cabecera propio en nativo, probado con
+  cabeceras reales de Qwen 2.5, Llama 3.2 y Gemma 2; `getChatTemplate()` de
+  wllama en web), luego el nombre del modelo y, por último, ChatML. Los motores
+  cortan con la unión de fines de turno de todas las familias.
+- **Catálogo de modelos con recomendación por dispositivo**
+  (`lib/services/catalog/model_catalog.dart`): 10 modelos de 5 familias
+  (0,5B → 8B) con URL, tamaño y SHA-256 verificados contra Hugging Face. Se
+  elige el de mayor calidad que cabe en la RAM del dispositivo (Android/Linux:
+  `/proc/meminfo`; web: `navigator.deviceMemory`; iOS/macOS/Windows: se asume
+  4 GB hasta tener canal nativo). Solo actúa si aún no hay modelo descargado.
+  Preparado para actualizarse desde un manifiesto JSON versionado
+  (`ModelCatalog.fromJson`/`newerThan`); la descarga del manifiesto aún no
+  está conectada. Gemma 3 queda fuera: el llama.cpp de `fllama` 0.0.1 no
+  conoce la arquitectura `gemma3`.
 
 ### Transición a dropGGUF
 

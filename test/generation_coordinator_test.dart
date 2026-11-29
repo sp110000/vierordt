@@ -15,6 +15,9 @@ import 'package:vierordt/services/token_bus.dart';
 /// implementación por defecto.
 mixin _NoLifecycleEngine implements InferenceEngine {
   @override
+  Future<String?> readChatTemplate(String path) async => null;
+
+  @override
   Future<double?> loadContext(String path,
           {required int nCtx,
           required int nThreads,

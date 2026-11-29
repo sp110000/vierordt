@@ -1,0 +1,66 @@
+import 'package:test/test.dart';
+import 'package:vierordt/services/catalog/model_catalog.dart';
+import 'package:vierordt/services/chat_template.dart';
+import 'package:vierordt/services/platform/device_info_io.dart'
+    show parseMemTotalMb;
+
+void main() {
+  const cat = ModelCatalog.bundled;
+
+  String? rec(String platform, int? ram) =>
+      cat.recommend(DeviceProfile(platform: platform, totalRamMb: ram))?.id;
+
+  test('elige el de mayor calidad que cabe en la RAM', () {
+    expect(rec('android', 3000), 'qwen2.5-0.5b-instruct-q4_k_m');
+    expect(rec('android', 3072), 'llama-3.2-1b-instruct-q4_k_m');
+    expect(rec('android', 6000), 'qwen2.5-1.5b-instruct-q4_k_m');
+    expect(rec('android', 6144), 'qwen2.5-3b-instruct-q4_k_m');
+    expect(rec('windows', 16000), 'qwen2.5-7b-instruct-q4_k_m');
+  });
+
+  test('RAM desconocida asume gama media (4 GB)', () {
+    expect(rec('ios', null), 'qwen2.5-1.5b-instruct-q4_k_m');
+  });
+
+  test('con poca RAM devuelve el más pequeño en vez de ninguno', () {
+    expect(rec('android', 1024), 'qwen2.5-0.5b-instruct-q4_k_m');
+  });
+
+  test('en web excluye los modelos de más de ~2 GB', () {
+    expect(rec('web', 16000), 'llama-3.2-3b-instruct-q4_k_m');
+    expect(cat.forPlatform('web').every((e) => e.sizeMb < 2000), isTrue);
+  });
+
+  test('el catálogo cubre varias familias, todas con checksum', () {
+    expect(cat.entries.map((e) => e.template).toSet(),
+        containsAll(ChatTemplate.values));
+    for (final e in cat.entries) {
+      expect(e.sha256, matches(RegExp(r'^[0-9a-f]{64}$')), reason: e.id);
+      expect(resolveTemplate(name: e.displayName), e.template, reason: e.id);
+    }
+  });
+
+  test('fromJson y versión para actualización remota', () {
+    final remote = ModelCatalog.fromJson({
+      'version': 2,
+      'models': [
+        {
+          'id': 'nuevo',
+          'displayName': 'Nuevo',
+          'sizeMb': 900,
+          'minRamMb': 2048,
+          'url': 'https://example.invalid/m.gguf',
+          'excludedPlatforms': ['web'],
+        }
+      ],
+    });
+    expect(remote.newerThan(cat), isTrue);
+    expect(remote.entries.single.template, ChatTemplate.chatml);
+    expect(remote.recommend(const DeviceProfile(platform: 'web')), isNull);
+  });
+
+  test('parseMemTotalMb lee /proc/meminfo', () {
+    expect(parseMemTotalMb('MemTotal:        3874816 kB\nMemFree: 1 kB'), 3784);
+    expect(parseMemTotalMb('basura'), isNull);
+  });
+}

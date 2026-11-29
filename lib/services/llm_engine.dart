@@ -85,11 +85,9 @@ class LLMEngine {
       // Marcar como usado para el auto-unload
       manager.markUsed(effectiveId);
 
-      // Plantilla de chat **ChatML de Qwen2.5**: cada turno se abre con
-      // `<|im_start|>{rol}` y se cierra con `<|im_end|>`. (Qwen NO usa `<|end|>`
-      // de Phi-3 ni `</s>` de TinyLlama; con la plantilla incorrecta el modelo
-      // no distingue los límites de turno y divaga.) El turno del asistente se
-      // deja abierto para que el modelo continúe la generación.
+      // Plantilla de chat **de la familia del modelo cargado** (ChatML, Llama 3,
+      // Gemma, Phi-3, Mistral), detectada al cargarlo: con la plantilla
+      // incorrecta el modelo no distingue los límites de turno y divaga.
       // Memoria conversacional (T5): el historial reciente entra como turnos
       // previos, recortado por presupuesto en [PromptBuilder].
       final prompt = _promptBuilder.build(
@@ -100,6 +98,7 @@ class LLMEngine {
         ],
         userMessage: fullMessage,
         currentUserMessage: userMessage,
+        template: manager.activeTemplate,
       );
 
       _log.info('[PIPE] LLM: motor NATIVO ${effectiveId.name}, '
@@ -113,6 +112,7 @@ class LLMEngine {
         'estTokens': estimarTokens(prompt),
         'ragChunks': ragContext.length,
         'historyTurns': history.length,
+        'plantilla': manager.activeTemplate.name,
       });
 
       return manager.generateStream(

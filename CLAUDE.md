@@ -112,6 +112,8 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Pendiente y crítico: T4** — fuga de referencias locales JNI en `fllama` que **aborta el proceso** hacia el token ~128 con el streaming activo. Parche listo y **no aplicado** en `third_party/fllama/`: exige vendorizar el plugin y recompilar el nativo.
 - **T5 resuelto:** memoria conversacional. `PromptBuilder` (`lib/services/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `test/prompt_builder_test.dart`.
 - Identidad: el prompt de sistema (`LLMEngine.systemPrompt`) presenta al asistente como **Vierordt**.
+- **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `lib/services/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.
+- **Catálogo:** `ModelCatalog.bundled` (`lib/services/catalog/model_catalog.dart`). Toda entrada nueva lleva URL, tamaño y SHA-256 verificados y una arquitectura que el llama.cpp de **ambos** motores soporte (hoy `fllama` 0.0.1 no tiene `gemma3`).
 - Fuente de verdad del estado: `CHANGELOG.md` y la tabla en `docs/09-known-issues.md`.
 
 ### Estado de la transición (fase dropGGUF → Vierordt IA general)

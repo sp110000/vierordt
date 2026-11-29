@@ -4,6 +4,8 @@
 // historial de la conversación y el mensaje actual. Lógica pura (sin Flutter ni
 // motor), probada en `test/prompt_builder_test.dart`.
 
+import 'chat_template.dart';
+
 /// Un turno de la conversación ya formateable.
 class ChatTurn {
   final String role; // 'user' | 'assistant'
@@ -11,8 +13,8 @@ class ChatTurn {
   const ChatTurn(this.role, this.content);
 }
 
-/// Ensambla el prompt ChatML (`<|im_start|>rol … <|im_end|>`) con **memoria
-/// conversacional** acotada.
+/// Ensambla el prompt en la plantilla de la familia del modelo
+/// ([ChatTemplate]; ChatML por defecto) con **memoria conversacional** acotada.
 ///
 /// El historial se recorta por presupuesto de caracteres empezando por los
 /// turnos **más antiguos**, para que el prompt quepa en el contexto del modelo
@@ -71,14 +73,13 @@ class PromptBuilder {
     required List<ChatTurn> history,
     required String userMessage,
     String? currentUserMessage,
+    ChatTemplate template = ChatTemplate.chatml,
   }) {
-    final b = StringBuffer('<|im_start|>system\n$systemPrompt<|im_end|>\n');
-    for (final t in selectHistory(history, currentUserMessage ?? userMessage)) {
-      final role = t.role == 'assistant' ? 'assistant' : 'user';
-      b.write('<|im_start|>$role\n${t.content}<|im_end|>\n');
-    }
-    b.write('<|im_start|>user\n$userMessage<|im_end|>\n');
-    b.write('<|im_start|>assistant\n');
-    return b.toString();
+    return formatChat(template, [
+      TemplateTurn('system', systemPrompt),
+      for (final t in selectHistory(history, currentUserMessage ?? userMessage))
+        TemplateTurn(t.role == 'assistant' ? 'assistant' : 'user', t.content),
+      TemplateTurn('user', userMessage),
+    ]);
   }
 }
