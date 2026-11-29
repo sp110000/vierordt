@@ -27,7 +27,7 @@
 | **T1** | ✅ Corregido y **verificado por ejecución** (suscripción por generación al `EventChannel` → cero tokens permanentes; `TokenBus` único + 8 tests, incluida la reproducción del fallo) | (esta rama) |
 | **T2** | ✅ Corregido y **verificado por ejecución** (la reserva del contexto sigue a la llamada nativa, no al cierre del stream) | (esta rama) |
 | **T3** | ✅ Corregido y **verificado por ejecución** (presupuestos separados de prefill e inactividad; mensajes de error veraces) | (esta rama) |
-| **T4** | ⏳ **Documentado, parche listo, NO aplicado** (fuga de referencias locales JNI en `fllama`; ver `third_party/fllama/0001-jni-local-ref-overflow.patch`) | — |
+| **T4** | 🟡 **Parche aplicado, sin verificar en dispositivo** (fllama vendorizado en `third_party/fllama/src`; ver `third_party/fllama/README.md`) | (esta rama) |
 | F9 | ✅ **Cerrado**: el motor nativo **sí** emite token a token (`jni.cpp:409-414`); el fallo estaba en el enrutado en Dart (T1) | (esta rama) |
 | F22 | ✅ Corregido y **verificado por ejecución** (`build_runner`; `flutter analyze` → **No issues found!**, 0 issues incluidos los `*.g.dart`) | (esta rama) |
 | BD doble | ✅ Corregido (`DatabaseService.initialize()` idempotente: evitaba abrir dos `AppDatabase` sobre el mismo fichero con PHI) | (esta rama) |
@@ -56,7 +56,8 @@
 
 | ID | Problema | Categoría | Prioridad | Confianza |
 |----|----------|-----------|-----------|:---:|
-| T4 | Fuga de referencias locales JNI en `fllama` con streaming → **abort del proceso** hacia el token ~128 | Confirmado por lectura (nativo) | 🔴 Crítica | 9/10 |
+| T4 | Fuga de referencias locales JNI en `fllama` con streaming → **abort del proceso** hacia el token ~128 | 🟡 **Parche aplicado** (fllama vendorizado en `third_party/fllama/src`, compila con clang); **falta verificar en dispositivo Android** | 🔴 Crítica | 9/10 |
+| D1 | **Sin inferencia en escritorio**: `fllama` 0.0.1 solo declara Android e iOS; en macOS/Windows/Linux la app compila pero `Fllama.instance()` no tiene implementación nativa | Confirmado por lectura (`third_party/fllama/src/pubspec.yaml`) | 🔴 Crítica | 10/10 |
 | T1 | Suscripción por generación al `EventChannel` → cero tokens de forma permanente | ✅ Resuelto y **reproducido** (`test/token_bus_test.dart`) | 🔴 Crítica | 10/10 |
 | T2 | El watchdog declaraba libre un contexto con inferencia nativa viva | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
 | T3 | Watchdog único: confunde prefill lento con cuelgue y miente en el mensaje | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |

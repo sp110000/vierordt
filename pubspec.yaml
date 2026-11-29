@@ -21,7 +21,10 @@ dependencies:
   unorm_dart: ^0.3.0 # Normalización Unicode NFKC para el tokenizer SentencePiece
   # Motor IA nativo (llama.cpp / GGUF)
   flutter_markdown: ^0.7.3
-  fllama: ^0.0.1
+  # VENDORIZADO con el parche T4 (fuga de referencias locales JNI que abortaba
+  # el proceso hacia el token ~128 en Android). Ver third_party/fllama/README.md.
+  fllama:
+    path: third_party/fllama/src
   onnxruntime: ^1.4.1
 
   # Base de datos local

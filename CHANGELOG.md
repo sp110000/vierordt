@@ -38,6 +38,15 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   (`ModelCatalog.fromJson`/`newerThan`); la descarga del manifiesto aún no
   está conectada. Gemma 3 queda fuera: el llama.cpp de `fllama` 0.0.1 no
   conoce la arquitectura `gemma3`.
+- **Elegir modelo desde la app:** sección «Catálogo de modelos» en la pantalla
+  de modelos (recomendado marcado, instalar cualquiera) y búsqueda de un
+  manifiesto más nuevo bajo demanda (`catalog/models.json`; URL vacía por
+  defecto hasta decidir dónde se publica).
+- **T4 — parche aplicado:** `fllama` vendorizado en `third_party/fllama/src`
+  con `PushLocalFrame`/`PopLocalFrame` por token en `jni.cpp`. Compila con
+  clang; **pendiente de verificar en un dispositivo Android**.
+- **D1 documentado:** no hay inferencia nativa en escritorio (fllama solo
+  declara Android e iOS).
 
 ### Transición a dropGGUF
 

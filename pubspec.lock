@@ -284,10 +284,9 @@ packages:
   fllama:
     dependency: "direct main"
     description:
-      name: fllama
-      sha256: a58f9163013f7d0956a0685ddc1ea97cc3f2790939320eed969533fc9031de3b
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/fllama/src"
+      relative: true
+    source: path
     version: "0.0.1"
   flutter:
     dependency: "direct main"
