@@ -1,0 +1,72 @@
+// Prueba de extremo a extremo con un GGUF real. Requiere:
+//   VIERORDT_LLM_LIB=/ruta/libvierordt_llm.so
+//   VIERORDT_TEST_MODEL=/ruta/modelo.gguf   (p. ej. Qwen2.5 0.5B Instruct)
+// Sin esas variables se omite.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vierordt_llm/vierordt_llm.dart';
+
+void main() {
+  final model = Platform.environment['VIERORDT_TEST_MODEL'];
+  final lib = Platform.environment['VIERORDT_LLM_LIB'];
+  final skip = (model == null || lib == null)
+      ? 'define VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL'
+      : null;
+
+  const prompt = '<|im_start|>system\nEres un asistente conciso.<|im_end|>\n'
+      '<|im_start|>user\n¿Cuál es la capital de Francia? Responde con una '
+      'palabra.<|im_end|>\n<|im_start|>assistant\n';
+
+  late LlamaModel m;
+
+  setUpAll(() async {
+    if (skip != null) return;
+    m = await LlamaModel.load(model!, nCtx: 2048);
+  });
+  tearDownAll(() async {
+    if (skip == null) await m.dispose();
+  });
+
+  test('versión de llama.cpp y plantilla del GGUF', () {
+    expect(llamaCppBuild(), isNotEmpty);
+    expect(m.chatTemplate, contains('<|im_start|>'));
+    expect(m.nCtx, 2048);
+  }, skip: skip);
+
+  test('genera texto coherente en streaming', () async {
+    final sw = Stopwatch()..start();
+    final pieces = await m
+        .generate(prompt,
+            sampling: const LlamaSampling(temperature: 0, nPredict: 16),
+            stops: const ['<|im_end|>'])
+        .toList();
+    final text = pieces.join();
+    // ignore: avoid_print
+    print('respuesta="$text" fragmentos=${pieces.length} ${sw.elapsedMilliseconds}ms');
+    expect(pieces.length, greaterThan(0));
+    expect(text.toLowerCase(), contains('par'));
+    expect(text, isNot(contains('<|im_end|>')));
+  }, skip: skip);
+
+  test('cancelar la suscripción detiene la generación', () async {
+    final got = <String>[];
+    final sub = m
+        .generate(prompt.replaceFirst('Responde con una palabra.', 'Escribe un poema largo.'),
+            sampling: const LlamaSampling(nPredict: 400))
+        .listen(got.add);
+    await Future.delayed(const Duration(milliseconds: 600));
+    await sub.cancel();
+    final n = got.length;
+    await Future.delayed(const Duration(milliseconds: 600));
+    while (m.isGenerating) {
+      await Future.delayed(const Duration(milliseconds: 50));
+    }
+    expect(got.length - n, lessThanOrEqualTo(2));
+    // El modelo vuelve a estar disponible.
+    final again = await m
+        .generate(prompt, sampling: const LlamaSampling(temperature: 0, nPredict: 8))
+        .join();
+    expect(again, isNotEmpty);
+  }, skip: skip);
+}

@@ -57,7 +57,7 @@
 | ID | Problema | Categoría | Prioridad | Confianza |
 |----|----------|-----------|-----------|:---:|
 | T4 | Fuga de referencias locales JNI en `fllama` con streaming → **abort del proceso** hacia el token ~128 | 🟡 **Parche aplicado** (fllama vendorizado en `third_party/fllama/src`, compila con clang); **falta verificar en dispositivo Android** | 🔴 Crítica | 9/10 |
-| D1 | **Sin inferencia en escritorio**: `fllama` 0.0.1 solo declara Android e iOS; en macOS/Windows/Linux la app compila pero `Fllama.instance()` no tiene implementación nativa | Confirmado por lectura (`third_party/fllama/src/pubspec.yaml`) | 🔴 Crítica | 10/10 |
+| D1 | **Sin inferencia en escritorio** (`fllama` solo declara Android e iOS) | 🟡 **Linux resuelto y verificado por ejecución** con `packages/vierordt_llm` (llama.cpp b12851, GGUF real); Windows sin compilar; macOS pendiente | 🔴 Crítica | 10/10 |
 | T1 | Suscripción por generación al `EventChannel` → cero tokens de forma permanente | ✅ Resuelto y **reproducido** (`test/token_bus_test.dart`) | 🔴 Crítica | 10/10 |
 | T2 | El watchdog declaraba libre un contexto con inferencia nativa viva | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
 | T3 | Watchdog único: confunde prefill lento con cuelgue y miente en el mensaje | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |

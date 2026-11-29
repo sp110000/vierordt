@@ -1,0 +1,255 @@
+// API Dart del motor llama.cpp de Vierordt.
+//
+// Cada modelo vive en un **isolate de trabajo** propio: la carga y la
+// generación de llama.cpp son llamadas bloqueantes que, en el isolate de la UI,
+// congelarían la app. Los tokens llegan por un `SendPort`. La parada se pide
+// desde el isolate llamante con `vllm_stop` (atómica en C), así que corta al
+// instante incluso durante el prefill.
+library;
+
+import 'dart:async';
+import 'dart:ffi';
+import 'dart:isolate';
+
+import 'package:ffi/ffi.dart';
+
+import 'src/bindings.dart';
+
+/// Parámetros de muestreo de una generación.
+class LlamaSampling {
+  final int nPredict;
+  final double temperature;
+  final int topK;
+  final double topP;
+  final double minP;
+  final double repeatPenalty;
+  final int repeatLastN;
+  final int seed;
+
+  const LlamaSampling({
+    this.nPredict = 512,
+    this.temperature = 0.3,
+    this.topK = 40,
+    this.topP = 0.95,
+    this.minP = 0.05,
+    this.repeatPenalty = 1.1,
+    this.repeatLastN = 256,
+    this.seed = 0xC0FFEE,
+  });
+}
+
+class LlamaException implements Exception {
+  final String message;
+  LlamaException(this.message);
+  @override
+  String toString() => 'LlamaException: $message';
+}
+
+/// Versión de llama.cpp compilada en la librería nativa.
+String llamaCppBuild() => VllmBindings.open().llamaBuild().toDartString();
+
+/// Un modelo GGUF cargado en un isolate de trabajo.
+class LlamaModel {
+  LlamaModel._(this._isolate, this._commands, this._address, this.chatTemplate,
+      this.nCtx);
+
+  final Isolate _isolate;
+  final SendPort _commands;
+  final int _address;
+
+  /// Plantilla Jinja incrustada en el GGUF, o `null`.
+  final String? chatTemplate;
+
+  /// Tamaño de contexto efectivo (tokens).
+  final int nCtx;
+
+  bool _busy = false;
+  bool _disposed = false;
+  VllmBindings? _stopBindings;
+
+  /// Carga [path]. `nGpuLayers = -1` delega en GPU todo lo posible (Metal,
+  /// Vulkan, CUDA si la librería se compiló con ese backend).
+  static Future<LlamaModel> load(String path,
+      {int nCtx = 4096, int nThreads = 0, int nGpuLayers = -1}) async {
+    final ready = ReceivePort();
+    final isolate = await Isolate.spawn(_worker, ready.sendPort,
+        debugName: 'vierordt_llm');
+    final events = StreamIterator(ready);
+    await events.moveNext();
+    final commands = events.current as SendPort;
+    commands.send(['load', path, nCtx, nThreads, nGpuLayers]);
+    await events.moveNext();
+    final reply = events.current as List;
+    await events.cancel();
+    if (reply[0] != 'loaded') {
+      isolate.kill(priority: Isolate.immediate);
+      throw LlamaException(reply[1] as String);
+    }
+    return LlamaModel._(isolate, commands, reply[1] as int,
+        reply[2] as String?, reply[3] as int);
+  }
+
+  /// Genera desde [prompt] (ya formateado). Emite fragmentos de texto. Cancelar
+  /// la suscripción detiene la generación.
+  Stream<String> generate(String prompt,
+      {LlamaSampling sampling = const LlamaSampling(),
+      List<String> stops = const []}) {
+    if (_disposed) throw StateError('Modelo liberado.');
+    if (_busy) throw StateError('El modelo ya está generando.');
+    _busy = true;
+    final port = ReceivePort();
+    late final StreamController<String> out;
+    out = StreamController<String>(onCancel: () {
+      stop();
+    });
+    port.listen((msg) {
+      final m = msg as List;
+      switch (m[0]) {
+        case 'tok':
+          if (!out.isClosed) out.add(m[1] as String);
+        case 'done':
+          _busy = false;
+          port.close();
+          final code = m[1] as int;
+          if (code < 0 && !out.isClosed) {
+            out.addError(LlamaException(_describe(code)));
+          }
+          out.close();
+      }
+    });
+    _commands.send([
+      'gen',
+      port.sendPort,
+      prompt,
+      sampling.nPredict,
+      sampling.temperature,
+      sampling.topK,
+      sampling.topP,
+      sampling.minP,
+      sampling.repeatPenalty,
+      sampling.repeatLastN,
+      sampling.seed,
+      stops,
+    ]);
+    return out.stream;
+  }
+
+  /// Detiene la generación en curso (también durante el prefill).
+  void stop() {
+    if (_disposed) return;
+    (_stopBindings ??= VllmBindings.open())
+        .stop(Pointer<Void>.fromAddress(_address));
+  }
+
+  bool get isGenerating => _busy;
+
+  /// Libera el modelo y su isolate.
+  Future<void> dispose() async {
+    if (_disposed) return;
+    stop();
+    _disposed = true;
+    final done = ReceivePort();
+    _commands.send(['free', done.sendPort]);
+    await done.first.timeout(const Duration(seconds: 30), onTimeout: () => null);
+    done.close();
+    _isolate.kill(priority: Isolate.beforeNextEvent);
+  }
+
+  static String _describe(int code) => switch (code) {
+        -2 => 'no se pudo tokenizar el prompt',
+        -3 => 'el prompt no cabe en el contexto del modelo',
+        -4 => 'fallo al evaluar el modelo',
+        _ => 'error del motor ($code)',
+      };
+}
+
+// ── Isolate de trabajo ──────────────────────────────────────────────────────
+
+SendPort? _genPort;
+
+int _onToken(Pointer<Utf8> piece, Pointer<Void> user) {
+  _genPort?.send(['tok', piece.toDartString()]);
+  return 0;
+}
+
+void _worker(SendPort ready) {
+  final commands = ReceivePort();
+  ready.send(commands.sendPort);
+  late final VllmBindings b;
+  Pointer<Void> model = nullptr;
+
+  commands.listen((msg) {
+    final m = msg as List;
+    switch (m[0]) {
+      case 'load':
+        try {
+          b = VllmBindings.open();
+        } catch (e) {
+          ready.send(['error', 'librería nativa no disponible: $e']);
+          return;
+        }
+        final path = (m[1] as String).toNativeUtf8();
+        final err = calloc<Uint8>(512).cast<Utf8>();
+        final params = calloc<VllmParams>();
+        params.ref
+          ..nCtx = m[2] as int
+          ..nThreads = m[3] as int
+          ..nGpuLayers = m[4] as int
+          ..useMmap = 1;
+        model = b.load(path, params.ref, err, 512);
+        if (model == nullptr) {
+          ready.send(['error', err.toDartString()]);
+        } else {
+          final t = b.chatTemplate(model);
+          ready.send([
+            'loaded',
+            model.address,
+            t == nullptr ? null : t.toDartString(),
+            b.nCtx(model),
+          ]);
+        }
+        calloc
+          ..free(path)
+          ..free(err)
+          ..free(params);
+      case 'gen':
+        final reply = m[1] as SendPort;
+        _genPort = reply;
+        final prompt = (m[2] as String).toNativeUtf8();
+        final s = calloc<VllmSampling>();
+        s.ref
+          ..nPredict = m[3] as int
+          ..temperature = m[4] as double
+          ..topK = m[5] as int
+          ..topP = m[6] as double
+          ..minP = m[7] as double
+          ..repeatPenalty = m[8] as double
+          ..repeatLastN = m[9] as int
+          ..seed = m[10] as int;
+        final stops = (m[11] as List).cast<String>();
+        final arr = calloc<Pointer<Utf8>>(stops.isEmpty ? 1 : stops.length);
+        for (var i = 0; i < stops.length; i++) {
+          arr[i] = stops[i].toNativeUtf8();
+        }
+        final cb = NativeCallable<TokenCbNative>.isolateLocal(_onToken,
+            exceptionalReturn: 1);
+        final code = b.generate(model, prompt, s.ref, arr, stops.length,
+            cb.nativeFunction, nullptr);
+        cb.close();
+        for (var i = 0; i < stops.length; i++) {
+          calloc.free(arr[i]);
+        }
+        calloc
+          ..free(arr)
+          ..free(s)
+          ..free(prompt);
+        _genPort = null;
+        reply.send(['done', code]);
+      case 'free':
+        if (model != nullptr) b.free(model);
+        model = nullptr;
+        (m[1] as SendPort).send(true);
+        commands.close();
+    }
+  });
+}

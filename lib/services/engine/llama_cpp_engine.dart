@@ -1,0 +1,86 @@
+// lib/services/engine/llama_cpp_engine.dart
+//
+// Motor de **escritorio** (Linux, Windows): llama.cpp actual a través del
+// paquete `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo).
+// `fllama` 0.0.1 solo existe para Android/iOS (D1), así que sin este motor la
+// app de escritorio no podía generar.
+import 'dart:typed_data';
+
+import 'package:logging/logging.dart';
+import 'package:vierordt_llm/vierordt_llm.dart';
+
+import '../chat_template.dart';
+import '../generation_coordinator.dart';
+import '../token_bus.dart';
+
+class LlamaCppEngine implements InferenceEngine {
+  static final Logger _log = Logger('LlamaCppEngine');
+
+  /// Mismos valores que el motor móvil, para un comportamiento homogéneo.
+  static const _sampling = LlamaSampling(
+    nPredict: 1024,
+    temperature: 0.3,
+    repeatPenalty: 1.1,
+    repeatLastN: 256,
+  );
+
+  final Map<double, LlamaModel> _models = {};
+  final Map<String, String?> _templates = {};
+  final TokenBusStats _stats = TokenBusStats();
+  double _nextId = 1;
+
+  @override
+  Future<double?> loadContext(String path,
+      {required int nCtx, required int nThreads, required bool useMlock}) async {
+    try {
+      // nThreads=0: la librería elige (núcleos físicos aprox.). En escritorio
+      // hay más RAM que en móvil: se permite el doble de contexto.
+      final model = await LlamaModel.load(path, nCtx: nCtx * 2, nThreads: 0);
+      final id = _nextId++;
+      _models[id] = model;
+      _templates[path] = model.chatTemplate;
+      _log.info('[MODEL] llama.cpp ${llamaCppBuild()} nCtx=${model.nCtx}');
+      return id;
+    } on LlamaException catch (e) {
+      _log.severe('No se pudo cargar $path: $e');
+      return null;
+    }
+  }
+
+  @override
+  Future<double?> loadContextFromBytes(Uint8List bytes,
+          {required int nCtx, required int nThreads}) async =>
+      throw UnsupportedError('llama.cpp carga modelos desde disco (ruta).');
+
+  @override
+  Future<String?> readChatTemplate(String path) async => _templates[path];
+
+  @override
+  Future<void> releaseContext(double contextId) async {
+    await _models.remove(contextId)?.dispose();
+  }
+
+  @override
+  Future<String?> complete(double contextId, String prompt,
+      {void Function(String token)? onToken}) async {
+    final model = _models[contextId];
+    if (model == null) throw StateError('Contexto $contextId no cargado.');
+    if (model.isGenerating) throw Exception('Context is busy');
+    final buf = StringBuffer();
+    await for (final piece in model.generate(prompt,
+        sampling: _sampling, stops: allStopSequences)) {
+      _stats
+        ..events += 1
+        ..tokensDelivered += 1;
+      buf.write(piece);
+      onToken?.call(piece);
+    }
+    return buf.toString();
+  }
+
+  @override
+  Future<void> stop(double contextId) async => _models[contextId]?.stop();
+
+  @override
+  TokenBusStats get tokenBusStats => _stats;
+}

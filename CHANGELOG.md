@@ -45,8 +45,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - **T4 — parche aplicado:** `fllama` vendorizado en `third_party/fllama/src`
   con `PushLocalFrame`/`PopLocalFrame` por token en `jni.cpp`. Compila con
   clang; **pendiente de verificar en un dispositivo Android**.
-- **D1 documentado:** no hay inferencia nativa en escritorio (fllama solo
-  declara Android e iOS).
+- **Motor llama.cpp para escritorio** (`packages/vierordt_llm`): llama.cpp
+  **b12851** (la versión del día) como submódulo, tras una interfaz C estable de
+  8 funciones; FFI + isolate de trabajo, parada inmediata, plantilla leída del
+  GGUF. **Linux verificado por ejecución** con un GGUF real (build del bundle,
+  arranque de la app y generación con memoria conversacional). Windows
+  declarado sin compilar; macOS pendiente (D1).
+- **GitHub Pages:** workflow que publica la app web y `catalog/models.json`;
+  Flutter fijado a 3.38.10, la versión con la que se resolvió `pubspec.lock`.
 
 ### Transición a dropGGUF
 

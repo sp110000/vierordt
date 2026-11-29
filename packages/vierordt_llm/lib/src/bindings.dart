@@ -1,0 +1,112 @@
+// Enlaces FFI a `src/vierordt_llm.h`. Mantener sincronizado con
+// VLLM_ABI_VERSION: si cambia la interfaz C, cambia aquí.
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:ffi/ffi.dart';
+
+const int expectedAbiVersion = 1;
+
+final class VllmParams extends Struct {
+  @Int32()
+  external int nCtx;
+  @Int32()
+  external int nThreads;
+  @Int32()
+  external int nGpuLayers;
+  @Int32()
+  external int useMmap;
+}
+
+final class VllmSampling extends Struct {
+  @Int32()
+  external int nPredict;
+  @Float()
+  external double temperature;
+  @Int32()
+  external int topK;
+  @Float()
+  external double topP;
+  @Float()
+  external double minP;
+  @Float()
+  external double repeatPenalty;
+  @Int32()
+  external int repeatLastN;
+  @Uint32()
+  external int seed;
+}
+
+typedef TokenCbNative = Int32 Function(Pointer<Utf8> piece, Pointer<Void> user);
+
+class VllmBindings {
+  VllmBindings(DynamicLibrary lib)
+      : abiVersion = lib.lookupFunction<Int32 Function(), int Function()>(
+            'vllm_abi_version'),
+        llamaBuild = lib.lookupFunction<Pointer<Utf8> Function(),
+            Pointer<Utf8> Function()>('vllm_llama_build'),
+        load = lib.lookupFunction<
+            Pointer<Void> Function(
+                Pointer<Utf8>, VllmParams, Pointer<Utf8>, Int32),
+            Pointer<Void> Function(
+                Pointer<Utf8>, VllmParams, Pointer<Utf8>, int)>('vllm_load'),
+        chatTemplate = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+            Pointer<Utf8> Function(Pointer<Void>)>('vllm_chat_template'),
+        nCtx = lib.lookupFunction<Int32 Function(Pointer<Void>),
+            int Function(Pointer<Void>)>('vllm_n_ctx'),
+        generate = lib.lookupFunction<
+            Int32 Function(
+                Pointer<Void>,
+                Pointer<Utf8>,
+                VllmSampling,
+                Pointer<Pointer<Utf8>>,
+                Int32,
+                Pointer<NativeFunction<TokenCbNative>>,
+                Pointer<Void>),
+            int Function(
+                Pointer<Void>,
+                Pointer<Utf8>,
+                VllmSampling,
+                Pointer<Pointer<Utf8>>,
+                int,
+                Pointer<NativeFunction<TokenCbNative>>,
+                Pointer<Void>)>('vllm_generate'),
+        stop = lib.lookupFunction<Void Function(Pointer<Void>),
+            void Function(Pointer<Void>)>('vllm_stop'),
+        free = lib.lookupFunction<Void Function(Pointer<Void>),
+            void Function(Pointer<Void>)>('vllm_free');
+
+  final int Function() abiVersion;
+  final Pointer<Utf8> Function() llamaBuild;
+  final Pointer<Void> Function(Pointer<Utf8>, VllmParams, Pointer<Utf8>, int)
+      load;
+  final Pointer<Utf8> Function(Pointer<Void>) chatTemplate;
+  final int Function(Pointer<Void>) nCtx;
+  final int Function(Pointer<Void>, Pointer<Utf8>, VllmSampling,
+      Pointer<Pointer<Utf8>>, int, Pointer<NativeFunction<TokenCbNative>>,
+      Pointer<Void>) generate;
+  final void Function(Pointer<Void>) stop;
+  final void Function(Pointer<Void>) free;
+
+  /// Abre la librería nativa. `VIERORDT_LLM_LIB` permite apuntar a un binario
+  /// concreto (tests fuera de Flutter).
+  static VllmBindings open() {
+    final override = Platform.environment['VIERORDT_LLM_LIB'];
+    final DynamicLibrary lib;
+    if (override != null && override.isNotEmpty) {
+      lib = DynamicLibrary.open(override);
+    } else if (Platform.isWindows) {
+      lib = DynamicLibrary.open('vierordt_llm.dll');
+    } else if (Platform.isMacOS || Platform.isIOS) {
+      lib = DynamicLibrary.process();
+    } else {
+      lib = DynamicLibrary.open('libvierordt_llm.so');
+    }
+    final b = VllmBindings(lib);
+    final abi = b.abiVersion();
+    if (abi != expectedAbiVersion) {
+      throw StateError('vierordt_llm: ABI $abi, se esperaba $expectedAbiVersion');
+    }
+    return b;
+  }
+}

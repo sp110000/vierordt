@@ -1,0 +1,56 @@
+# vierordt_llm · motor llama.cpp de Vierordt
+
+Plugin FFI de Flutter que expone **llama.cpp** (submódulo `src/llama.cpp`,
+fijado a una versión) a Dart.
+
+```
+Dart (lib/vierordt_llm.dart)  ──FFI──▶  vierordt_llm.h  (interfaz C ESTABLE, 8 funciones)
+   isolate de trabajo                     vierordt_llm.cpp (ÚNICO fichero que toca llama.cpp)
+                                                 │
+                                                 ▼
+                                    llama.cpp (estático, submódulo)
+```
+
+**Por qué así:** la API C de llama.cpp cambia a menudo (en b12851 `llama_decode`
+pasó a `llama_process` y los lotes a `llama_batch_ext`). Dart solo conoce
+`vierordt_llm.h`; al actualizar llama.cpp, solo se adapta `vierordt_llm.cpp`.
+
+- Generación en un **isolate** propio: la UI nunca se bloquea.
+- `stop()` es inmediato también durante el prefill (callback de aborto).
+- Secuencias de parada resueltas en C, sin emitir fragmentos parciales de una
+  parada ni UTF-8 cortado.
+- La plantilla de chat se lee del propio GGUF (`llama_model_chat_template`).
+
+## Estado
+
+| Plataforma | Estado |
+|---|---|
+| Linux | ✅ Compila dentro de `flutter build linux`, la `.so` va en el bundle, la app arranca; **generación verificada con un GGUF real** (Qwen2.5 0.5B Q4_K_M: respuesta correcta en ~0,5 s en CPU, parada inmediata, memoria conversacional) |
+| Windows | ⏳ Declarado y con CMake; **sin compilar**: necesita Windows + Visual Studio |
+| macOS | ❌ Aún no declarado (requiere integrarlo en el podspec y probar con Xcode; Metal) |
+| Android / iOS | Usan `fllama` (vendorizado). Migrarlos aquí unificaría el motor |
+
+## Actualizar llama.cpp (mantenimiento habitual)
+
+```bash
+cd packages/vierordt_llm/src/llama.cpp
+git fetch --depth 1 origin tag bNNNNN && git checkout bNNNNN
+cd -
+flutter build linux --release        # si falla, adapta SOLO src/vierordt_llm.cpp
+VIERORDT_LLM_LIB=$PWD/build/linux/x64/release/bundle/lib/libvierordt_llm.so \
+VIERORDT_TEST_MODEL=/ruta/qwen2.5-0.5b-instruct-q4_k_m.gguf \
+  flutter test packages/vierordt_llm/test/llama_e2e_test.dart test/llama_cpp_engine_test.dart
+git add packages/vierordt_llm/src/llama.cpp && git commit -m "build: llama.cpp bNNNNN"
+```
+
+## Clonar
+
+```bash
+git submodule update --init --recursive
+```
+
+## GPU
+
+Metal en Apple se activa solo. En Linux/Windows el binario por defecto es
+CPU (portable, `GGML_NATIVE=OFF`); para Vulkan compila con `-DGGML_VULKAN=ON`
+(requiere el SDK de Vulkan). `nGpuLayers = -1` delega en GPU todo lo posible.

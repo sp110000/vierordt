@@ -1,10 +1,14 @@
 // lib/services/engine/engine_factory_io.dart
 //
-// Variante NATIVA (escritorio/móvil) del selector de motor. La elige
-// `engine_factory.dart` cuando `dart:js_interop` NO está disponible.
+// Variante NATIVA del selector de motor (la elige `engine_factory.dart`).
+//   - Android / iOS → `FllamaEngine` (fllama vendorizado, parche T4).
+//   - Linux / Windows → `LlamaCppEngine` (llama.cpp actual vía vierordt_llm).
+//   - macOS → aún sin motor (D1): falta integrar vierordt_llm con Xcode.
+import 'dart:io';
 
 import '../generation_coordinator.dart';
 import 'fllama_engine.dart';
+import 'llama_cpp_engine.dart';
 
-/// Crea el motor de inferencia para plataformas nativas: llama.cpp vía `fllama`.
-InferenceEngine createInferenceEngine() => FllamaEngine();
+InferenceEngine createInferenceEngine() =>
+    (Platform.isLinux || Platform.isWindows) ? LlamaCppEngine() : FllamaEngine();

@@ -30,8 +30,12 @@ jobs:
         with:
           lfs: true # assets/models/minilm.onnx va por Git LFS
 
+      # Versión FIJADA: pubspec.lock se resolvió con Flutter 3.38 (fija
+      # test_api 0.7.7, meta 1.17.0…). Con el estable más nuevo
+      # `--enforce-lockfile` falla. Súbela junto con el lock.
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: 3.38.10
           channel: stable
           cache: true
 
