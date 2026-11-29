@@ -60,7 +60,7 @@
 | T1 | Suscripción por generación al `EventChannel` → cero tokens de forma permanente | ✅ Resuelto y **reproducido** (`test/token_bus_test.dart`) | 🔴 Crítica | 10/10 |
 | T2 | El watchdog declaraba libre un contexto con inferencia nativa viva | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
 | T3 | Watchdog único: confunde prefill lento con cuelgue y miente en el mensaje | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
-| T5 | `history` se calcula y se descarta: la app **no tiene memoria conversacional** | Confirmado por lectura (`llm_engine.dart:50`) | 🟠 Alta | 10/10 |
+| T5 | `history` se calcula y se descarta: la app **no tiene memoria conversacional** | ✅ Resuelto y verificado por ejecución (`PromptBuilder`, `test/prompt_builder_test.dart`) | 🟠 Alta | 10/10 |
 | T6 | `OnnxEmbedder.encode` materializa ~49k dobles en el isolate de UI por llamada | Confirmado por lectura (`onnx_embedder.dart:150-179`) | 🟠 Alta | 8/10 |
 | T7 | `isDownloaded` valida por tamaño mínimo, no por cabecera GGUF: un modelo de 4 GB pasa | Confirmado por lectura (`model_manager.dart:302`) | 🟡 Media | 9/10 |
 | T8 | 4 tests de widget en rojo: `pumpAndSettle` no ejecuta la E/S real de SQLite (V2/V3/V7) y expectativa obsoleta de UI (V6) | Confirmado por ejecución | 🟡 Media | 9/10 |

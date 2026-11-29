@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import '../models/knowledge_chunk.dart';
 import 'generation_trace.dart';
 import 'model_manager.dart';
+import 'prompt_builder.dart';
 
 /// Motor de inferencia lógico.
 ///
@@ -21,30 +22,32 @@ import 'model_manager.dart';
 class LLMEngine {
   static final _log = Logger('LLMEngine');
 
-  /// Prompt de sistema **neutral y de propósito general**.
+  /// Prompt de sistema: **identidad de Vierordt**, IA general local.
   ///
-  /// dropGGUF ejecuta el modelo GGUF que aporta el usuario, así que el prompt no
-  /// puede asumir un dominio: un prompt especializado (antes era un asistente
-  /// médico clínico) desvía las respuestas de cualquier consulta ajena a ese
-  /// dominio. Se limita a dos cosas que sí aplican a todo modelo y toda
-  /// consulta: honestidad sobre lo que no sabe y uso del contexto documental
-  /// cuando existe.
-  ///
-  /// FUTURO (fase 2): sustituible por el usuario y, cuando el GGUF traiga su
-  /// propia plantilla Jinja, delegado a `createChatCompletion` (ver
-  /// `docs/17-plan-dropgguf.md` §5.4).
-  static const String _systemPrompt =
-      'Eres un asistente útil, preciso y directo.\n\n'
+  /// Vierordt ejecuta el modelo GGUF que aporta el usuario, así que el prompt no
+  /// asume un dominio (antes era un asistente médico clínico, lo que desviaba
+  /// cualquier consulta ajena). Fija el nombre y el carácter del asistente, y
+  /// dos reglas que aplican a todo modelo: honestidad sobre lo que no sabe y uso
+  /// del contexto documental cuando existe.
+  static const String systemPrompt =
+      'Eres Vierordt, una inteligencia artificial de propósito general que se '
+      'ejecuta de forma local y privada en el dispositivo de la persona, sin '
+      'conexión a internet. Si te preguntan quién eres, preséntate como '
+      'Vierordt.\n\n'
       '- Responde en el mismo idioma en el que te escriba la persona.\n'
+      '- Ten en cuenta los mensajes anteriores de la conversación.\n'
       '- Si se te proporciona un CONTEXTO de documentos, básate en él y cítalo '
       'cuando sea pertinente.\n'
       '- Si el contexto no contiene la respuesta, dilo explícitamente y '
       'responde con tu conocimiento general, indicando que lo haces.\n'
       '- Si el contexto no guarda relación con la pregunta, ignóralo.\n'
       '- No inventes datos, cifras, citas ni fuentes. Si no tienes certeza, '
-      'dilo claramente.\n'
+      'dilo claramente. No tienes acceso a internet ni a información en tiempo '
+      'real.\n'
       '- Sé conciso; usa listas o pasos numerados cuando aporten claridad y '
       'negritas (**texto**) para lo esencial.';
+
+  static const _promptBuilder = PromptBuilder();
 
   /// Punto de entrada para obtener una respuesta de la IA.
   ///
@@ -62,7 +65,7 @@ class LLMEngine {
     // Un único modelo activo. La selección entre varios modelos registrados es
     // trabajo del `ModelRouter` (fase 2, `docs/17-plan-dropgguf.md` §5.4): antes
     // aquí se elegía por intención clínica (diagnóstico / tratamiento /
-    // protocolo), una taxonomía que dropGGUF no tiene.
+    // protocolo), una taxonomía que Vierordt no tiene.
     const effectiveId = ModelId.general;
 
     _log.info('[PIPE] LLM modelo=${effectiveId.name} '
@@ -87,9 +90,17 @@ class LLMEngine {
       // de Phi-3 ni `</s>` de TinyLlama; con la plantilla incorrecta el modelo
       // no distingue los límites de turno y divaga.) El turno del asistente se
       // deja abierto para que el modelo continúe la generación.
-      final prompt = '<|im_start|>system\n$_systemPrompt<|im_end|>\n'
-          '<|im_start|>user\n$fullMessage<|im_end|>\n'
-          '<|im_start|>assistant\n';
+      // Memoria conversacional (T5): el historial reciente entra como turnos
+      // previos, recortado por presupuesto en [PromptBuilder].
+      final prompt = _promptBuilder.build(
+        systemPrompt: systemPrompt,
+        history: [
+          for (final m in history)
+            ChatTurn(m['role'] ?? 'user', m['content'] ?? ''),
+        ],
+        userMessage: fullMessage,
+        currentUserMessage: userMessage,
+      );
 
       _log.info('[PIPE] LLM: motor NATIVO ${effectiveId.name}, '
           'promptLen=${prompt.length}, contextoIncluido=${ragContext.isNotEmpty}');
@@ -101,6 +112,7 @@ class LLMEngine {
         'chars': prompt.length,
         'estTokens': estimarTokens(prompt),
         'ragChunks': ragContext.length,
+        'historyTurns': history.length,
       });
 
       return manager.generateStream(

@@ -42,7 +42,7 @@ void main() {
     );
 
     // Bloquear la orientación **solo en móvil**. En escritorio y web es un
-    // defecto: dropGGUF se usa en ventanas anchas y la app debe adaptarse a
+    // defecto: Vierordt se usa en ventanas anchas y la app debe adaptarse a
     // cualquier tamaño. `defaultTargetPlatform` no basta por sí solo en web
     // (informa del SO subyacente), así que se descarta la web explícitamente.
     if (!kIsWeb &&
@@ -54,7 +54,7 @@ void main() {
       ]);
     }
 
-    runApp(DropGgufApp(databaseService: DatabaseService.instance));
+    runApp(VierordtApp(databaseService: DatabaseService.instance));
   }, (error, stack) {
     Logger('CRASH')
         .severe('[CRASH] Error no capturado en la zona raíz', error, stack);
@@ -144,8 +144,8 @@ void _setupLogging() {
   GenerationTrace.sink = traceLog.info;
 }
 
-class DropGgufApp extends StatelessWidget {
-  const DropGgufApp({super.key, required this.databaseService});
+class VierordtApp extends StatelessWidget {
+  const VierordtApp({super.key, required this.databaseService});
   final DatabaseService databaseService;
 
   ThemeData _buildTheme() {
@@ -185,7 +185,7 @@ class DropGgufApp extends StatelessWidget {
       child: ChangeNotifierProvider(
         create: (context) => AppState()..init(),
         child: MaterialApp(
-          title: 'dropGGUF',
+          title: 'Vierordt',
           debugShowCheckedModeBanner: false,
           theme: _buildTheme(),
           // 3. MainScreenWrapper ya no necesita crear el provider.

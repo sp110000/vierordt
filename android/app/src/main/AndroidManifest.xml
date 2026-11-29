@@ -14,7 +14,7 @@
              instalación nueva, dejando inaccesibles la base de datos, los modelos
              por sideload y los PDFs ya importados. Mismo criterio que
              `vierordt_v2.db` y `VierordtModels`. -->
-        android:label="dropGGUF"
+        android:label="Vierordt"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">

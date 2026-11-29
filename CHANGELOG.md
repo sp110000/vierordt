@@ -7,6 +7,21 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Vierordt, IA general (unificación en `main`)
+
+- **Una sola rama:** `main` avanza hasta la fase dropGGUF (port multiplataforma)
+  y se retiran `develop` y las ramas `claude/*`.
+- **Vuelve el nombre Vierordt** en paquete Dart (`package:vierordt`), interfaz,
+  web (`index.html`, `manifest.json`, `globalThis.vierordt`), ejecutables de
+  escritorio y documentación. El concepto es ahora **IA de propósito general,
+  offline y local**.
+- **Identidad:** el prompt de sistema presenta al asistente como Vierordt e
+  indica que no tiene acceso a internet ni a información en tiempo real.
+- **T5 corregido — memoria conversacional:** el historial (ya calculado en
+  `AppState`) se descartaba en `LLMEngine.chat`. Ahora `PromptBuilder` lo incluye
+  como turnos ChatML previos, recortado a un presupuesto de caracteres y sin
+  duplicar el mensaje actual. 6 tests nuevos (`test/prompt_builder_test.dart`).
+
 ### Transición a dropGGUF
 
 El proyecto pasa de **Vierordt** (asistente médico clínico) a **dropGGUF**:

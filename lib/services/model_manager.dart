@@ -22,7 +22,7 @@ import 'storage/model_store_factory.dart';
 ///
 /// Hoy hay un único modelo activo. Antes eran cuatro roles clínicos
 /// (`diagnostico`, `tratamiento`, `protocolo`), elegidos por palabras clave
-/// médicas: una taxonomía que dropGGUF no tiene, y que además no podía
+/// médicas: una taxonomía que Vierordt no tiene, y que además no podía
 /// representar un modelo aportado por el usuario (el enum es cerrado).
 ///
 /// FUTURO (fase 2, `docs/17-plan-dropgguf.md` §5.1): este enum se sustituye por
@@ -111,7 +111,7 @@ class ModelManager extends ChangeNotifier {
       // están afinados para Qwen (ver LLMEngine). Modelo ligero (~1 GB en
       // Q4_K_M): apto para gama media (p. ej. Samsung A24), a diferencia de
       // Phi-3 Mini (3.8B) que saturaba la memoria. Es solo el modelo POR DEFECTO
-      // para quien no aporte uno propio; el uso primario de dropGGUF es cargar
+      // para quien no aporte uno propio; el uso primario de Vierordt es cargar
       // el `.gguf` que trae el usuario.
       url:
           'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',

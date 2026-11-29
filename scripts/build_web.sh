@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build web de dropGGUF. **Usa esto en vez de `flutter build web` a secas.**
+# Build web de Vierordt. **Usa esto en vez de `flutter build web` a secas.**
 #
 # El flag `--no-web-resources-cdn` NO es un detalle de optimización: sin él, el
 # motor web de Flutter descarga CanvasKit —el renderizador— de

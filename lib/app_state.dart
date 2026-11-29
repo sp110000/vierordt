@@ -453,7 +453,7 @@ class AppState extends ChangeNotifier {
             '[RAG] - ${chunk.documentName} | preview: ${chunk.content.substring(0, 80.clamp(0, chunk.content.length))}...');
       }
       if (ragChunks.isEmpty) {
-        // No es un error: sin documentos importados, dropGGUF responde en modo
+        // No es un error: sin documentos importados, Vierordt responde en modo
         // conversacional normal.
         _log.info('[RAG] Sin contexto documental — respuesta conversacional.');
       }

@@ -1,6 +1,6 @@
-# dropGGUF — IA local, en tu dispositivo
+# Vierordt — IA local, en tu dispositivo
 
-**dropGGUF** ejecuta modelos de lenguaje en formato **GGUF** de forma 100 %
+**Vierordt** ejecuta modelos de lenguaje en formato **GGUF** de forma 100 %
 offline: en el navegador o como aplicación nativa. Arrastras un `.gguf`, empiezas
 a conversar y, si quieres, añades documentos PDF para que el modelo los use como
 contexto. Ni el modelo ni tus documentos ni tus conversaciones salen del
@@ -67,7 +67,7 @@ Interfaces seleccionadas por plataforma: motor de inferencia
 
 ## Estado
 
-En refactorización hacia dropGGUF. El plan por fases, el análisis de acoplamiento
+En refactorización hacia Vierordt. El plan por fases, el análisis de acoplamiento
 y los defectos ya verificados de la ruta web están en
 [`docs/17-plan-dropgguf.md`](docs/17-plan-dropgguf.md).
 

@@ -1,8 +1,8 @@
 // web/wllama_glue.js
 //
-// Puente JS entre dropGGUF (Flutter web) y **wllama** (llama.cpp compilado a
+// Puente JS entre Vierordt (Flutter web) y **wllama** (llama.cpp compilado a
 // WebAssembly, que lee el MISMO fichero GGUF que el motor nativo). Expone una
-// API mínima y estable en `globalThis.dropGguf` a la que se enlaza
+// API mínima y estable en `globalThis.vierordt` a la que se enlaza
 // `web_llama_engine.dart` con `dart:js_interop`.
 //
 // TODO lo específico de la versión de wllama vive AQUÍ, para que ajustarlo no
@@ -348,7 +348,7 @@ async function unload() {
   await disposeWllama();
 }
 
-globalThis.dropGguf = {
+globalThis.vierordt = {
   // ficheros
   pickFile,
   installDropTarget,

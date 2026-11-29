@@ -17,7 +17,7 @@ scripts/build_web.sh          # salida en build/web
 Con un `--base-href` distinto de `/` (p. ej. GitHub Pages en un subdirectorio):
 
 ```bash
-scripts/build_web.sh --base-href /dropgguf/
+scripts/build_web.sh --base-href /vierordt/
 ```
 
 ### Por qué el script y no `flutter build web`
@@ -113,7 +113,7 @@ aislamiento — y con él el multihilo.
    --no-web-resources-cdn`. El flag no es opcional; ver arriba.)
 2. `web/_headers` ya está en el repositorio y Flutter lo copia al build. No hace
    falta configurar nada más.
-3. Dominio: añade `dropGGUF.com` en *Custom domains*.
+3. Dominio: añade `Vierordt.com` en *Custom domains*.
 
 ### GitHub Pages
 
@@ -150,8 +150,8 @@ En la consola del navegador:
 
 ```js
 crossOriginIsolated                  // true  → multihilo disponible
-globalThis.dropGguf                  // objeto → el puente cargó
-await globalThis.dropGguf.listStored()   // modelos en OPFS
+globalThis.vierordt                  // objeto → el puente cargó
+await globalThis.vierordt.listStored()   // modelos en OPFS
 await navigator.storage.estimate()   // cuota y uso de OPFS
 ```
 

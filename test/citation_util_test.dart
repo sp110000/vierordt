@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
-import 'package:dropgguf/models/source_citation.dart';
-import 'package:dropgguf/services/citation_util.dart';
+import 'package:vierordt/models/source_citation.dart';
+import 'package:vierordt/services/citation_util.dart';
 
 void main() {
   group('parseCitedChunkIds', () {

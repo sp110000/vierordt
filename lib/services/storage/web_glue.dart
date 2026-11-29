@@ -1,7 +1,7 @@
 // lib/services/storage/web_glue.dart
 //
 // Enlace `dart:js_interop` ÚNICO a la superficie que expone `web/wllama_glue.js`
-// en `globalThis.dropGguf`. Aquí no hay lógica: solo la declaración de tipos.
+// en `globalThis.vierordt`. Aquí no hay lógica: solo la declaración de tipos.
 // Todo lo específico de la versión de wllama vive en el JS, para que ajustarlo no
 // obligue a tocar Dart.
 //
@@ -12,8 +12,8 @@ import 'dart:js_interop';
 
 /// Puente JS instalado por `web/wllama_glue.js`. Es `null` si el script no se ha
 /// cargado en `index.html`.
-@JS('dropGguf')
-external DropGgufGlue? get dropGgufGlue;
+@JS('vierordt')
+external VierordtGlue? get vierordtGlue;
 
 /// Descriptor de un fichero registrado en el lado JS: **sin sus bytes**.
 extension type JsFileHandle._(JSObject _) implements JSObject {
@@ -31,8 +31,8 @@ extension type JsStoredModel._(JSObject _) implements JSObject {
   external int get size;
 }
 
-/// Superficie estable de `globalThis.dropGguf`.
-extension type DropGgufGlue._(JSObject _) implements JSObject {
+/// Superficie estable de `globalThis.vierordt`.
+extension type VierordtGlue._(JSObject _) implements JSObject {
   // ── Ficheros ──────────────────────────────────────────────────────────────
 
   /// Abre el selector del navegador. `accept` es la lista de extensiones en el
@@ -86,8 +86,8 @@ extension type DropGgufGlue._(JSObject _) implements JSObject {
 }
 
 /// Devuelve el puente o lanza un error explicando qué falta.
-DropGgufGlue requireGlue() {
-  final glue = dropGgufGlue;
+VierordtGlue requireGlue() {
+  final glue = vierordtGlue;
   if (glue == null) {
     throw StateError('El puente de wllama no está disponible: falta cargar '
         '`wllama_glue.js` en web/index.html (ver docs/16-motor-web-wllama.md).');

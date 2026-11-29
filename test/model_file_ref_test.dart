@@ -13,8 +13,8 @@
 //   3. `listStored` es lo que alimenta la auto-detección al arrancar.
 
 import 'package:test/test.dart';
-import 'package:dropgguf/services/storage/model_file_ref.dart';
-import 'package:dropgguf/services/storage/model_store.dart';
+import 'package:vierordt/services/storage/model_file_ref.dart';
+import 'package:vierordt/services/storage/model_store.dart';
 
 /// Doble de [ModelStore] que registra lo que recibe. Simula un almacén por
 /// streaming: emite progreso por bloques y nunca ve los bytes.

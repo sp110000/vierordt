@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:dropgguf/services/ranking_util.dart';
+import 'package:vierordt/services/ranking_util.dart';
 
 class _Item {
   final String id;

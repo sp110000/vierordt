@@ -200,7 +200,7 @@ class SettingsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'dropGGUF v$kAppVersion',
+            'Vierordt v$kAppVersion',
             style:
                 TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
           ),

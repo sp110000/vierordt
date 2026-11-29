@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:dropgguf/services/unigram_tokenizer.dart';
+import 'package:vierordt/services/unigram_tokenizer.dart';
 
 void main() {
   late UnigramTokenizer tok;

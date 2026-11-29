@@ -1,11 +1,13 @@
 # CLAUDE.md
 
-Guía para Claude Code al trabajar en el repositorio **dropGGUF** (plataforma de IA local: modelos GGUF + RAG sobre documentos del usuario, 100% offline, Flutter).
+Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
 
-> El repositorio se llamaba **Vierordt** y era un asistente médico clínico. El
-> dominio clínico se retiró por decisión explícita del usuario; ver
-> `docs/17-plan-dropgguf.md` §7. Si encuentras restos clínicos, son deuda: se
-> retiran, no se amplían.
+> Historia: Vierordt nació como asistente médico clínico; pasó por una fase
+> llamada **dropGGUF** (port multiplataforma y retirada del dominio clínico, ver
+> `docs/17-plan-dropgguf.md`) y vuelve a llamarse **Vierordt** como IA general.
+> El código clínico sigue en el historial de git; podrá volver como **paquete de
+> dominio opcional**, nunca acoplado al núcleo.
+> Desde la unificación hay **una sola rama: `main`**.
 
 ## Qué es este proyecto
 
@@ -108,9 +110,11 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - Resueltos y verificados: **F1** (FTS5 `rowid` — verificado a nivel SQL), **F2** (descarga reanudable + checksum — tests en verde), **F3**, **F6/F17** (tokenizer SentencePiece/Unigram — paridad 140/140 con la referencia), **F10**, **F11**. El proyecto pasa `flutter analyze` con **0 issues**.
 - **F9 cerrado:** la hipótesis de que el streaming de `fllama` era one-shot es **falsa**. El nativo emite token a token (`jni.cpp:409-414`); el fallo estaba en el enrutado en Dart (**T1**, ver `docs/14`).
 - **Pendiente y crítico: T4** — fuga de referencias locales JNI en `fllama` que **aborta el proceso** hacia el token ~128 con el streaming activo. Parche listo y **no aplicado** en `third_party/fllama/`: exige vendorizar el plugin y recompilar el nativo.
+- **T5 resuelto:** memoria conversacional. `PromptBuilder` (`lib/services/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `test/prompt_builder_test.dart`.
+- Identidad: el prompt de sistema (`LLMEngine.systemPrompt`) presenta al asistente como **Vierordt**.
 - Fuente de verdad del estado: `CHANGELOG.md` y la tabla en `docs/09-known-issues.md`.
 
-### Estado de la transición a dropGGUF
+### Estado de la transición (fase dropGGUF → Vierordt IA general)
 - Plan, análisis de acoplamiento y decisiones: `docs/17-plan-dropgguf.md`.
 - **Fase 0 cerrada:** higiene del repositorio, rebranding y retirada del dominio
   clínico. `flutter analyze` → 0 issues; 13 tests de lógica pura en verde;
@@ -165,7 +169,7 @@ python scripts/export_minilm_to_onnx.py   # genera assets/models/{minilm.onnx,to
 
 ## Git
 
-- Rama de trabajo designada: `claude/dropgguf-refactor-evolution-52ujwq` (no hagas push a otras ramas sin permiso).
+- Rama única: `main` (las ramas `develop` y `claude/*` se unificaron en ella). No crees ramas nuevas en el remoto sin permiso.
 - Commits claros y descriptivos. No abras Pull Requests salvo que se pida explícitamente.
 - Assets grandes van por Git LFS (`*.onnx`, `*.so`, `*.dll`, `*.dylib`).
 

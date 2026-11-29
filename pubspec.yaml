@@ -1,6 +1,6 @@
-name: dropgguf
+name: vierordt
 description: >-
-  dropGGUF · plataforma de IA local: ejecuta modelos GGUF y consulta tus
+  Vierordt · plataforma de IA local: ejecuta modelos GGUF y consulta tus
   documentos 100% offline, en el navegador o en app nativa.
 publish_to: 'none'
 version: 1.1.0+1

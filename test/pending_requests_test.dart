@@ -5,7 +5,7 @@
 
 import 'dart:async';
 import 'package:test/test.dart';
-import 'package:dropgguf/services/pending_requests.dart';
+import 'package:vierordt/services/pending_requests.dart';
 
 void main() {
   group('PendingRequests', () {

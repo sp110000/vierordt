@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:dropgguf/services/model_manager.dart';
+import 'package:vierordt/services/model_manager.dart';
 
 class ModelManagementScreen extends StatefulWidget {
   const ModelManagementScreen({super.key});
