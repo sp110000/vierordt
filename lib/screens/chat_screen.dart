@@ -7,6 +7,7 @@ import '../models/message.dart';
 import '../services/conversation_exporter.dart';
 import '../services/model_manager.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/vierordt_logo.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
@@ -318,6 +319,7 @@ class _ChatScreenState extends State<ChatScreen> {
             valueListenable: state.streamingText,
             builder: (_, live, __) => MessageBubble(
               message: live.isEmpty ? m : m.copyWith(content: live),
+              streaming: true,
             ),
           );
         }
@@ -442,24 +444,11 @@ class _ChatScreenState extends State<ChatScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 20),
-          Row(
+          const Row(
             children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.tealDark, AppColors.teal],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.bolt_rounded,
-                    color: Colors.white, size: 26),
-              ),
-              const SizedBox(width: 12),
-              const Column(
+              VierordtLogo(size: 50),
+              SizedBox(width: 12),
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Vierordt',
@@ -587,18 +576,18 @@ class _ChatScreenState extends State<ChatScreen> {
               duration: const Duration(milliseconds: 200),
               width: 44,
               height: 44,
-              decoration: BoxDecoration(
-                color: state.isLoading ? AppColors.tealDark : AppColors.teal,
+              decoration: const BoxDecoration(
+                color: AppColors.orange,
                 shape: BoxShape.circle,
               ),
               child: state.isLoading
                   ? const Tooltip(
                       message: 'Detener',
                       child: Icon(Icons.stop_rounded,
-                          color: Colors.white, size: 22),
+                          color: AppColors.black, size: 22),
                     )
-                  : const Icon(Icons.send_rounded,
-                      color: Colors.black, size: 20),
+                  : const Icon(Icons.arrow_upward_rounded,
+                      color: AppColors.onOrange, size: 22),
             ),
           ),
         ],

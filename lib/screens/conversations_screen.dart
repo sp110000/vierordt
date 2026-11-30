@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
+import '../widgets/vierordt_logo.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import '../models/conversation.dart';
@@ -34,19 +35,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Row(children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: AppColors.tealDark,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child:
-                const Icon(Icons.bolt_rounded, color: AppColors.teal, size: 18),
-          ),
-          const SizedBox(width: 10),
-          const Column(
+        title: const Row(children: [
+          VierordtLogo(size: 32),
+          SizedBox(width: 10),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Vierordt',
@@ -166,7 +158,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             label: const Text('Nueva conversación'),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.teal,
-              foregroundColor: Colors.black,
+              foregroundColor: AppColors.onOrange,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
@@ -276,7 +268,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               state.renameConversation(conv.id, controller.text);
               Navigator.pop(ctx);
             },
-            child: const Text('Guardar', style: TextStyle(color: Colors.black)),
+            child: const Text('Guardar',
+                style: TextStyle(color: AppColors.onOrange)),
           ),
         ],
       ),

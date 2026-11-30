@@ -53,8 +53,8 @@ class RagService {
           : 'Embedder semántico no instalado; recuperación léxica BM25 (FTS5).');
     } catch (e, stackTrace) {
       _onnxReady = false; // Fallback automático a recuperación léxica BM25
-      _log.warning('Embedder semántico no disponible; BM25 (FTS5).', e,
-          stackTrace);
+      _log.warning(
+          'Embedder semántico no disponible; BM25 (FTS5).', e, stackTrace);
     }
   }
 
@@ -178,7 +178,8 @@ class RagService {
       ..sort((a, b) => b.value.compareTo(a.value));
 
     for (final e in scored.take(3)) {
-      _log.fine('[PIPE] semántico id=${e.key.id.length >= 8 ? e.key.id.substring(0, 8) : e.key.id} '
+      _log.fine(
+          '[PIPE] semántico id=${e.key.id.length >= 8 ? e.key.id.substring(0, 8) : e.key.id} '
           'score=${e.value.toStringAsFixed(3)}');
     }
     final results = scored
@@ -233,7 +234,8 @@ class RagService {
       onProgress?.call(i + 1, total);
     }
     await writeCatalogFile(_indexMarker, EmbeddingModel.sha256);
-    _log.info('Re-indexados $total fragmentos con ${EmbeddingModel.displayName}');
+    _log.info(
+        'Re-indexados $total fragmentos con ${EmbeddingModel.displayName}');
   }
 
   /// Extrae los nombres de documentos fuente de los chunks recuperados.
@@ -242,7 +244,6 @@ class RagService {
   }
 
   /// Etiqueta descriptiva del motor de búsqueda activo para la UI.
-  String get engineLabel => _onnxReady
-      ? 'Búsqueda por significado'
-      : 'Búsqueda por palabras clave';
+  String get engineLabel =>
+      _onnxReady ? 'Búsqueda por significado' : 'Búsqueda por palabras clave';
 }

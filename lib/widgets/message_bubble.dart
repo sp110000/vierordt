@@ -6,10 +6,15 @@ import '../app_colors.dart';
 import '../models/message.dart';
 import 'source_citations.dart';
 import 'streaming_dots.dart';
+import 'vierordt_logo.dart';
 
 class MessageBubble extends StatelessWidget {
   final ChatMessage message;
-  const MessageBubble({super.key, required this.message});
+
+  /// La respuesta se está generando: el oso del avatar se anima.
+  final bool streaming;
+  const MessageBubble(
+      {super.key, required this.message, this.streaming = false});
 
   @override
   Widget build(BuildContext context) {
@@ -99,24 +104,16 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
-  Widget _avatar() => Container(
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(
-          color: AppColors.tealDark,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: const Icon(Icons.bolt_rounded, // el mismo rayo del logotipo
-            size: 16, color: AppColors.teal),
-      );
+  Widget _avatar() => VierordtLogo(size: 30, animate: streaming);
 
   Widget _userAvatar() => Container(
         width: 30,
         height: 30,
-        decoration: BoxDecoration(
-          color: AppColors.userBubble.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(8),
+        decoration: const BoxDecoration(
+          color: AppColors.black,
+          shape: BoxShape.circle,
         ),
-        child: const Icon(Icons.person_rounded, size: 16, color: Colors.white),
+        child:
+            const Icon(Icons.person_rounded, size: 16, color: AppColors.white),
       );
 }

@@ -8,7 +8,10 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 
+import 'app_colors.dart';
 import 'app_state.dart';
+import 'app_version.dart';
+import 'widgets/vierordt_logo.dart';
 import 'services/database_service.dart';
 import 'services/diagnostics.dart';
 import 'services/generation_trace.dart';
@@ -37,7 +40,7 @@ void main() {
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.dark,
       ),
     );
 
@@ -149,25 +152,114 @@ class VierordtApp extends StatelessWidget {
   final DatabaseService databaseService;
 
   ThemeData _buildTheme() {
-    const seed = Color(0xFF006B5B);
+    // Diseño de Vierordt: fondo blanco, texto negro, acento naranja #FF6A13
+    // con texto blanco en los botones; formas muy redondeadas.
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.orange,
+      brightness: Brightness.light,
+    ).copyWith(
+      primary: AppColors.orange,
+      onPrimary: AppColors.onOrange,
+      secondary: AppColors.black,
+      onSecondary: AppColors.white,
+      surface: AppColors.white,
+      onSurface: AppColors.black,
+      surfaceContainerHighest: AppColors.surfaceGrey,
+      outline: AppColors.lineStrong,
+      outlineVariant: AppColors.line,
+      error: AppColors.danger,
+    );
+    final pill =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(22));
     return ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: seed,
-        brightness: Brightness.dark,
-        surface: const Color(0xFF0D1B1E),
-        onSurface: const Color(0xFFE8F5F3),
-      ),
-      scaffoldBackgroundColor: const Color(0xFF0D1B1E),
-      fontFamily: 'Roboto',
+      colorScheme: scheme,
+      scaffoldBackgroundColor: AppColors.white,
+      fontFamily: 'InstrumentSans',
+      fontFamilyFallback: const ['Roboto'],
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF0D1B1E),
-        foregroundColor: Color(0xFFE8F5F3),
+        backgroundColor: AppColors.white,
+        foregroundColor: AppColors.black,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.line),
+        ),
+      ),
+      dividerColor: AppColors.line,
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.orange,
+          foregroundColor: AppColors.onOrange,
+          elevation: 0,
+          shape: pill,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.orange,
+          foregroundColor: AppColors.onOrange,
+          shape: pill,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.black,
+          side: const BorderSide(color: AppColors.lineStrong),
+          shape: pill,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.black),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.orange,
+        foregroundColor: AppColors.onOrange,
         elevation: 0,
       ),
-      cardTheme: const CardThemeData(
-        color: Color(0xFF152226),
-        elevation: 0,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.white,
+        hintStyle: const TextStyle(color: AppColors.placeholder),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: const BorderSide(color: AppColors.lineStrong),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: const BorderSide(color: AppColors.lineStrong),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: const BorderSide(color: AppColors.black, width: 1.5),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? AppColors.white : null),
+        trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? AppColors.orange : null),
+      ),
+      progressIndicatorTheme:
+          const ProgressIndicatorThemeData(color: AppColors.orange),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.black,
+        contentTextStyle: TextStyle(color: AppColors.white),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: AppColors.black,
+        selectedItemColor: AppColors.orange,
+        unselectedItemColor: AppColors.onBlackText,
       ),
     );
   }
@@ -228,8 +320,6 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     // Navega a la pantalla de chat. Esta función se pasa a ConversationsScreen.
     void openChat(String conversationId) {
       Navigator.of(context).push(MaterialPageRoute(
@@ -246,37 +336,145 @@ class _MainScreenState extends State<MainScreen> {
       const SettingsScreen(),
     ];
 
+    final body = IndexedStack(
+      index: _selectedIndex,
+      children: widgetOptions,
+    );
+
+    // Escritorio y tableta (≥ 900 px): menú lateral negro del diseño. Móvil:
+    // barra inferior negra. Mismas tres secciones en ambos casos.
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    if (wide) {
+      return Scaffold(
+        body: Row(
+          children: [
+            _SideMenu(selected: _selectedIndex, onSelect: _onItemTapped),
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: widgetOptions,
-      ),
+      body: body,
       bottomNavigationBar: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            activeIcon: Icon(Icons.chat_bubble_rounded),
-            label: 'Chat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.folder_outlined),
-            activeIcon: Icon(Icons.folder_rounded),
-            label: 'Fuentes',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
-            activeIcon: Icon(Icons.settings_rounded),
-            label: 'Ajustes',
-          ),
+        items: [
+          for (final d in _destinos)
+            BottomNavigationBarItem(
+              icon: Icon(d.icon),
+              activeIcon: Icon(d.activeIcon),
+              label: d.label,
+            ),
         ],
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
-        backgroundColor: theme.colorScheme.surface,
-        selectedItemColor: theme.colorScheme.primary,
-        unselectedItemColor: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+        backgroundColor: AppColors.black,
+        selectedItemColor: AppColors.orange,
+        unselectedItemColor: AppColors.onBlackText,
         type: BottomNavigationBarType.fixed,
         showUnselectedLabels: false,
         showSelectedLabels: false,
+      ),
+    );
+  }
+}
+
+class _Destino {
+  const _Destino(this.label, this.icon, this.activeIcon);
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+}
+
+const _destinos = [
+  _Destino(
+      'Chat', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
+  _Destino('Fuentes', Icons.folder_outlined, Icons.folder_rounded),
+  _Destino('Ajustes', Icons.settings_outlined, Icons.settings_rounded),
+];
+
+/// Menú lateral negro (280 px) del diseño de Vierordt.
+class _SideMenu extends StatelessWidget {
+  const _SideMenu({required this.selected, required this.onSelect});
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 280,
+      color: AppColors.black,
+      padding: const EdgeInsets.fromLTRB(12, 20, 12, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Row(children: [
+              VierordtLogo(size: 30),
+              SizedBox(width: 10),
+              Text('Vierordt',
+                  style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600)),
+              Spacer(),
+              Text('v$kAppVersion',
+                  style:
+                      TextStyle(color: AppColors.onBlackMuted, fontSize: 12)),
+            ]),
+          ),
+          const SizedBox(height: 24),
+          for (var i = 0; i < _destinos.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Material(
+                color: i == selected
+                    ? AppColors.sidebarActive
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => onSelect(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    child: Row(children: [
+                      Icon(
+                          i == selected
+                              ? _destinos[i].activeIcon
+                              : _destinos[i].icon,
+                          size: 20,
+                          color: i == selected
+                              ? AppColors.white
+                              : AppColors.onBlackText),
+                      const SizedBox(width: 12),
+                      Text(_destinos[i].label,
+                          style: TextStyle(
+                              fontSize: 14,
+                              color: i == selected
+                                  ? AppColors.white
+                                  : AppColors.onBlackText)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          const Spacer(),
+          const Divider(color: AppColors.sidebarActive, height: 24),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Row(children: [
+              Icon(Icons.circle, size: 8, color: AppColors.orange),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text('Sin conexión · nada sale de este equipo',
+                    style:
+                        TextStyle(color: AppColors.onBlackMuted, fontSize: 12)),
+              ),
+            ]),
+          ),
+        ],
       ),
     );
   }

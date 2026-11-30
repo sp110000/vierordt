@@ -140,7 +140,7 @@ class SettingsScreen extends StatelessWidget {
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.teal,
-                foregroundColor: Colors.black,
+                foregroundColor: AppColors.onOrange,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -251,7 +251,6 @@ class _SectionHeader extends StatelessWidget {
     );
   }
 }
-
 
 /// «Usar GPU (experimental)». Se aplica al reiniciar la app (ver GpuSettings).
 class _GpuSection extends StatelessWidget {

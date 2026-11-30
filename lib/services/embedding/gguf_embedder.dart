@@ -67,10 +67,8 @@ class GgufEmbedder implements Embedder {
   int get dimension => _model?.dimension ?? EmbeddingModel.dimension;
 
   @override
-  Future<List<double>> encode(String text, {bool query = false}) =>
-      _model!.embed(query
-          ? EmbeddingModel.query(text)
-          : EmbeddingModel.passage(text));
+  Future<List<double>> encode(String text, {bool query = false}) => _model!
+      .embed(query ? EmbeddingModel.query(text) : EmbeddingModel.passage(text));
 
   @override
   void dispose() {

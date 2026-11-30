@@ -1,19 +1,42 @@
 // lib/app_colors.dart
+//
+// Paleta de Vierordt (design/vierordt/DISENO.md): solo negro, blanco y el
+// naranja de historiasclinicas.net, más grises neutros. Los nombres antiguos
+// (teal, surface…) se conservan como alias para no tocar cada pantalla: ahora
+// apuntan a la paleta nueva.
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const bg = Color(0xFF0D1B1E);
-  static const surface = Color(0xFF152226);
-  static const surface2 = Color(0xFF1C2E32);
-  static const teal = Color(0xFF00BFA5);
-  static const tealDark = Color(0xFF006B5B);
-  static const tealLight = Color(0xFF80CBC4);
-  static const text = Color(0xFFE8F5F3);
-  static const textMuted = Color(0xFF7EA9A3);
-  static const userBubble = Color(0xFF00796B);
-  static const aiBubble = Color(0xFF1C2E32);
-  static const danger = Color(0xFFEF5350);
-  static const warning = Color(0xFFFFB300);
-  static const success = Color(0xFF66BB6A);
-  static const divider = Color(0xFF1F3338);
+  // ── Tokens del diseño ─────────────────────────────────────────────────────
+  static const black = Color(0xFF000000);
+  static const white = Color(0xFFFFFFFF);
+  static const orange = Color(0xFFFF6A13);
+
+  /// Texto sobre los botones naranjas (blanco, por decisión de diseño).
+  static const onOrange = white;
+  static const sidebarRaised = Color(0xFF171717);
+  static const sidebarActive = Color(0xFF262626);
+  static const onBlackMuted = Color(0xFFA3A3A3);
+  static const onBlackText = Color(0xFFD4D4D4);
+  static const muted = Color(0xFF525252);
+  static const placeholder = Color(0xFF737373);
+  static const line = Color(0xFFE5E5E5);
+  static const lineStrong = Color(0xFFD4D4D4);
+  static const surfaceGrey = Color(0xFFF5F5F5);
+
+  // ── Alias usados por la app ───────────────────────────────────────────────
+  static const bg = white;
+  static const surface = surfaceGrey;
+  static const surface2 = white;
+  static const teal = orange; // acento
+  static const tealDark = black; // fondos de iconos y estados activos
+  static const tealLight = orange;
+  static const text = black;
+  static const textMuted = muted;
+  static const userBubble = surfaceGrey;
+  static const aiBubble = white;
+  static const danger = Color(0xFFB42318);
+  static const warning = Color(0xFFB45309);
+  static const success = Color(0xFF15803D);
+  static const divider = line;
 }

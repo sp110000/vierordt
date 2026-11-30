@@ -62,9 +62,8 @@ class WebEmbedder implements Embedder {
   @override
   Future<List<double>> encode(String text, {bool query = false}) async {
     final v = await requireGlue()
-        .embed(query
-            ? EmbeddingModel.query(text)
-            : EmbeddingModel.passage(text))
+        .embed(
+            query ? EmbeddingModel.query(text) : EmbeddingModel.passage(text))
         .toDart;
     return v.toDart.map((e) => e.toDartDouble).toList(growable: false);
   }

@@ -70,6 +70,7 @@ class WebConversationExporter implements ConversationExporter {
     a.callMethod('click'.toJS);
     body.callMethod('removeChild'.toJS, a);
     // Se revoca después: algunos navegadores leen el Blob tras el click.
-    Future<void>.delayed(const Duration(seconds: 30), () => _revokeObjectUrl(url));
+    Future<void>.delayed(
+        const Duration(seconds: 30), () => _revokeObjectUrl(url));
   }
 }
