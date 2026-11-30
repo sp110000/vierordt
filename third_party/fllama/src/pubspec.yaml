@@ -25,9 +25,10 @@ dev_dependencies:
 
 flutter:
   plugin:
+    # [Vierordt] Android YA NO declara este plugin: usa el motor llama.cpp
+    # actual (packages/vierordt_llm). Compilarlo aquí metía en el APK un segundo
+    # llama.cpp, antiguo, y exigía CMake 3.31.0 del SDK. El código Android (con
+    # el parche T4) se conserva por si hiciera falta volver atrás.
     platforms:
-      android:
-        package: ink.xcl.fllama
-        pluginClass: FllamaPlugin
       ios:
         pluginClass: FllamaPlugin
