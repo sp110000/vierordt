@@ -1,0 +1,76 @@
+# Genera los modelos auxiliares que Vierordt descarga bajo demanda y los publica
+# en la release `modelos` (no es una versión de la app).
+#
+#   multilingual-e5-small-q5_0.gguf  embeddings de la búsqueda por significado
+#
+# Se convierten aquí, con el llama.cpp del submódulo, en vez de usar un GGUF de
+# terceros: los publicados en Hugging Face (probados el 2026-11-30) traían el
+# tokenizador equivocado (WordPiece en vez del SentencePiece de XLM-R) y daban
+# vectores sin sentido. Verificado contra transformers: coseno 0,821/0,726 frente
+# a 0,819/0,719 de la referencia.
+#
+# El SHA-256 está fijado: si la conversión cambia (otro llama.cpp), el workflow
+# falla y hay que revisar la calidad y actualizar también el catálogo
+# (lib/services/embedding/embedding_model.dart).
+name: Modelos
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  E5_SHA256: cad988ec6baa995e8951bf213f23c6764d11d9591fbda7c712cf28087a21b50c
+
+jobs:
+  e5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencias del conversor
+        run: |
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -q numpy sentencepiece transformers safetensors protobuf
+          pip install -q -e packages/vierordt_llm/src/llama.cpp/gguf-py
+      - name: Descargar intfloat/multilingual-e5-small
+        run: |
+          mkdir -p e5/1_Pooling
+          for f in config.json model.safetensors sentencepiece.bpe.model tokenizer.json \
+                   tokenizer_config.json special_tokens_map.json modules.json 1_Pooling/config.json; do
+            curl -sfL -o "e5/$f" "https://huggingface.co/intfloat/multilingual-e5-small/resolve/main/$f"
+          done
+          # El config dice BertModel, pero el tokenizador es de XLM-R: sin este
+          # cambio el conversor escribe un vocabulario WordPiece incorrecto. Sin
+          # pad_token_id no recorta las posiciones (BERT las numera desde 0).
+          python -c "import json;p='e5/config.json';c=json.load(open(p));c['architectures']=['XLMRobertaModel'];c.pop('pad_token_id',None);json.dump(c,open(p,'w'),indent=1)"
+      - name: Convertir y cuantizar
+        run: |
+          python packages/vierordt_llm/src/llama.cpp/convert_hf_to_gguf.py e5 --outtype f16 --outfile e5-f16.gguf
+          cmake -S packages/vierordt_llm/src/llama.cpp -B qb -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF \
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF > /dev/null
+          cmake --build qb --target llama-quantize -j4 > /dev/null
+          # Vocabulario (250k x 384) en Q5_0 para quedar por debajo de 100 MB
+          # (límite por fichero de GitHub Pages); las K-quants no admiten 384.
+          ./qb/bin/llama-quantize --token-embedding-type q5_0 e5-f16.gguf multilingual-e5-small-q5_0.gguf q8_0
+          ls -l multilingual-e5-small-q5_0.gguf
+          echo "${E5_SHA256}  multilingual-e5-small-q5_0.gguf" | sha256sum -c -
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: modelos
+          name: Modelos auxiliares
+          make_latest: false
+          body: |
+            Modelos que Vierordt descarga bajo demanda. **No es una versión de la app.**
+
+            - `multilingual-e5-small-q5_0.gguf` (96 MB): embeddings de la búsqueda por
+              significado en documentos. Convertido de
+              [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)
+              (licencia MIT) con el llama.cpp de Vierordt. SHA-256 `${{ env.E5_SHA256 }}`.
+          files: multilingual-e5-small-q5_0.gguf
