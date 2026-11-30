@@ -119,6 +119,13 @@ set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 # Aceleración por GPU: Metal se activa solo en Apple. En Linux/Windows,
 # activa Vulkan al compilar con -DGGML_VULKAN=ON (requiere el SDK de Vulkan).
+# Windows: el subproyecto vulkan-shaders-gen anida tanto sus carpetas dentro
+# del build de Flutter que MSBuild supera los 260 caracteres (FTK1011). Con
+# VLLM_EP_BASE (p. ej. C:/vk, lo fija el workflow) va a una ruta corta.
+if (WIN32 AND DEFINED ENV{VLLM_EP_BASE})
+  file(TO_CMAKE_PATH "$ENV{VLLM_EP_BASE}" _vllm_ep_base)
+  set_property(DIRECTORY PROPERTY EP_BASE "${_vllm_ep_base}")
+endif()
 add_subdirectory(llama.cpp llama_build EXCLUDE_FROM_ALL)
 
 if (VLLM_CPU_VARIANTS_DIR AND NOT WIN32)

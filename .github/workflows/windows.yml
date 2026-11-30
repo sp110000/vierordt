@@ -60,6 +60,7 @@ jobs:
       - name: Build Windows
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (se usa solo si el usuario activa la GPU)
+          VLLM_EP_BASE: 'C:/vk' # rutas cortas para vulkan-shaders-gen (MAX_PATH)
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: flutter build windows --release
 
