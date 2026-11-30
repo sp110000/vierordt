@@ -9,9 +9,12 @@
 # vectores sin sentido. Verificado contra transformers: coseno 0,821/0,726 frente
 # a 0,819/0,719 de la referencia.
 #
-# El SHA-256 está fijado: si la conversión cambia (otro llama.cpp), el workflow
-# falla y hay que revisar la calidad y actualizar también el catálogo
-# (lib/services/embedding/embedding_model.dart).
+# La conversión no es reproducible byte a byte (depende de las versiones de
+# torch/transformers), así que el SHA-256 no se fija aquí: se imprime en el log
+# y en la release. Tras publicar, descarga el fichero, pasa
+# packages/vierordt_llm/test/embed_e2e_test.dart con él y copia su SHA-256 a
+# lib/services/embedding/embedding_model.dart. La app verifica ese SHA al
+# descargar: volver a ejecutar este workflow sin actualizarlo rompe la descarga.
 name: Modelos
 
 on:
@@ -19,9 +22,6 @@ on:
 
 permissions:
   contents: write
-
-env:
-  E5_SHA256: cad988ec6baa995e8951bf213f23c6764d11d9591fbda7c712cf28087a21b50c
 
 jobs:
   e5:
@@ -60,7 +60,8 @@ jobs:
           # (límite por fichero de GitHub Pages); las K-quants no admiten 384.
           ./qb/bin/llama-quantize --token-embedding-type q5_0 e5-f16.gguf multilingual-e5-small-q5_0.gguf q8_0
           ls -l multilingual-e5-small-q5_0.gguf
-          echo "${E5_SHA256}  multilingual-e5-small-q5_0.gguf" | sha256sum -c -
+          echo "E5_SHA256=$(sha256sum multilingual-e5-small-q5_0.gguf | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          sha256sum multilingual-e5-small-q5_0.gguf
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: modelos
