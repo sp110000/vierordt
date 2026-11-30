@@ -19,6 +19,7 @@
 #if defined(VLLM_CPU_VARIANTS) || defined(VLLM_CPU_VARIANTS_DIR)
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX  // windows.h no debe redefinir min/max (rompe std::min)
 #include <windows.h>
 #else
 #include <dlfcn.h>
