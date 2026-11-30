@@ -17,7 +17,8 @@
 
 #ifdef VLLM_CPU_VARIANTS
 #include <dlfcn.h>
-
+#endif
+#if defined(VLLM_CPU_VARIANTS) || defined(VLLM_CPU_VARIANTS_DIR)
 #include "ggml-backend.h"
 #endif
 
@@ -110,6 +111,12 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
 #endif
 #ifdef VLLM_CPU_VARIANTS
     g_build_info += " cpu=" + load_best_cpu_variant();
+#endif
+#ifdef VLLM_CPU_VARIANTS_DIR
+    // Windows: las ggml-cpu-*.dll van junto al exe; ggml elige la de mayor
+    // puntuación que admite esta CPU (0xc000001d si se usa una que no).
+    ggml_backend_load_all();
+    g_build_info += " backends=" + std::to_string(ggml_backend_reg_count());
 #endif
     llama_backend_init();
   });

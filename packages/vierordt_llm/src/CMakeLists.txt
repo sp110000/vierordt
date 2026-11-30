@@ -20,6 +20,16 @@ if (ANDROID AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
   set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
   set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
   set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
+elseif (WIN32)
+  # Windows x64: igual, variantes x86 (x64 genérica, SSE4.2, AVX, AVX2, AVX-512,
+  # AVX-VNNI). Compilado en estático con AVX2 la app se cerraba con
+  # 0xc000001d (instrucción ilegal) en un PC cuya CPU no la tiene. ggml carga
+  # la mejor del directorio del exe (ggml_backend_load_all).
+  set(VLLM_CPU_VARIANTS OFF)
+  set(VLLM_CPU_VARIANTS_DIR ON)
+  set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+  set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
+  set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
 else()
   set(VLLM_CPU_VARIANTS OFF)
   set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
@@ -53,6 +63,16 @@ if (VLLM_CPU_VARIANTS)
   # pedir que se compilen (llama.cpp está con EXCLUDE_FROM_ALL).
   # Solo ARMv8: las ARMv9 (SVE/SME) no se cargan (ver vierordt_llm.cpp).
   foreach(v android_armv8.0_1 android_armv8.2_1 android_armv8.2_2 android_armv8.6_1)
+    add_dependencies(vierordt_llm ggml-cpu-${v})
+  endforeach()
+endif()
+if (VLLM_CPU_VARIANTS_DIR)
+  target_compile_definitions(vierordt_llm PRIVATE VLLM_CPU_VARIANTS_DIR=1)
+  target_link_libraries(vierordt_llm PRIVATE ggml)
+  set(VLLM_X86_VARIANTS x64 sse42 sandybridge haswell skylakex cannonlake
+      cascadelake icelake alderlake)
+  set(VLLM_X86_VARIANTS ${VLLM_X86_VARIANTS} PARENT_SCOPE)
+  foreach(v ${VLLM_X86_VARIANTS})
     add_dependencies(vierordt_llm ggml-cpu-${v})
   endforeach()
 endif()
