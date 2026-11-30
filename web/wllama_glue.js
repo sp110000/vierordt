@@ -247,7 +247,37 @@ async function disposeWllama() {
 
 /// Carga el modelo de [locator]: una URL `local://` ya importada a OPFS, o una
 /// URL http servida junto a la app. Devuelve `true` si quedó cargado.
-async function load(locator, nCtx) {
+// Las cargas van EN COLA: cada una descarta el modelo anterior, así que dos a la
+// vez (la autocarga del arranque y "Instalar" del catálogo) dejaban la instancia
+// global sin modelo y la generación fallaba con un `RangeError` opaco
+// ("Invalid typed array length: 1163217991" = cabecera GLUE). Reproducido en
+// Chromium.
+let loadQueue = Promise.resolve();
+function load(locator, nCtx) {
+  const run = loadQueue.then(() => loadNow(locator, nCtx));
+  loadQueue = run.catch(() => {});
+  return run;
+}
+
+/// Comprueba, ANTES de descartar el modelo actual, que una URL http(s) responde
+/// y apunta a un GGUF (4 bytes por rango). Sin esto, una carga que iba a fallar
+/// (p. ej. la autocarga de `models/model.gguf`, 404 en producción) destruía el
+/// modelo ya cargado. Cubre además la firma GGUF en las cargas por URL
+/// (`docs/17` §4.9), que antes solo se validaba al importar a OPFS.
+async function assertRemoteGguf(url) {
+  const res = await fetch(url, { headers: { Range: 'bytes=0-3' } });
+  if (!res.ok) throw new Error(`no se pudo leer ${url}: HTTP ${res.status}`);
+  const head = new Uint8Array(await res.arrayBuffer()).slice(0, 4);
+  const magic = String.fromCharCode(...head);
+  if (magic !== 'GGUF') {
+    throw new Error(`${url} no es un modelo GGUF (firma "${magic}")`);
+  }
+}
+
+async function loadNow(locator, nCtx) {
+  if (!locator.startsWith(LOCAL_URL_PREFIX)) {
+    await assertRemoteGguf(new URL(locator, document.baseURI).href);
+  }
   await disposeWllama();
   wllama = new Wllama(CONFIG_PATHS, { allowOffline: true });
 

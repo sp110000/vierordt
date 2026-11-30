@@ -516,6 +516,27 @@ class ModelManager extends ChangeNotifier {
     if (getState(id) == ModelState.downloading) return;
 
     final config = models[id]!;
+
+    // En web no hay descarga gestionada a disco: wllama carga el modelo desde
+    // su URL y lo guarda en OPFS. Antes, "Descargar" llegaba a
+    // WebModelStore.download y la pantalla mostraba "Unsupported operation: La
+    // descarga gestionada no está implementada en web" (visto en
+    // historiasclinicas.net/vierordt).
+    if (kIsWeb) {
+      CatalogEntry? entry;
+      for (final e in catalog.entries) {
+        if (e.url == config.url) entry = e;
+      }
+      entry ??= recommendedModel;
+      if (entry == null) {
+        _setState(id, ModelState.error,
+            error: 'Elige un modelo del catálogo o arrastra un archivo .gguf.');
+        return;
+      }
+      await installCatalogModel(entry);
+      return;
+    }
+
     if (config.url.trim().isEmpty) {
       _setState(id, ModelState.error,
           error: 'Modelo no configurado: falta la URL de descarga.');
@@ -779,7 +800,11 @@ class ModelManager extends ChangeNotifier {
             locator: _webAutoModelUrl, name: 'model.gguf', sizeBytes: -1),
       );
     } catch (e) {
-      _setState(id, ModelState.notDownloaded);
+      // Si mientras tanto se instaló un modelo (catálogo o .gguf del usuario),
+      // este fallo de la autocarga no debe pisar su estado.
+      if (getState(id) == ModelState.loading && _activeModel == null) {
+        _setState(id, ModelState.notDownloaded);
+      }
       _log.info('[MODEL] Web: sin modelo ($e). Suelta un .gguf sobre el chat, '
           'o coloca uno en web/models/model.gguf.');
     }
