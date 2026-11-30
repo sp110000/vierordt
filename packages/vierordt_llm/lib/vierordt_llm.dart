@@ -64,6 +64,10 @@ class LlamaModel {
   final int nCtx;
 
   bool _busy = false;
+
+  /// Tokens del prompt reutilizados de la caché KV en la última generación (el
+  /// resto se evaluó). En una conversación, casi todo el prompt se reutiliza.
+  int lastReusedTokens = 0;
   bool _disposed = false;
   VllmBindings? _stopBindings;
 
@@ -72,8 +76,8 @@ class LlamaModel {
   static Future<LlamaModel> load(String path,
       {int nCtx = 4096, int nThreads = 0, int nGpuLayers = -1}) async {
     final ready = ReceivePort();
-    final isolate = await Isolate.spawn(_worker, ready.sendPort,
-        debugName: 'vierordt_llm');
+    final isolate =
+        await Isolate.spawn(_worker, ready.sendPort, debugName: 'vierordt_llm');
     final events = StreamIterator(ready);
     await events.moveNext();
     final commands = events.current as SendPort;
@@ -85,8 +89,8 @@ class LlamaModel {
       isolate.kill(priority: Isolate.immediate);
       throw LlamaException(reply[1] as String);
     }
-    return LlamaModel._(isolate, commands, reply[1] as int,
-        reply[2] as String?, reply[3] as int);
+    return LlamaModel._(isolate, commands, reply[1] as int, reply[2] as String?,
+        reply[3] as int);
   }
 
   /// Genera desde [prompt] (ya formateado). Emite fragmentos de texto. Cancelar
@@ -109,6 +113,7 @@ class LlamaModel {
           if (!out.isClosed) out.add(m[1] as String);
         case 'done':
           _busy = false;
+          lastReusedTokens = m[2] as int;
           port.close();
           final code = m[1] as int;
           if (code < 0 && !out.isClosed) {
@@ -150,7 +155,8 @@ class LlamaModel {
     _disposed = true;
     final done = ReceivePort();
     _commands.send(['free', done.sendPort]);
-    await done.first.timeout(const Duration(seconds: 30), onTimeout: () => null);
+    await done.first
+        .timeout(const Duration(seconds: 30), onTimeout: () => null);
     done.close();
     _isolate.kill(priority: Isolate.beforeNextEvent);
   }
@@ -244,7 +250,7 @@ void _worker(SendPort ready) {
           ..free(s)
           ..free(prompt);
         _genPort = null;
-        reply.send(['done', code]);
+        reply.send(['done', code, b.lastReused(model)]);
       case 'free':
         if (model != nullptr) b.free(model);
         model = nullptr;

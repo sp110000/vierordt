@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 1
+#define VLLM_ABI_VERSION 2
 
 typedef struct vllm_model vllm_model;
 
@@ -69,6 +69,11 @@ VLLM_API int32_t vllm_n_ctx(vllm_model *m);
 VLLM_API int32_t vllm_generate(vllm_model *m, const char *prompt,
                                vllm_sampling s, const char *const *stops,
                                int32_t n_stops, vllm_token_cb cb, void *user);
+
+// Tokens del prompt reutilizados de la caché KV en la última vllm_generate
+// (diagnóstico). La caché se conserva entre peticiones: solo se evalúa lo que
+// difiere del prompt anterior (prompt de sistema e historial ya están).
+VLLM_API int32_t vllm_last_reused(vllm_model *m);
 
 // Pide detener la generación en curso. Seguro desde CUALQUIER hilo: corta
 // también el prefill (callback de aborto de llama.cpp).

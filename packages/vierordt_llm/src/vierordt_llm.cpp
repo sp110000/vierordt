@@ -23,6 +23,11 @@ struct vllm_model {
   bool has_template = false;
   int32_t n_batch = 512;
   std::atomic<bool> stop{false};
+  // Tokens que hay AHORA en la caché KV (secuencia 0), en orden de posición.
+  // Permite reutilizar el prefijo común entre peticiones: el prompt de sistema
+  // y los turnos previos no se vuelven a evaluar.
+  std::vector<llama_token> kv_tokens;
+  int32_t last_reused = 0;
 };
 
 static std::once_flag g_backend_once;
@@ -163,14 +168,13 @@ static int32_t eval(vllm_model *m, llama_batch_ext *batch,
   return 0;
 }
 
+int32_t vllm_last_reused(vllm_model *m) { return m ? m->last_reused : 0; }
+
 int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
                       const char *const *stops_c, int32_t n_stops,
                       vllm_token_cb cb, void *user) {
   if (!m || !prompt) return -1;
   m->stop.store(false);
-
-  // Cada petición trae el historial completo: se parte de memoria limpia.
-  llama_memory_clear(llama_get_memory(m->ctx), true);
 
   const int32_t plen = (int32_t)strlen(prompt);
   const int32_t n_prompt =
@@ -185,6 +189,24 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
   if (n_prompt >= n_ctx) return -3;
   int32_t n_predict = s.n_predict > 0 ? s.n_predict : 512;
   if (n_prompt + n_predict > n_ctx) n_predict = n_ctx - n_prompt;
+
+  // Reutilización del prefijo: cada petición trae el historial completo, pero
+  // casi todo ya está en la caché KV de la petición anterior. Solo se evalúa lo
+  // nuevo. Se deja al menos 1 token por evaluar para obtener logits.
+  llama_memory_t mem = llama_get_memory(m->ctx);
+  int32_t n_reuse = 0;
+  {
+    const size_t lim = std::min(m->kv_tokens.size(), (size_t)n_prompt - 1);
+    while ((size_t)n_reuse < lim && m->kv_tokens[(size_t)n_reuse] == toks[(size_t)n_reuse]) {
+      ++n_reuse;
+    }
+  }
+  if (n_reuse > 0 && !llama_memory_seq_rm(mem, 0, n_reuse, -1)) {
+    n_reuse = 0;  // el modelo no admite recortar la caché (p. ej. recurrente)
+  }
+  if (n_reuse == 0) llama_memory_clear(mem, true);
+  m->kv_tokens.assign(toks.begin(), toks.begin() + n_reuse);
+  m->last_reused = n_reuse;
 
   std::vector<std::string> stops;
   for (int32_t i = 0; i < n_stops; ++i) {
@@ -215,9 +237,13 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
   int32_t generated = 0;
   std::string pending;  // texto aún no emitido (posible inicio de parada)
 
-  if (eval(m, batch, toks.data(), n_prompt, 0) != 0) {
+  if (eval(m, batch, toks.data() + n_reuse, n_prompt - n_reuse, n_reuse) != 0) {
+    // Tras un fallo o aborto la caché queda en estado incierto: no reutilizar.
+    m->kv_tokens.clear();
+    llama_memory_clear(mem, true);
     result = m->stop.load() ? 0 : -4;
   } else {
+    m->kv_tokens.insert(m->kv_tokens.end(), toks.begin() + n_reuse, toks.end());
     llama_pos pos = n_prompt;
     char buf[512];
     while (generated < n_predict && !m->stop.load()) {
@@ -245,9 +271,12 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
       if (hit) break;
 
       if (eval(m, batch, &id, 1, pos) != 0) {
+        m->kv_tokens.clear();
+        llama_memory_clear(mem, true);
         if (!m->stop.load()) result = -4;
         break;
       }
+      m->kv_tokens.push_back(id);
       ++pos;
     }
     if (result == 0 && !pending.empty() && cb && !m->stop.load()) {

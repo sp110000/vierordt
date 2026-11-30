@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 1;
+const int expectedAbiVersion = 2;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -71,6 +71,8 @@ class VllmBindings {
                 int,
                 Pointer<NativeFunction<TokenCbNative>>,
                 Pointer<Void>)>('vllm_generate'),
+        lastReused = lib.lookupFunction<Int32 Function(Pointer<Void>),
+            int Function(Pointer<Void>)>('vllm_last_reused'),
         stop = lib.lookupFunction<Void Function(Pointer<Void>),
             void Function(Pointer<Void>)>('vllm_stop'),
         free = lib.lookupFunction<Void Function(Pointer<Void>),
@@ -82,9 +84,15 @@ class VllmBindings {
       load;
   final Pointer<Utf8> Function(Pointer<Void>) chatTemplate;
   final int Function(Pointer<Void>) nCtx;
-  final int Function(Pointer<Void>, Pointer<Utf8>, VllmSampling,
-      Pointer<Pointer<Utf8>>, int, Pointer<NativeFunction<TokenCbNative>>,
+  final int Function(
+      Pointer<Void>,
+      Pointer<Utf8>,
+      VllmSampling,
+      Pointer<Pointer<Utf8>>,
+      int,
+      Pointer<NativeFunction<TokenCbNative>>,
       Pointer<Void>) generate;
+  final int Function(Pointer<Void>) lastReused;
   final void Function(Pointer<Void>) stop;
   final void Function(Pointer<Void>) free;
 
@@ -105,7 +113,8 @@ class VllmBindings {
     final b = VllmBindings(lib);
     final abi = b.abiVersion();
     if (abi != expectedAbiVersion) {
-      throw StateError('vierordt_llm: ABI $abi, se esperaba $expectedAbiVersion');
+      throw StateError(
+          'vierordt_llm: ABI $abi, se esperaba $expectedAbiVersion');
     }
     return b;
   }

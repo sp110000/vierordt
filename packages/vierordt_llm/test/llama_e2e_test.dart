@@ -36,14 +36,13 @@ void main() {
 
   test('genera texto coherente en streaming', () async {
     final sw = Stopwatch()..start();
-    final pieces = await m
-        .generate(prompt,
-            sampling: const LlamaSampling(temperature: 0, nPredict: 16),
-            stops: const ['<|im_end|>'])
-        .toList();
+    final pieces = await m.generate(prompt,
+        sampling: const LlamaSampling(temperature: 0, nPredict: 16),
+        stops: const ['<|im_end|>']).toList();
     final text = pieces.join();
     // ignore: avoid_print
-    print('respuesta="$text" fragmentos=${pieces.length} ${sw.elapsedMilliseconds}ms');
+    print(
+        'respuesta="$text" fragmentos=${pieces.length} ${sw.elapsedMilliseconds}ms');
     expect(pieces.length, greaterThan(0));
     expect(text.toLowerCase(), contains('par'));
     expect(text, isNot(contains('<|im_end|>')));
@@ -52,7 +51,9 @@ void main() {
   test('cancelar la suscripción detiene la generación', () async {
     final got = <String>[];
     final sub = m
-        .generate(prompt.replaceFirst('Responde con una palabra.', 'Escribe un poema largo.'),
+        .generate(
+            prompt.replaceFirst(
+                'Responde con una palabra.', 'Escribe un poema largo.'),
             sampling: const LlamaSampling(nPredict: 400))
         .listen(got.add);
     await Future.delayed(const Duration(milliseconds: 600));
@@ -65,8 +66,36 @@ void main() {
     expect(got.length - n, lessThanOrEqualTo(2));
     // El modelo vuelve a estar disponible.
     final again = await m
-        .generate(prompt, sampling: const LlamaSampling(temperature: 0, nPredict: 8))
+        .generate(prompt,
+            sampling: const LlamaSampling(temperature: 0, nPredict: 8))
         .join();
     expect(again, isNotEmpty);
+  }, skip: skip);
+
+  test('reutiliza la caché KV del prefijo entre turnos', () async {
+    const sys = '<|im_start|>system\nEres un asistente conciso.<|im_end|>\n';
+    const t1 = '$sys<|im_start|>user\nMe llamo Ana.<|im_end|>\n'
+        '<|im_start|>assistant\n';
+    final r1 = await m.generate(t1,
+        sampling: const LlamaSampling(temperature: 0, nPredict: 12),
+        stops: const ['<|im_end|>']).join();
+    final t2 = '$t1$r1<|im_end|>\n<|im_start|>user\n¿Cómo me llamo?'
+        '<|im_end|>\n<|im_start|>assistant\n';
+    final sw = Stopwatch()..start();
+    final r2 = await m.generate(t2,
+        sampling: const LlamaSampling(temperature: 0, nPredict: 8),
+        stops: const ['<|im_end|>']).join();
+    // ignore: avoid_print
+    print(
+        'turno2="$r2" reutilizados=${m.lastReusedTokens} ${sw.elapsedMilliseconds}ms');
+    expect(m.lastReusedTokens, greaterThan(15)); // sistema + turno 1
+    expect(r2.toLowerCase(), contains('ana'));
+
+    // Un prompt totalmente distinto no reutiliza nada útil y sigue funcionando.
+    final r3 = await m
+        .generate(prompt,
+            sampling: const LlamaSampling(temperature: 0, nPredict: 8))
+        .join();
+    expect(r3.toLowerCase(), contains('par'));
   }, skip: skip);
 }

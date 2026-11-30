@@ -377,7 +377,7 @@ class ModelManager extends ChangeNotifier {
       return;
     }
 
-    await cancelDownload(id);
+    await cancelDownload(id, reason: 'instalar ${entry.id}');
     if (getState(id) == ModelState.ready) await unloadModel(id, force: true);
     try {
       await _store.delete(models[id]!.fileName);
@@ -561,9 +561,12 @@ class ModelManager extends ChangeNotifier {
     }
   }
 
-  Future<void> cancelDownload(ModelId id) async {
+  Future<void> cancelDownload(ModelId id, {String reason = 'usuario'}) async {
     if (getState(id) != ModelState.downloading) return;
-    _log.info('Cancelando descarga de ${id.name}');
+    // Traza con la pila de llamada: un S22 informó de descargas canceladas al
+    // salir de la pantalla de modelos y la causa no se ve leyendo el código.
+    _log.warning('[MODEL] descarga de ${id.name} CANCELADA (motivo: $reason)\n'
+        '${StackTrace.current.toString().split('\n').take(6).join('\n')}');
 
     // Cambiar el estado hace que isCancelled() sea true en el descargador.
     _setState(id, ModelState.notDownloaded);
@@ -572,7 +575,7 @@ class ModelManager extends ChangeNotifier {
   }
 
   Future<void> deleteModel(ModelId id) async {
-    await cancelDownload(id); // Detiene la descarga si está en curso.
+    await cancelDownload(id, reason: 'borrar modelo');
     if (getState(id) == ModelState.ready) await unloadModel(id);
     // Elimina el fichero del modelo y cualquier descarga parcial pendiente.
     await _store.delete(models[id]!.fileName);
@@ -882,6 +885,11 @@ class ModelManager extends ChangeNotifier {
   // --- Utilidades ---
 
   void _setState(ModelId id, ModelState state, {String? error}) {
+    final prev = _states[id];
+    if (prev != state) {
+      _log.info('[MODEL] ${id.name}: ${prev?.name} -> ${state.name}'
+          '${error == null ? '' : ' ($error)'}');
+    }
     _states[id] = state;
     if (state == ModelState.error) {
       _errorMessages[id] = error ?? 'Error desconocido';

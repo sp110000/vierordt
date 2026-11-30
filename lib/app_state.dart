@@ -99,6 +99,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    ModelManager.instance.removeListener(_onModelManagerChanged);
     unawaited(_currentStreamSubscription?.cancel());
     unawaited(_dropSubscription?.cancel());
     streamingText.dispose();
@@ -133,9 +134,11 @@ class AppState extends ChangeNotifier {
 
     if (!AppState.testMode) {
       _log.info('Inicializando ModelManager...');
+      // Escuchar ANTES de inicializar: la descarga automática del modelo
+      // recomendado puede terminar mientras el usuario ya está en el chat.
+      ModelManager.instance.addListener(_onModelManagerChanged);
       await ModelManager.instance.initialize();
-      nativeModelAvailable =
-          ModelManager.instance.isModelReady(ModelId.general);
+      nativeModelAvailable = _computeModelAvailable();
       _log.info('Motor general nativo disponible: $nativeModelAvailable');
     } else {
       nativeModelAvailable = false;
@@ -328,8 +331,7 @@ class AppState extends ChangeNotifier {
           }
         },
       );
-      nativeModelAvailable =
-          ModelManager.instance.isModelReady(ModelId.general);
+      nativeModelAvailable = _computeModelAvailable();
       _log.info('[MODEL] "${ref.fileName}" cargado: $nativeModelAvailable');
     } finally {
       isLoadingModel = false;
@@ -751,6 +753,25 @@ class AppState extends ChangeNotifier {
       onError?.call('Fallo al eliminar documento: $e');
     } finally {
       onFinish?.call();
+    }
+  }
+
+  /// ¿Hay un modelo con el que responder? Listo en memoria **o** en disco: si
+  /// está en disco, `getContext` lo carga bajo demanda (también tras liberarlo
+  /// al pasar a segundo plano). Antes solo contaba `ready`, y se calculaba una
+  /// vez: un modelo descargado desde el catálogo no se reconocía hasta
+  /// reiniciar la app (probado en un Samsung S22).
+  bool _computeModelAvailable() {
+    final st = ModelManager.instance.getState(ModelId.general);
+    return st == ModelState.ready || st == ModelState.downloaded;
+  }
+
+  void _onModelManagerChanged() {
+    final now = _computeModelAvailable();
+    if (now != nativeModelAvailable) {
+      nativeModelAvailable = now;
+      _log.info('[MODEL] disponibilidad del modelo: $now');
+      notifyListeners();
     }
   }
 

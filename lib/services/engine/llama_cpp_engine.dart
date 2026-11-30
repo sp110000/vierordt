@@ -81,6 +81,8 @@ class LlamaCppEngine implements InferenceEngine {
       buf.write(piece);
       onToken?.call(piece);
     }
+    _log.info('[GEN] llama.cpp: ${model.lastReusedTokens} tokens del prompt '
+        'reutilizados de la caché KV');
     return buf.toString();
   }
 
