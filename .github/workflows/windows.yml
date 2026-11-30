@@ -1,0 +1,63 @@
+# Compila Vierordt para Windows (x64) en un runner de GitHub y publica el
+# resultado como artefacto descargable ("vierordt-windows-x64").
+#
+# Se lanza a mano (Actions → Windows → Run workflow) o al subir a main cambios
+# que afectan a la app nativa. Los runners Windows consumen minutos de Actions
+# al doble que Linux en repositorios privados: por eso el filtro de rutas.
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'packages/**'
+      - 'windows/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/windows.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive   # llama.cpp (packages/vierordt_llm/src/llama.cpp)
+          lfs: true               # assets/models/minilm.onnx (embeddings)
+
+      # Misma versión que fija pubspec.lock (ver CLAUDE.md).
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10
+          channel: stable
+          cache: true
+
+      - name: Dependencias (respetando pubspec.lock)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build Windows
+        run: flutter build windows --release
+
+      - name: Empaquetar
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          Get-ChildItem $out
+          if (-not (Test-Path "$out/vierordt_llm.dll")) { throw "Falta vierordt_llm.dll en el bundle" }
+          Compress-Archive -Path "$out/*" -DestinationPath vierordt-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vierordt-windows-x64
+          path: vierordt-windows-x64.zip
+          retention-days: 30
