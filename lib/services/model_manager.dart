@@ -192,6 +192,14 @@ class ModelManager extends ChangeNotifier {
   /// independiente (preparado para múltiples motores bajo un mismo manager).
   late final GenerationCoordinator _generation = GenerationCoordinator(
     _engine,
+    // En web la inferencia es WebAssembly en CPU, sin GPU: el prefill de un
+    // prompt con PDF + historial puede pasar de los 3 min del nativo. El usuario
+    // siempre puede cortar con ⏹, así que el vigilante solo debe atrapar
+    // cuelgues reales.
+    firstTokenTimeout:
+        kIsWeb ? const Duration(minutes: 15) : const Duration(seconds: 180),
+    interTokenTimeout:
+        kIsWeb ? const Duration(minutes: 2) : const Duration(seconds: 45),
     // Mantiene el flag de "generando" por modelo para el auto-unload.
     onStateChange: (contextId, generating) {
       final id = _modelIdForContext(contextId);

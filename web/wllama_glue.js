@@ -38,8 +38,9 @@
 // wllama 3.x detecta el soporte en runtime (`isSupportMultiThread()`, sonda de
 // `SharedArrayBuffer`) y **degrada a un hilo** si no hay aislamiento
 // cross-origin, en vez de fallar. Con COOP/COEP (ver `web/_headers`) usa varios
-// hilos; sin ellas funciona, más lento. Por eso NO se fija `n_threads`: se deja
-// que wllama aplique su heurística (`hardwareConcurrency / 2`).
+// hilos; sin ellas funciona, más lento. `n_threads` se fija en `loadNow` (todos
+// los núcleos menos uno): la heurística de wllama (la mitad) dejaba el prefill
+// al doble de tiempo.
 
 import { Wllama } from './wllama/esm/index.js';
 
@@ -281,7 +282,16 @@ async function loadNow(locator, nCtx) {
   await disposeWllama();
   wllama = new Wllama(CONFIG_PATHS, { allowOffline: true });
 
-  const params = { n_ctx: nCtx };
+  // Hilos: wllama usa por defecto la MITAD de los núcleos. Medido en Chromium
+  // (Qwen 0.5B, prompt de ~700 tokens): 1 hilo 240 s, 2 hilos 120 s, 3 hilos
+  // 80 s; el prefill escala casi lineal. Se dejan todos menos uno (para la UI),
+  // con tope 8. Sin aislamiento COOP/COEP wllama ignora esto y usa 1 hilo.
+  const cores = navigator.hardwareConcurrency || 2;
+  const params = {
+    n_ctx: nCtx,
+    n_threads: Math.max(1, Math.min(8, cores - 1)),
+    n_batch: 512,
+  };
 
   if (locator.startsWith(LOCAL_URL_PREFIX)) {
     // Modelo en OPFS: se abre como `Model`, cuyos shards son Blobs (handles

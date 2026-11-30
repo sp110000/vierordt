@@ -12,6 +12,7 @@ import 'platform/file_ops.dart';
 import 'vector_math.dart';
 import 'ranking_util.dart';
 import 'citation_util.dart';
+import 'database/fts_query.dart';
 import '../models/source_citation.dart';
 
 class DatabaseService {
@@ -229,8 +230,17 @@ class DatabaseService {
         .get();
     final chunks = entries.map(KnowledgeChunk.fromDriftEntry).toList();
 
-    // Reordenar por el ranking BM25 de FTS5 y limitar a topK.
-    final result = orderByIds(chunks, topIds, (c) => c.id).take(topK).toList();
+    // Umbral de relevancia: BM25 ordena pero no descarta. Un fragmento que solo
+    // comparte una palabra suelta con una pregunta larga no es contexto útil
+    // (y hacía que el PDF se citase en preguntas ajenas a él).
+    final terms = informativeTerms(query);
+    final need = minTermHits(terms.length);
+
+    // Reordenar por el ranking BM25 de FTS5, filtrar y limitar a topK.
+    final result = orderByIds(chunks, topIds, (c) => c.id)
+        .where((c) => countTermHits(c.content, terms) >= need)
+        .take(topK)
+        .toList();
     _log.info(
         '[PIPE] searchRelevantChunks -> ${result.length} chunk(s) por BM25');
     return result;

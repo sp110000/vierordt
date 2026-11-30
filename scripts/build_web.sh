@@ -46,7 +46,8 @@ for f in \
   build/web/drift_worker.js \
   build/web/canvaskit/canvaskit.wasm \
   build/web/pdfjs/pdf.min.mjs \
-  build/web/_headers
+  build/web/_headers \
+  build/web/coi_sw.js
 do
   if [ ! -e "$f" ]; then
     echo "✗ FALTA: $f" >&2

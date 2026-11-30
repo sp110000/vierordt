@@ -29,8 +29,9 @@ void main() {
     expect(rec('android', 1024), 'qwen2.5-0.5b-instruct-q4_k_m');
   });
 
-  test('en web excluye los modelos de más de ~2 GB', () {
-    expect(rec('web', 16000), 'llama-3.2-3b-instruct-q4_k_m');
+  test('en web excluye los de más de ~2 GB y recomienda uno de ~1 GB', () {
+    // Sin GPU, un 3B en WebAssembly tarda minutos con un PDF.
+    expect(rec('web', 16000), 'qwen2.5-1.5b-instruct-q4_k_m');
     expect(cat.forPlatform('web').every((e) => e.sizeMb < 2000), isTrue);
   });
 

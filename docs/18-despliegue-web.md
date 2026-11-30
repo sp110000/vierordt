@@ -117,14 +117,15 @@ aislamiento — y con él el multihilo.
 
 ### GitHub Pages
 
-No admite cabeceras personalizadas, así que hay dos opciones:
+No admite cabeceras personalizadas. Se resuelve con **`web/coi_sw.js`**, un
+service worker que reinyecta COOP/COEP en las respuestas del propio origen
+(técnica *coi-serviceworker*). `web/index.html` lo registra y recarga **una vez**
+cuando toma el control (la primera visita aún no está aislada). Sustituye al SW
+de Flutter, desactivado en `web/flutter_bootstrap.js` (dos SW no conviven en el
+mismo ámbito), y cachea la app con estrategia red primero.
 
-- **Aceptar un hilo.** No hay nada que configurar. Es la opción recomendada para
-  una vista previa.
-- **Simular el aislamiento con un service worker** (*coi-serviceworker*): un SW
-  que reinyecta COOP/COEP en las respuestas. Funciona, pero añade una capa que
-  hay que mantener y que interfiere con el SW de PWA de la fase 4. No se incluye
-  aquí: decidir en la fase 4, cuando exista el SW propio.
+Verificado en Chromium sirviendo el build sin cabeceras:
+`crossOriginIsolated=true` y wllama con 3 hilos. Sin él, un hilo: ~3× más lento.
 
 Añade `.nojekyll` a la raíz publicada para que GitHub no descarte los ficheros
 que empiezan por `_`.

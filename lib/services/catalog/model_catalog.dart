@@ -152,7 +152,13 @@ class ModelCatalog {
         .toList();
     if (candidates.isEmpty) return null;
     final ram = device.effectiveRamMb;
-    final fitting = candidates.where((e) => e.minRamMb <= ram).toList()
+    // En web la inferencia es WebAssembly en CPU (sin GPU): aunque haya RAM, un
+    // modelo de 3B tarda minutos en leer un PDF. Se recomienda como mucho uno
+    // de ~1 GB; los mayores siguen disponibles en la lista.
+    final maxMb = device.platform == 'web' ? _webRecommendMaxMb : 1 << 30;
+    final fitting = candidates
+        .where((e) => e.minRamMb <= ram && e.sizeMb <= maxMb)
+        .toList()
       ..sort((a, b) => a.quality.compareTo(b.quality));
     if (fitting.isNotEmpty) return fitting.last;
     candidates.sort((a, b) => a.sizeMb.compareTo(b.sizeMb));
@@ -165,6 +171,9 @@ class ModelCatalog {
         ..sort((a, b) => b.quality.compareTo(a.quality));
 
   static const _web = {'web'};
+
+  /// Tamaño máximo (MB) del modelo que se **recomienda** en web.
+  static const _webRecommendMaxMb = 1200;
 
   /// Catálogo empaquetado con la app (funciona sin red).
   ///

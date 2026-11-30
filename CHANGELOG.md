@@ -7,6 +7,25 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Web: velocidad, exportación y relevancia de los PDF
+
+- **Multihilo en GitHub Pages:** `web/coi_sw.js` (service worker) inyecta
+  COOP/COEP, que GitHub Pages no permite configurar. Sin ellas wllama corría en
+  un hilo: el prefill de ~700 tokens pasaba de 80 s a 240 s (Chromium, Qwen 0.5B)
+  y con un PDF se agotaba el vigilante (`TimeoutException` a los 3 min). El SW
+  sustituye al de Flutter (`web/flutter_bootstrap.js`) y cachea la app (red
+  primero) para el uso sin conexión. Verificado en Chromium sin cabeceras del
+  servidor: `crossOriginIsolated=true`, 3 hilos.
+- **Hilos:** `n_threads` = núcleos − 1 (tope 8) en vez de la mitad.
+- **Vigilante en web:** 15 min hasta el primer token y 2 min entre tokens
+  (WebAssembly sin GPU); el usuario corta con ⏹.
+- **Recomendación en web:** como mucho un modelo de ~1 GB (Qwen2.5 1.5B).
+- **Exportar conversación en web:** PDF y texto como descarga del navegador
+  (`conversation_render.dart` comparte el contenido con el exportador nativo).
+- **Relevancia de documentos:** la búsqueda léxica descarta palabras vacías
+  («que», «de», «the»…) y exige que el fragmento contenga al menos 1–2 términos
+  de la pregunta. Antes una pregunta ajena citaba el PDF por compartir «de».
+
 ### Vierordt, IA general (unificación en `main`)
 
 - **Una sola rama:** `main` avanza hasta la fase dropGGUF (port multiplataforma)
