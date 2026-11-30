@@ -51,6 +51,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   GGUF. **Linux verificado por ejecución** con un GGUF real (build del bundle,
   arranque de la app y generación con memoria conversacional). Windows
   declarado sin compilar; macOS pendiente (D1).
+- **Android con el motor llama.cpp actual:** el APK release **compila**
+  (arm64, 119,6 MB) con `libvierordt_llm.so`; `fllama` ya no se compila en
+  Android. Arreglos necesarios para que Android volviera a compilar: manifest
+  inválido desde el rebranding (A1), Jetifier desactivado (rompía con jars de
+  Java 24) y reglas de R8 para los reconocedores opcionales de ML Kit.
+  **Sin ejecutar en dispositivo.**
 - **GitHub Pages:** workflow que publica la app web y `catalog/models.json`;
   Flutter fijado a 3.38.10, la versión con la que se resolvió `pubspec.lock`.
 
