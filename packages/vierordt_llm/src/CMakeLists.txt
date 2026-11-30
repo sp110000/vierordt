@@ -68,23 +68,6 @@ if (VLLM_VULKAN)
       FetchContent_Populate(vllm_vulkan_headers)
     endif()
     set(Vulkan_INCLUDE_DIR "${vllm_vulkan_headers_SOURCE_DIR}/include" CACHE PATH "" FORCE)
-    # ggml-vulkan pide además SPIRV-Headers como paquete CMake.
-    FetchContent_Declare(vllm_spirv_headers
-      GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Headers.git
-      GIT_TAG vulkan-sdk-1.3.296.0
-      GIT_SHALLOW TRUE)
-    FetchContent_GetProperties(vllm_spirv_headers)
-    if (NOT vllm_spirv_headers_POPULATED)
-      FetchContent_Populate(vllm_spirv_headers)
-    endif()
-    set(_vllm_spirv_cfg "${CMAKE_CURRENT_BINARY_DIR}/vllm-spirv")
-    file(WRITE "${_vllm_spirv_cfg}/SPIRV-HeadersConfig.cmake"
-      "if (NOT TARGET SPIRV-Headers::SPIRV-Headers)\n"
-      "  add_library(SPIRV-Headers::SPIRV-Headers INTERFACE IMPORTED)\n"
-      "  set_target_properties(SPIRV-Headers::SPIRV-Headers PROPERTIES\n"
-      "    INTERFACE_INCLUDE_DIRECTORIES \"${vllm_spirv_headers_SOURCE_DIR}/include\")\n"
-      "endif()\n")
-    set(SPIRV-Headers_DIR "${_vllm_spirv_cfg}" CACHE PATH "" FORCE)
     if (CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
       set(_vllm_host windows-x86_64)
     elseif (CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
@@ -98,6 +81,27 @@ if (VLLM_VULKAN)
     # de API 29 (Android 10, Vulkan 1.1 obligatorio): en móviles más antiguos
     # no carga y la app sigue en CPU.
     set(Vulkan_LIBRARY "${CMAKE_SYSROOT}/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}/29/libvulkan.so" CACHE FILEPATH "" FORCE)
+  endif()
+  if (ANDROID OR WIN32)
+  include(FetchContent)
+  # ggml-vulkan pide SPIRV-Headers como paquete CMake: el NDK no lo trae y el
+  # SDK de Vulkan de Windows 1.3.296 tampoco. (En Linux: paquete spirv-headers.)
+  FetchContent_Declare(vllm_spirv_headers
+    GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Headers.git
+    GIT_TAG vulkan-sdk-1.3.296.0
+    GIT_SHALLOW TRUE)
+  FetchContent_GetProperties(vllm_spirv_headers)
+  if (NOT vllm_spirv_headers_POPULATED)
+    FetchContent_Populate(vllm_spirv_headers)
+  endif()
+  set(_vllm_spirv_cfg "${CMAKE_CURRENT_BINARY_DIR}/vllm-spirv")
+  file(WRITE "${_vllm_spirv_cfg}/SPIRV-HeadersConfig.cmake"
+    "if (NOT TARGET SPIRV-Headers::SPIRV-Headers)\n"
+    "  add_library(SPIRV-Headers::SPIRV-Headers INTERFACE IMPORTED)\n"
+    "  set_target_properties(SPIRV-Headers::SPIRV-Headers PROPERTIES\n"
+    "    INTERFACE_INCLUDE_DIRECTORIES \"${vllm_spirv_headers_SOURCE_DIR}/include\")\n"
+    "endif()\n")
+  set(SPIRV-Headers_DIR "${_vllm_spirv_cfg}" CACHE PATH "" FORCE)
   endif()
 endif()
 # Todas las variantes x86 que llama.cpp puede definir (para el RUNPATH).
