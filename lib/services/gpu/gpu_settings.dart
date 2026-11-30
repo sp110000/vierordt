@@ -1,0 +1,88 @@
+// lib/services/gpu/gpu_settings.dart
+//
+// Ajuste «Usar GPU (experimental)». DESACTIVADO por defecto: la aceleración
+// por Vulkan solo se ha probado con Vulkan por software (Mesa llvmpipe), no
+// en GPUs reales, y un driver defectuoso puede cerrar la app sin excepción
+// que capturar.
+//
+// Se decide AL ARRANCAR (`init`, antes de cargar ningún modelo): el motor
+// nativo solo abre el módulo de GPU si se le permite (`llamaConfigure`), y solo
+// cuenta la primera inicialización del proceso. Cambiar el ajuste exige
+// reiniciar la app.
+//
+// Protección ante cierres: la marca `gpu_pending` rodea cada momento en que
+// se usa el driver por primera vez: la detección de GPUs (`init`) y cada carga
+// de modelo en GPU (`beginLoad`/`markLoaded`). Si la app se cerró por el
+// camino, al volver a abrirla la marca sigue ahí: se desactiva la GPU y se
+// avisa (`crashedLastTime`). Un cierre normal nunca la deja puesta.
+
+import 'package:flutter/foundation.dart';
+
+import '../catalog/catalog_persistence.dart';
+import 'gpu_info.dart';
+
+class GpuSettings extends ChangeNotifier {
+  GpuSettings._();
+  static final GpuSettings instance = GpuSettings._();
+
+  static const _kEnabled = 'gpu_enabled';
+  static const _kPending = 'gpu_pending';
+
+  bool _enabled = false;
+  bool _activeThisRun = false;
+  bool _crashedLastTime = false;
+  String _devices = '';
+  bool _loaded = false;
+
+  /// ¿Hay motor nativo capaz de usar GPU en esta plataforma?
+  bool get supported => gpuSupported();
+
+  /// Lo que el usuario eligió (se aplica al reiniciar).
+  bool get enabled => _enabled;
+
+  /// ¿Se arrancó esta ejecución con la GPU permitida?
+  bool get activeThisRun => _activeThisRun;
+
+  /// La última vez la app se cerró al usar la GPU: se desactivó sola.
+  bool get crashedLastTime => _crashedLastTime;
+
+  /// GPUs detectadas en esta ejecución (vacío si no se permitió o no hay).
+  String get devices => _devices;
+
+  /// ¿Se cargarán los modelos en GPU en esta ejecución?
+  bool get useForThisRun => _activeThisRun && _devices.isNotEmpty;
+
+  Future<void> init() async {
+    if (_loaded) return;
+    _loaded = true;
+    if (!supported) return;
+    _enabled = await readCatalogFile(_kEnabled) == '1';
+    if (await readCatalogFile(_kPending) == '1') {
+      _crashedLastTime = _enabled;
+      _enabled = false;
+      await writeCatalogFile(_kEnabled, '0');
+      await writeCatalogFile(_kPending, '0');
+    }
+    configureGpu(allow: _enabled);
+    if (_enabled) {
+      await writeCatalogFile(_kPending, '1');
+      _activeThisRun = true;
+      _devices = gpuDevices(); // primer contacto con el driver
+      await writeCatalogFile(_kPending, '0');
+    }
+    notifyListeners();
+  }
+
+  /// Antes de cargar un modelo en GPU.
+  Future<void> beginLoad() => writeCatalogFile(_kPending, '1');
+
+  /// El modelo cargó (en GPU o, tras un fallo, en CPU) sin cerrar la app.
+  Future<void> markLoaded() => writeCatalogFile(_kPending, '0');
+
+  Future<void> setEnabled(bool value) async {
+    _enabled = value;
+    _crashedLastTime = false;
+    await writeCatalogFile(_kEnabled, value ? '1' : '0');
+    notifyListeners();
+  }
+}

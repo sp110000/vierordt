@@ -71,7 +71,10 @@ android {
         minSdk = 24
         externalNativeBuild {
             cmake {
-                arguments "-DCMAKE_BUILD_TYPE=Release"
+                // VLLM_VULKAN=1 en el entorno: módulo de GPU (ggml-vulkan) para
+                // arm64. Solo se carga si el usuario activa la GPU en Ajustes.
+                def vulkan = System.getenv("VLLM_VULKAN") == "1" ? "ON" : "OFF"
+                arguments "-DCMAKE_BUILD_TYPE=Release", "-DVLLM_VULKAN=${vulkan}"
             }
         }
         // arm64 (teléfonos) y x86_64 (emuladores). armeabi-v7a no se ofrece:

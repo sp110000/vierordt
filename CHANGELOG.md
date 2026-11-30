@@ -7,6 +7,26 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### GPU (Vulkan, experimental) y variantes de CPU en Linux
+
+- **Ajustes → «Usar GPU (experimental)»**, desactivado por defecto, en Windows,
+  Linux y Android (10+). Módulo `ggml-vulkan` aparte: **solo se abre si el
+  usuario activa la GPU** (`vllm_configure`); en modo CPU el driver ni se toca.
+  Se aplica al reiniciar. Protección: si la app se cierra al detectar la GPU o
+  al cargar el modelo, al volver a abrirla la GPU se desactiva sola y se avisa.
+  Si la carga con GPU falla sin cerrar la app, se reintenta en CPU.
+- En CPU no se usa ningún dispositivo de GPU (lista vacía + `op_offload=false`):
+  antes `n_gpu_layers=0` seguía descargando operaciones grandes a la GPU.
+- **Verificado con Vulkan por software** (Mesa llvmpipe): detección, carga con
+  todas las capas en GPU y respuesta idéntica a la de CPU («Paris»). **Sin
+  probar en GPUs reales** (NVIDIA/AMD/Intel/Adreno/Mali).
+- **Linux** pasa a variantes de CPU cargadas en ejecución, como Windows (14
+  variantes x86, de genérica a AVX-512/AMX): el binario con AVX2 fijo se habría
+  cerrado en CPUs antiguas. Librerías sin versión en el nombre y RUNPATH
+  `$ORIGIN` (verificado copiando el bundle a otra carpeta).
+- Android: Vulkan-Headers y SPIRV-Headers fijados a 1.3.296 (FetchContent), glslc
+  del NDK; el módulo se enlaza con la libvulkan de API 29.
+
 ### OCR de PDFs escaneados en web
 
 - **tesseract.js 5.1.1** (Apache-2.0, vendorizado en `web/tesseract/`, español

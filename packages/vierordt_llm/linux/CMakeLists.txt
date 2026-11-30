@@ -14,9 +14,14 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../src" "${CMAKE_CURRENT_BINARY_DI
 # List of absolute paths to libraries that should be bundled with the plugin.
 # This list could contain prebuilt libraries, or libraries created by an
 # external build triggered from this build file.
-set(vierordt_llm_bundled_libraries
-  # Defined in ../src/CMakeLists.txt.
-  # This can be changed to accommodate different builds.
-  $<TARGET_FILE:vierordt_llm>
-  PARENT_SCOPE
-)
+# Con variantes de CPU (ver ../src/CMakeLists.txt) llama.cpp va en librerías
+# aparte: hay que copiarlas todas junto a vierordt_llm.
+set(_libs $<TARGET_FILE:vierordt_llm> $<TARGET_FILE:llama>
+    $<TARGET_FILE:ggml> $<TARGET_FILE:ggml-base>)
+foreach(v ${VLLM_X86_VARIANTS})
+  list(APPEND _libs $<TARGET_FILE:ggml-cpu-${v}>)
+endforeach()
+if (VLLM_VULKAN)
+  list(APPEND _libs $<TARGET_FILE:ggml-vulkan>)
+endif()
+set(vierordt_llm_bundled_libraries ${_libs} PARENT_SCOPE)

@@ -16,12 +16,15 @@
 
 #include "llama.h"
 
-#ifdef VLLM_CPU_VARIANTS
+#if defined(VLLM_CPU_VARIANTS) || defined(VLLM_CPU_VARIANTS_DIR)
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <dlfcn.h>
 #endif
-#if defined(VLLM_CPU_VARIANTS) || defined(VLLM_CPU_VARIANTS_DIR)
-#include "ggml-backend.h"
 #endif
+#include "ggml-backend.h"
 
 struct vllm_model {
   llama_model *model = nullptr;
@@ -41,41 +44,146 @@ struct vllm_model {
 static std::once_flag g_backend_once;
 static std::string g_build_info;
 
-#ifdef VLLM_CPU_VARIANTS
-// Variantes de la CPU de ggml para Android arm64, de más a menos exigente.
-// SOLO ARMv8 (hasta armv8.6: dotprod + fp16 + i8mm). Las ARMv9 (SVE/SVE2/SME)
-// se excluyen: en un Samsung S22 la app se cerraba al responder el primer
-// mensaje con ellas disponibles (la de mayor puntuación en esa CPU es la SVE2).
-// Se cargan POR NOMBRE: en Android las .so no se extraen del APK, así que
-// ggml_backend_load_all() (que recorre un directorio) no las encontraría; el
-// enlazador del sistema sí las resuelve por nombre.
-static const char *const kCpuVariants[] = {
-    "libggml-cpu-android_armv8.6_1.so",
-    "libggml-cpu-android_armv8.2_2.so", "libggml-cpu-android_armv8.2_1.so",
-    "libggml-cpu-android_armv8.0_1.so",
-};
+#if defined(VLLM_CPU_VARIANTS) || defined(VLLM_CPU_VARIANTS_DIR)
+// ── Módulos de ggml cargados en ejecución ──────────────────────────────────
+//
+// CPU: varias variantes (de genérica a la más moderna); se elige la de mayor
+// ggml_backend_score (0 = la CPU no admite sus instrucciones). Cargar una que
+// no admite cierra la app (SIGILL / 0xc000001d).
+// GPU (Vulkan): solo si el usuario la activó (vllm_configure). Si no, el
+// módulo NI SE ABRE: un driver defectuoso no puede afectar al modo CPU.
 
-// Elige la variante con mayor puntuación (ggml_backend_score: 0 = la CPU no
-// admite sus instrucciones) y la registra. Devuelve su nombre o "ninguna".
+static void *dyn_open(const std::string &path) {
+#ifdef _WIN32
+  const int n = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
+  std::wstring w(n > 0 ? n : 1, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, w.data(), n);
+  return reinterpret_cast<void *>(LoadLibraryW(w.c_str()));
+#else
+  return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+#endif
+}
+
+static void *dyn_sym(void *h, const char *name) {
+#ifdef _WIN32
+  return reinterpret_cast<void *>(
+      GetProcAddress(reinterpret_cast<HMODULE>(h), name));
+#else
+  return dlsym(h, name);
+#endif
+}
+
+static void dyn_close(void *h) {
+#ifdef _WIN32
+  FreeLibrary(reinterpret_cast<HMODULE>(h));
+#else
+  dlclose(h);
+#endif
+}
+
+static int variant_score(const std::string &path) {
+  void *h = dyn_open(path);
+  if (!h) return 0;
+  using score_fn = int (*)(void);
+  auto fn = reinterpret_cast<score_fn>(dyn_sym(h, "ggml_backend_score"));
+  const int sc = fn ? fn() : 0;
+  dyn_close(h);
+  return sc;
+}
+
+// Rutas candidatas de las variantes de CPU y del módulo Vulkan.
+static std::vector<std::string> cpu_variant_paths();
+static std::string vulkan_module_path();
+
 static std::string load_best_cpu_variant() {
-  const char *best = nullptr;
+  std::string best;
   int best_score = 0;
-  for (const char *name : kCpuVariants) {
-    void *h = dlopen(name, RTLD_NOW | RTLD_LOCAL);
-    if (!h) continue;
-    using score_fn = int (*)(void);
-    auto fn = reinterpret_cast<score_fn>(dlsym(h, "ggml_backend_score"));
-    const int sc = fn ? fn() : 0;
-    dlclose(h);
+  for (const auto &path : cpu_variant_paths()) {
+    const int sc = variant_score(path);
     if (sc > best_score) {
       best_score = sc;
-      best = name;
+      best = path;
     }
   }
-  if (best && ggml_backend_load(best)) return best;
+  if (!best.empty() && ggml_backend_load(best.c_str())) {
+    return best.substr(best.find_last_of("/\\") + 1);
+  }
   return "ninguna";
 }
 #endif
+
+#ifdef VLLM_CPU_VARIANTS
+// Android arm64. SOLO ARMv8 (hasta armv8.6: dotprod + fp16 + i8mm): con las
+// ARMv9 (SVE/SVE2/SME) la app se cerraba al responder en un Samsung S22. Se
+// cargan POR NOMBRE: las .so no se extraen del APK y el enlazador del sistema
+// las resuelve dentro de él.
+static std::vector<std::string> cpu_variant_paths() {
+  return {"libggml-cpu-android_armv8.6_1.so", "libggml-cpu-android_armv8.2_2.so",
+          "libggml-cpu-android_armv8.2_1.so", "libggml-cpu-android_armv8.0_1.so"};
+}
+static std::string vulkan_module_path() { return "libggml-vulkan.so"; }
+#endif
+
+#ifdef VLLM_CPU_VARIANTS_DIR
+// Windows/Linux x64: los módulos van en la carpeta de ESTA librería (junto al
+// exe en Windows; `bundle/lib/` en Linux).
+static std::string own_dir() {
+#ifdef _WIN32
+  HMODULE h = nullptr;
+  if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          reinterpret_cast<LPCWSTR>(&own_dir), &h)) {
+    return ".";
+  }
+  wchar_t w[MAX_PATH];
+  const DWORD n = GetModuleFileNameW(h, w, MAX_PATH);
+  if (n == 0 || n == MAX_PATH) return ".";
+  std::wstring path(w, n);
+  path = path.substr(0, path.find_last_of(L"\\/"));
+  const int len = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr,
+                                      0, nullptr, nullptr);
+  std::string out(len > 0 ? len - 1 : 0, '\0');
+  if (len > 0) {
+    WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, out.data(), len,
+                        nullptr, nullptr);
+  }
+  return out;
+#else
+  Dl_info info;
+  if (!dladdr(reinterpret_cast<void *>(&own_dir), &info) || !info.dli_fname) {
+    return ".";
+  }
+  std::string path = info.dli_fname;
+  const auto slash = path.find_last_of('/');
+  return slash == std::string::npos ? "." : path.substr(0, slash);
+#endif
+}
+
+static std::string module_path(const std::string &name) {
+#ifdef _WIN32
+  return own_dir() + "\\" + name + ".dll";
+#else
+  return own_dir() + "/lib" + name + ".so";
+#endif
+}
+
+static std::vector<std::string> cpu_variant_paths() {
+  std::vector<std::string> out;
+  std::string list = VLLM_X86_VARIANTS;
+  size_t pos = 0;
+  while (pos <= list.size()) {
+    const size_t comma = list.find(',', pos);
+    const std::string v = list.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+    if (!v.empty()) out.push_back(module_path("ggml-cpu-" + v));
+    if (comma == std::string::npos) break;
+    pos = comma + 1;
+  }
+  return out;
+}
+static std::string vulkan_module_path() { return module_path("ggml-vulkan"); }
+#endif
+
+static std::atomic<bool> g_allow_gpu{false};
 
 static void quiet_log(enum ggml_log_level level, const char *text, void *) {
   // Solo errores: el resto del log de llama.cpp es ruido en la app.
@@ -96,14 +204,17 @@ static void init_backends() {
 #ifdef VLLM_LLAMA_TAG
     g_build_info = VLLM_LLAMA_TAG;
 #endif
-#ifdef VLLM_CPU_VARIANTS
+#if defined(VLLM_CPU_VARIANTS) || defined(VLLM_CPU_VARIANTS_DIR)
+    // Si no se localiza ninguna variante, vllm_load falla con un error claro
+    // («no se pudo cargar el modelo») en vez de cerrar la app; la traza de
+    // vllm_llama_build() lo delata con «cpu=ninguna».
     g_build_info += " cpu=" + load_best_cpu_variant();
+#ifdef VLLM_HAS_VULKAN
+    if (g_allow_gpu.load() &&
+        ggml_backend_load(vulkan_module_path().c_str())) {
+      g_build_info += " vulkan";
+    }
 #endif
-#ifdef VLLM_CPU_VARIANTS_DIR
-    // Windows: las ggml-cpu-*.dll van junto al exe; ggml elige la de mayor
-    // puntuación que admite esta CPU (0xc000001d si se usa una que no).
-    ggml_backend_load_all();
-    g_build_info += " backends=" + std::to_string(ggml_backend_reg_count());
 #endif
     llama_backend_init();
   });
@@ -113,6 +224,27 @@ static void init_backends() {
 extern "C" {
 
 int32_t vllm_abi_version(void) { return VLLM_ABI_VERSION; }
+
+void vllm_configure(int32_t allow_gpu) { g_allow_gpu.store(allow_gpu != 0); }
+
+const char *vllm_gpu_info(void) {
+  static std::string info;
+  static std::once_flag once;
+  init_backends();
+  std::call_once(once, [] {
+    for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+      ggml_backend_dev_t d = ggml_backend_dev_get(i);
+      const auto t = ggml_backend_dev_type(d);
+      if (t != GGML_BACKEND_DEVICE_TYPE_GPU &&
+          t != GGML_BACKEND_DEVICE_TYPE_IGPU) {
+        continue;
+      }
+      if (!info.empty()) info += "; ";
+      info += ggml_backend_dev_description(d);
+    }
+  });
+  return info.c_str();
+}
 
 const char *vllm_llama_build(void) {
   if (!g_build_info.empty()) return g_build_info.c_str();
@@ -129,6 +261,13 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
 
   auto mp = llama_model_default_params();
   mp.n_gpu_layers = p.n_gpu_layers;
+  // Sin GPU pedida: NINGÚN dispositivo (lista vacía). Con n_gpu_layers = 0 a
+  // secas, llama.cpp seguiría usando la GPU para los pesos de salida y para
+  // descargar operaciones grandes (op_offload): un driver defectuoso podría
+  // cerrar la app aunque el usuario no haya activado la GPU.
+  static ggml_backend_dev_t no_devices[] = {nullptr};
+  const bool cpu_only = p.n_gpu_layers == 0;
+  if (cpu_only) mp.devices = no_devices;
   mp.load_mode = p.use_mmap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
 
   llama_model *model = llama_model_load_from_file(path, mp);
@@ -155,6 +294,7 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
   cp.n_threads = threads;
   cp.n_threads_batch = threads;
 
+  if (cpu_only) cp.op_offload = false;
   m->ctx = llama_init_from_model(model, cp);
   if (!m->ctx) {
     set_err(err, err_len, "no se pudo crear el contexto (¿memoria insuficiente?)");
@@ -379,6 +519,8 @@ vllm_embedder *vllm_embed_load(const char *path, int32_t n_threads, char *err,
   init_backends();
   auto mp = llama_model_default_params();
   mp.n_gpu_layers = 0;  // modelo pequeño: la CPU basta y evita sorpresas
+  static ggml_backend_dev_t no_devices[] = {nullptr};
+  mp.devices = no_devices;
   llama_model *model = llama_model_load_from_file(path, mp);
   if (!model) {
     set_err(err, err_len, "no se pudo cargar el modelo de embeddings");
@@ -394,6 +536,7 @@ vllm_embedder *vllm_embed_load(const char *path, int32_t n_threads, char *err,
 
   auto cp = llama_context_default_params();
   cp.embeddings = true;
+  cp.op_offload = false;
   cp.n_ctx = (uint32_t)e->n_ctx;
   // Sin atención causal la secuencia entera va en un único ubatch.
   cp.n_batch = (uint32_t)e->n_ctx;

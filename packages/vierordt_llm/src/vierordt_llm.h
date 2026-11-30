@@ -47,6 +47,15 @@ typedef struct vllm_sampling {
   uint32_t seed;
 } vllm_sampling;
 
+// Llamar ANTES que cualquier otra función. allow_gpu = 0 (por defecto): el
+// módulo de GPU (Vulkan) ni se carga. Solo surte efecto la primera vez que se
+// inicializan los backends (es decir, cambiarlo exige reiniciar el proceso).
+VLLM_API void vllm_configure(int32_t allow_gpu);
+
+// Dispositivos GPU que ve ggml (Vulkan, Metal…), separados por «; ». Cadena
+// vacía si no hay ninguno (solo CPU). Válida mientras viva el proceso.
+VLLM_API const char *vllm_gpu_info(void);
+
 // Versión de la ABI de este fichero y de llama.cpp con la que se compiló.
 VLLM_API int32_t vllm_abi_version(void);
 VLLM_API const char *vllm_llama_build(void);

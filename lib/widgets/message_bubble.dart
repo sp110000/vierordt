@@ -106,7 +106,7 @@ class MessageBubble extends StatelessWidget {
           color: AppColors.tealDark,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: const Icon(Icons.medical_services_rounded,
+        child: const Icon(Icons.bolt_rounded, // el mismo rayo del logotipo
             size: 16, color: AppColors.teal),
       );
 

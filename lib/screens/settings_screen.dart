@@ -7,6 +7,7 @@ import '../app_colors.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
+import '../services/gpu/gpu_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -37,6 +38,12 @@ class SettingsScreen extends StatelessWidget {
             const _SectionHeader(label: 'MODELO NATIVO (GGUF — LLAMA.CPP)'),
             _buildNativeSection(context),
             const SizedBox(height: 20),
+
+            if (GpuSettings.instance.supported) ...[
+              const _SectionHeader(label: 'ACELERACIÓN POR GPU'),
+              const _GpuSection(),
+              const SizedBox(height: 20),
+            ],
 
             const _SectionHeader(label: 'ARQUITECTURA'),
             _buildArchSection(),
@@ -114,7 +121,9 @@ class SettingsScreen extends StatelessWidget {
       child: Column(
         children: [
           const Text(
-            'Gestiona los modelos de IA especializados. Puedes descargar nuevos motores para diagnóstico, tratamiento o protocolos, o liberar espacio eliminando los que no uses.',
+            'Elige el modelo de IA del catálogo según la memoria de tu equipo, '
+            'activa la búsqueda por significado en tus documentos o libera '
+            'espacio.',
             style: TextStyle(
                 color: AppColors.textMuted, fontSize: 12, height: 1.5),
           ),
@@ -239,6 +248,70 @@ class _SectionHeader extends StatelessWidget {
               fontSize: 11,
               fontWeight: FontWeight.w600,
               letterSpacing: 1)),
+    );
+  }
+}
+
+
+/// «Usar GPU (experimental)». Se aplica al reiniciar la app (ver GpuSettings).
+class _GpuSection extends StatelessWidget {
+  const _GpuSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final gpu = GpuSettings.instance;
+    return ListenableBuilder(
+      listenable: gpu,
+      builder: (context, _) {
+        final String estado;
+        if (gpu.crashedLastTime) {
+          estado = 'La app se cerró la última vez que usó la GPU, así que se '
+              'ha desactivado. Vierordt usa el procesador.';
+        } else if (gpu.activeThisRun && gpu.devices.isNotEmpty) {
+          estado = 'En uso: ${gpu.devices}.';
+        } else if (gpu.activeThisRun) {
+          estado = 'No se detectó ninguna GPU compatible (Vulkan). Vierordt '
+              'usa el procesador.';
+        } else if (gpu.enabled) {
+          estado = 'Se aplicará al reiniciar la app.';
+        } else {
+          estado = 'Vierordt usa el procesador.';
+        }
+        final pendiente = gpu.enabled != gpu.activeThisRun;
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Usar GPU (experimental)',
+                    style: TextStyle(color: AppColors.text)),
+                subtitle: Text(estado,
+                    style: TextStyle(
+                        color: gpu.crashedLastTime
+                            ? AppColors.warning
+                            : AppColors.textMuted,
+                        fontSize: 12)),
+                value: gpu.enabled,
+                onChanged: (v) => gpu.setEnabled(v),
+              ),
+              Text(
+                'Con una tarjeta gráfica compatible con Vulkan las respuestas '
+                'pueden ser varias veces más rápidas. Aún no se ha probado en '
+                'muchos equipos: si la app se cierra, se desactiva sola.'
+                '${pendiente ? ' Cierra y vuelve a abrir Vierordt para aplicar el cambio.' : ''}',
+                style: const TextStyle(
+                    color: AppColors.textMuted, fontSize: 12, height: 1.5),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

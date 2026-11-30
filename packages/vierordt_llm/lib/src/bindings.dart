@@ -45,6 +45,10 @@ class VllmBindings {
             'vllm_abi_version'),
         llamaBuild = lib.lookupFunction<Pointer<Utf8> Function(),
             Pointer<Utf8> Function()>('vllm_llama_build'),
+        gpuInfo = lib.lookupFunction<Pointer<Utf8> Function(),
+            Pointer<Utf8> Function()>('vllm_gpu_info'),
+        configure = lib.lookupFunction<Void Function(Int32),
+            void Function(int)>('vllm_configure'),
         load = lib.lookupFunction<
             Pointer<Void> Function(
                 Pointer<Utf8>, VllmParams, Pointer<Utf8>, Int32),
@@ -92,6 +96,8 @@ class VllmBindings {
 
   final int Function() abiVersion;
   final Pointer<Utf8> Function() llamaBuild;
+  final Pointer<Utf8> Function() gpuInfo;
+  final void Function(int) configure;
   final Pointer<Void> Function(Pointer<Utf8>, VllmParams, Pointer<Utf8>, int)
       load;
   final Pointer<Utf8> Function(Pointer<Void>) chatTemplate;

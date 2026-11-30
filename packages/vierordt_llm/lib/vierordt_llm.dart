@@ -48,6 +48,26 @@ class LlamaException implements Exception {
 /// Versión de llama.cpp compilada en la librería nativa.
 String llamaCppBuild() => VllmBindings.open().llamaBuild().toDartString();
 
+/// Permite (o no) cargar el módulo de GPU. Llamar ANTES de cargar ningún
+/// modelo: solo cuenta la primera inicialización del proceso. Sin llamarla, no
+/// se usa GPU.
+void llamaConfigure({required bool allowGpu}) {
+  try {
+    VllmBindings.open().configure(allowGpu ? 1 : 0);
+  } catch (_) {}
+}
+
+/// GPUs que ve el motor (p. ej. «NVIDIA GeForce RTX 3060»), separadas por
+/// «; ». Vacío si solo hay CPU, si la librería no trae backend de GPU o si no
+/// se permitió con [llamaConfigure]. Inicializa los backends.
+String llamaGpuInfo() {
+  try {
+    return VllmBindings.open().gpuInfo().toDartString();
+  } catch (_) {
+    return '';
+  }
+}
+
 /// Un modelo GGUF cargado en un isolate de trabajo.
 class LlamaModel {
   LlamaModel._(this._isolate, this._commands, this._address, this.chatTemplate,
@@ -71,10 +91,11 @@ class LlamaModel {
   bool _disposed = false;
   VllmBindings? _stopBindings;
 
-  /// Carga [path]. `nGpuLayers = -1` delega en GPU todo lo posible (Metal,
-  /// Vulkan, CUDA si la librería se compiló con ese backend).
+  /// Carga [path]. `nGpuLayers = 0` (por defecto) usa solo la CPU; `-1`
+  /// delega en GPU todo lo posible (Vulkan/Metal, si la librería trae ese
+  /// backend y hay dispositivo).
   static Future<LlamaModel> load(String path,
-      {int nCtx = 4096, int nThreads = 0, int nGpuLayers = -1}) async {
+      {int nCtx = 4096, int nThreads = 0, int nGpuLayers = 0}) async {
     final ready = ReceivePort();
     final isolate =
         await Isolate.spawn(_worker, ready.sendPort, debugName: 'vierordt_llm');

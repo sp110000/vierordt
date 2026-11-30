@@ -11,6 +11,7 @@ import 'services/database_service.dart';
 import 'services/model_manager.dart'; // Importar el nuevo gestor
 import 'services/llm_engine.dart';
 import 'services/rag_service.dart';
+import 'services/gpu/gpu_settings.dart';
 import 'services/conversation_exporter.dart';
 import 'services/conversation_exporter_factory.dart';
 import 'services/import/document_importer.dart';
@@ -119,6 +120,10 @@ class AppState extends ChangeNotifier {
     await FavoritesStore.instance.load();
     await loadConversations();
     await loadDocuments();
+
+    // GPU: se decide ANTES de que nada cargue el motor nativo (el embedder
+    // también lo inicializa).
+    if (!AppState.testMode) await GpuSettings.instance.init();
 
     // RAG: carga el modelo de embeddings si ya está descargado.
     await RagService.instance.init();

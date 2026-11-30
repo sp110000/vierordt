@@ -55,3 +55,21 @@ git submodule update --init --recursive
 Metal en Apple se activa solo. En Linux/Windows el binario por defecto es
 CPU (portable, `GGML_NATIVE=OFF`); para Vulkan compila con `-DGGML_VULKAN=ON`
 (requiere el SDK de Vulkan). `nGpuLayers = -1` delega en GPU todo lo posible.
+
+
+## Embeddings y GPU
+
+```bash
+# Embeddings (multilingual-e5-small; ver .github/workflows/modelos.yml)
+VIERORDT_LLM_LIB=… VIERORDT_EMBED_MODEL=/ruta/multilingual-e5-small-q5_0.gguf \
+  flutter test packages/vierordt_llm/test/embed_e2e_test.dart
+
+# GPU: compila con VLLM_VULKAN=1 (glslc + cabeceras de Vulkan y SPIR-V). Sin GPU
+# real sirve Mesa llvmpipe (apt install mesa-vulkan-drivers), que ggml-vulkan
+# solo usa con GGML_VK_VISIBLE_DEVICES=0.
+GGML_VK_VISIBLE_DEVICES=0 VIERORDT_LLM_LIB=… VIERORDT_TEST_MODEL=… VIERORDT_TEST_GPU=1 \
+  flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
+# Y que sin permiso no se abre Vulkan:
+VIERORDT_LLM_LIB=… VIERORDT_TEST_MODEL=… VIERORDT_TEST_GPU=0 \
+  flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
+```

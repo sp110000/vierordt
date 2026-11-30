@@ -48,8 +48,18 @@ jobs:
       # pdfx descarga pdfium con un CMakeLists antiguo (cmake_minimum_required
       # < 3.5) que CMake 4 —el del runner— rechaza. Esta variable le permite
       # configurarlo igualmente (lo sugiere el propio error de CMake).
+      - name: SDK de Vulkan (GPU)
+        # glslc compila los shaders de ggml-vulkan. La versión se fija.
+        shell: pwsh
+        run: |
+          $v = '1.3.296.0'
+          curl.exe -sfL -o vksdk.exe "https://sdk.lunarg.com/sdk/download/$v/windows/VulkanSDK-$v-Installer.exe"
+          Start-Process -Wait -FilePath .\vksdk.exe -ArgumentList '--accept-licenses','--default-answer','--confirm-command','install'
+          "VULKAN_SDK=C:\VulkanSDK\$v" | Out-File -Append $env:GITHUB_ENV
+          "C:\VulkanSDK\$v\Bin" | Out-File -Append $env:GITHUB_PATH
       - name: Build Windows
         env:
+          VLLM_VULKAN: '1' # módulo ggml-vulkan (se usa solo si el usuario activa la GPU)
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: flutter build windows --release
 

@@ -11,6 +11,7 @@ import 'package:vierordt_llm/vierordt_llm.dart';
 
 import '../chat_template.dart';
 import '../generation_coordinator.dart';
+import '../gpu/gpu_settings.dart';
 import '../token_bus.dart';
 
 class LlamaCppEngine implements InferenceEngine {
@@ -40,8 +41,24 @@ class LlamaCppEngine implements InferenceEngine {
       // contexto. En móvil se respeta el tope de ModelManager (memoria del KV).
       final desktop =
           Platform.isLinux || Platform.isWindows || Platform.isMacOS;
-      final model = await LlamaModel.load(path,
-          nCtx: desktop ? nCtx * 2 : nCtx, nThreads: 0);
+      final ctx = desktop ? nCtx * 2 : nCtx;
+      final gpu = GpuSettings.instance;
+      LlamaModel model;
+      if (gpu.useForThisRun) {
+        await gpu.beginLoad();
+        try {
+          model = await LlamaModel.load(path,
+              nCtx: ctx, nThreads: 0, nGpuLayers: -1);
+          _log.info('[MODEL] GPU: ${gpu.devices}');
+        } on LlamaException catch (e) {
+          // Sin cierre pero con error (memoria de vídeo, driver): a CPU.
+          _log.warning('[MODEL] falló con GPU ($e); se reintenta en CPU');
+          model = await LlamaModel.load(path, nCtx: ctx, nThreads: 0);
+        }
+        await gpu.markLoaded();
+      } else {
+        model = await LlamaModel.load(path, nCtx: ctx, nThreads: 0);
+      }
       final id = _nextId++;
       _models[id] = model;
       _templates[path] = model.chatTemplate;
