@@ -580,7 +580,9 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           const SizedBox(width: 8),
           GestureDetector(
-            onTap: _send,
+            // Mientras genera, el botón DETIENE (antes mostraba un indicador de
+            // carga y el toque no hacía nada: `_send` sale si `isLoading`).
+            onTap: state.isLoading ? state.stopGeneration : _send,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: 44,
@@ -590,10 +592,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 shape: BoxShape.circle,
               ),
               child: state.isLoading
-                  ? const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                  ? const Tooltip(
+                      message: 'Detener',
+                      child: Icon(Icons.stop_rounded,
+                          color: Colors.white, size: 22),
                     )
                   : const Icon(Icons.send_rounded,
                       color: Colors.black, size: 20),

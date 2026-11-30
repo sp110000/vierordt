@@ -486,6 +486,8 @@ class AppState extends ChangeNotifier {
             : null,
       );
       activeMessages.add(aiMsg);
+      _activeAiMsgId = aiMsgId;
+      _activeConversation = conv;
       // Marca la burbuja activa para el canal de grano fino (streamingText).
       streamingMessageId = aiMsgId;
       streamingText.value = '';
@@ -520,6 +522,8 @@ class AppState extends ChangeNotifier {
           }
         },
         onDone: () async {
+          _activeAiMsgId = null;
+          _activeConversation = null;
           trace.phase('ui.done', data: {
             'chars': accumulated.length,
             'bus': ModelManager.instance.tokenBusStats,
@@ -549,6 +553,8 @@ class AppState extends ChangeNotifier {
           }
         },
         onError: (error, stackTrace) {
+          _activeAiMsgId = null;
+          _activeConversation = null;
           _log.severe('Error en el stream de generación', error, stackTrace);
           // Los contadores del bus deciden de qué lado está el fallo: si el bus
           // vio eventos pero ninguno tenía destinatario, el motor nativo SÍ
@@ -630,10 +636,55 @@ class AppState extends ChangeNotifier {
     await DatabaseService.instance.saveAuditLog(logEntry);
   }
 
+  /// Burbuja del asistente que se está generando y su conversación, para poder
+  /// conservar la respuesta parcial si se detiene antes de terminar.
+  String? _activeAiMsgId;
+  Conversation? _activeConversation;
+
+  /// Detiene la generación en curso a petición del usuario (botón ⏹).
+  /// Conserva lo ya generado.
+  Future<void> stopGeneration() => _cancelCurrentGeneration();
+
   /// Cancela la generación actual y resetea el estado.
+  ///
+  /// Antes, cancelar solo soltaba la suscripción: la burbuja quedaba con
+  /// `isStreaming: true` y **sin guardar** (solo `onDone` persistía), así que al
+  /// salir del chat la respuesta a medias desaparecía. Ahora se guarda lo
+  /// generado hasta el momento; si aún no había texto, se quita la burbuja.
   Future<void> _cancelCurrentGeneration() async {
-    if (_currentStreamSubscription != null) {
-      await _currentStreamSubscription?.cancel();
+    final sub = _currentStreamSubscription;
+    final msgId = _activeAiMsgId;
+    final conv = _activeConversation;
+    _currentStreamSubscription = null;
+    _activeAiMsgId = null;
+    _activeConversation = null;
+
+    // 1. Persistir el parcial ANTES de cancelar: cancelar espera a que el motor
+    //    libere el contexto, y el usuario puede estar saliendo de la pantalla.
+    if (msgId != null) {
+      final idx = activeMessages.indexWhere((m) => m.id == msgId);
+      if (idx != -1) {
+        final partial = activeMessages[idx];
+        if (partial.content.trim().isEmpty) {
+          activeMessages.removeAt(idx);
+        } else {
+          final saved = partial.copyWith(isStreaming: false);
+          activeMessages[idx] = saved;
+          try {
+            final count = await DatabaseService.instance.saveMessage(saved);
+            if (conv != null) conv.messageCount = count;
+          } catch (e, st) {
+            _log.severe('No se pudo guardar la respuesta parcial', e, st);
+          }
+        }
+      }
+    }
+
+    // 2. Cancelar la suscripción: detiene el motor (también en el prefill).
+    try {
+      await sub?.cancel();
+    } catch (e, st) {
+      _log.warning('Error al cancelar la generación', e, st);
     }
     _cleanupGenerationState();
   }
