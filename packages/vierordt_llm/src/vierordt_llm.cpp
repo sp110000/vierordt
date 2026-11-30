@@ -15,6 +15,12 @@
 
 #include "llama.h"
 
+#ifdef VLLM_CPU_VARIANTS
+#include <dlfcn.h>
+
+#include "ggml-backend.h"
+#endif
+
 struct vllm_model {
   llama_model *model = nullptr;
   llama_context *ctx = nullptr;
@@ -31,6 +37,43 @@ struct vllm_model {
 };
 
 static std::once_flag g_backend_once;
+static std::string g_build_info;
+
+#ifdef VLLM_CPU_VARIANTS
+// Variantes de la CPU de ggml para Android arm64, de más a menos exigente.
+// SOLO ARMv8 (hasta armv8.6: dotprod + fp16 + i8mm). Las ARMv9 (SVE/SVE2/SME)
+// se excluyen: en un Samsung S22 la app se cerraba al responder el primer
+// mensaje con ellas disponibles (la de mayor puntuación en esa CPU es la SVE2).
+// Se cargan POR NOMBRE: en Android las .so no se extraen del APK, así que
+// ggml_backend_load_all() (que recorre un directorio) no las encontraría; el
+// enlazador del sistema sí las resuelve por nombre.
+static const char *const kCpuVariants[] = {
+    "libggml-cpu-android_armv8.6_1.so",
+    "libggml-cpu-android_armv8.2_2.so", "libggml-cpu-android_armv8.2_1.so",
+    "libggml-cpu-android_armv8.0_1.so",
+};
+
+// Elige la variante con mayor puntuación (ggml_backend_score: 0 = la CPU no
+// admite sus instrucciones) y la registra. Devuelve su nombre o "ninguna".
+static std::string load_best_cpu_variant() {
+  const char *best = nullptr;
+  int best_score = 0;
+  for (const char *name : kCpuVariants) {
+    void *h = dlopen(name, RTLD_NOW | RTLD_LOCAL);
+    if (!h) continue;
+    using score_fn = int (*)(void);
+    auto fn = reinterpret_cast<score_fn>(dlsym(h, "ggml_backend_score"));
+    const int sc = fn ? fn() : 0;
+    dlclose(h);
+    if (sc > best_score) {
+      best_score = sc;
+      best = name;
+    }
+  }
+  if (best && ggml_backend_load(best)) return best;
+  return "ninguna";
+}
+#endif
 
 static void quiet_log(enum ggml_log_level level, const char *text, void *) {
   // Solo errores: el resto del log de llama.cpp es ruido en la app.
@@ -50,6 +93,7 @@ extern "C" {
 int32_t vllm_abi_version(void) { return VLLM_ABI_VERSION; }
 
 const char *vllm_llama_build(void) {
+  if (!g_build_info.empty()) return g_build_info.c_str();
 #ifdef VLLM_LLAMA_TAG
   return VLLM_LLAMA_TAG;
 #else
@@ -61,6 +105,12 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
                       int32_t err_len) {
   std::call_once(g_backend_once, [] {
     llama_log_set(quiet_log, nullptr);
+#ifdef VLLM_LLAMA_TAG
+    g_build_info = VLLM_LLAMA_TAG;
+#endif
+#ifdef VLLM_CPU_VARIANTS
+    g_build_info += " cpu=" + load_best_cpu_variant();
+#endif
     llama_backend_init();
   });
 

@@ -63,6 +63,7 @@
 | A3 | Modelo descargado desde el catálogo no reconocido hasta reiniciar (`nativeModelAvailable` calculado una sola vez) | ✅ Corregido y **verificado en dispositivo** (S22) | 🟠 Alta | 10/10 |
 | A4 | Descarga cancelada al salir de la pantalla de modelos | ⚪ **No reproducido** con el APK de `26068a6` en el S22 (la descarga funciona). La causa original no se identificó; si reaparece, la traza `[MODEL] … CANCELADA (motivo…)` dice quién la canceló | 🟡 Media | 6/10 |
 | P1 | ~2 min hasta responder, creciendo con la conversación: la caché KV se borraba y el prompt entero se reevaluaba en cada mensaje | ✅ Corregido (reutilización del prefijo, `vllm_generate`) y **verificado en dispositivo** (S22: el 2.º y 3.er mensaje responden antes) | 🟠 Alta | 10/10 |
+| P2 | Motor de Android en ARMv8 genérico (sin `dotprod`/`i8mm`) | ✅ Variantes ARMv8 por CPU elegidas en ejecución; **verificado en dispositivo** (S22). Las ARMv9 (SVE/SME) provocaban un cierre al responder y están excluidas | 🟠 Alta | 9/10 |
 | T1 | Suscripción por generación al `EventChannel` → cero tokens de forma permanente | ✅ Resuelto y **reproducido** (`test/token_bus_test.dart`) | 🔴 Crítica | 10/10 |
 | T2 | El watchdog declaraba libre un contexto con inferencia nativa viva | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
 | T3 | Watchdog único: confunde prefill lento con cuelgue y miente en el mensaje | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
@@ -88,7 +89,7 @@
 | F4 | `'IV'`/`'IM'` en mayúsculas nunca casan (TF-IDF) | ✅ Resuelto/obsoleto (TF-IDF de vocab fijo retirado) | 🟢 Baja | 9/10 |
 | F10 | `flutter_downloader` en manifest, no en pubspec | Confirmado por lectura | 🟢 Baja | 9/10 |
 | F11 | Código muerto (HomeScreen, SimpleMarkdown, deps) | Confirmado por lectura | 🟢 Baja | 9/10 |
-| F12 | Ficheros de `jniLibs` | ❌ **Revertido**: el borrado rompía el arranque (probado en dispositivo). NO tocar | 🔴 Crítica | 10/10 |
+| F12 | Ficheros de `jniLibs` | ✅ **Retirados y verificados en dispositivo** (Samsung S22, nov-2026): la app arranca y responde sin ellos; su lugar lo ocupan las variantes de CPU compiladas por `vierordt_llm` | 🔴 Crítica | 10/10 |
 | F16 | `token_type_ids` rechazado por XLM-R | Hipótesis (no demostrable por lectura) | ⚪ Abierta | 4/10 |
 | — | Versionado incoherente (1.1.0 / v1.2 / v1.5) | ✅ Resuelto (fuente única `kAppVersion` en `lib/app_version.dart`) | 🟢 Baja | 9/10 |
 
@@ -295,8 +296,13 @@ Sin referencias externas: `home_screen.dart`, `widgets/simple_markdown.dart`; de
 
 ### 🔴 F12 · Ficheros de `jniLibs` — *REVERTIDO: el borrado rompe el arranque (confirmado por ejecución en dispositivo)*
 
-> ⚠️ **Estado actual: `jniLibs/` está intacto (36 ficheros, 252 MB). NO volver a
-> borrarlos sin una prueba en dispositivo que lo respalde.**
+> ✅ **Actualización (nov-2026): `jniLibs/` retirado y verificado en un Samsung S22.**
+> Con el motor llama.cpp nuevo (`packages/vierordt_llm`) ningún código cargaba
+> esas librerías, y además sus nombres chocaban con las variantes de CPU que ahora
+> compila el proyecto. Se probó primero en dispositivo con un APK fuera de `main`
+> (arranca y responde) y solo después se subió. Lo de abajo queda como registro.
+>
+> ~~Estado anterior: `jniLibs/` intacto (36 ficheros, 252 MB); no borrar sin prueba en dispositivo.~~
 >
 > **Qué pasó.** El análisis estático concluyó que los 22 ejecutables CLI y las 13
 > `.so` eran peso muerto (razonamiento abajo). Se borraron en dos commits

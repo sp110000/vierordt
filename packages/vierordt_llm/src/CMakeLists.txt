@@ -12,8 +12,19 @@ if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/CMakeLists.txt")
     "Falta llama.cpp. Ejecuta: git submodule update --init --recursive")
 endif()
 
-# llama.cpp como librería estática, sin herramientas, tests ni servidor.
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+# Android arm64: variantes de CPU (armv8.0 … armv9.2 con dotprod, i8mm, SVE…)
+# como librerías cargadas en ejecución; vierordt_llm.cpp elige la mejor que
+# admite el procesador. Exige librerías compartidas. Resto: todo en estático.
+if (ANDROID AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+  set(VLLM_CPU_VARIANTS ON)
+  set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+  set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
+  set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
+else()
+  set(VLLM_CPU_VARIANTS OFF)
+  set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+endif()
+# llama.cpp sin herramientas, tests ni servidor.
 set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
@@ -35,6 +46,16 @@ endif()
 
 add_library(vierordt_llm SHARED "vierordt_llm.cpp")
 target_link_libraries(vierordt_llm PRIVATE llama)
+if (VLLM_CPU_VARIANTS)
+  target_compile_definitions(vierordt_llm PRIVATE VLLM_CPU_VARIANTS=1)
+  target_link_libraries(vierordt_llm PRIVATE ggml dl)
+  # Las variantes se cargan con dlopen: nadie las enlaza, así que hay que
+  # pedir que se compilen (llama.cpp está con EXCLUDE_FROM_ALL).
+  # Solo ARMv8: las ARMv9 (SVE/SME) no se cargan (ver vierordt_llm.cpp).
+  foreach(v android_armv8.0_1 android_armv8.2_1 android_armv8.2_2 android_armv8.6_1)
+    add_dependencies(vierordt_llm ggml-cpu-${v})
+  endforeach()
+endif()
 target_compile_definitions(vierordt_llm PRIVATE VLLM_LLAMA_TAG="${VLLM_LLAMA_TAG}")
 set_target_properties(vierordt_llm PROPERTIES
   PUBLIC_HEADER vierordt_llm.h

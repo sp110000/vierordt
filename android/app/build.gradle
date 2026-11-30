@@ -29,7 +29,7 @@ android {
     buildToolsVersion "34.0.0"
     // Se especifica una versión estable y común del NDK para evitar problemas
     // con versiones beta o corruptas.
-    ndkVersion "28.0.12433566"
+    ndkVersion "28.2.13676358" // r28c estable (28.0.12433566 era r28-beta1: su clang falla con SVE2)
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

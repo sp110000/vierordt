@@ -58,6 +58,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   Java 24) y reglas de R8 para los reconocedores opcionales de ML Kit.
   **Verificado en un Samsung S22** (Qwen2.5 3B): genera, ⏹ detiene, conserva la
   respuesta parcial y reutiliza la caché KV entre turnos.
+- **Android más rápido en cada CPU:** variantes ARMv8 de ggml (8.0 genérica,
+  8.2 `dotprod`, 8.2 `dotprod`+`fp16`, 8.6 `i8mm`) elegidas al arrancar según el
+  procesador; ARMv9 (SVE/SME) excluidas (cierre al responder en el S22).
+  Retirado `jniLibs/` (llama.cpp precompilado que nadie cargaba; F12) y NDK
+  estable r28c en lugar de la beta r28. Verificado en un Samsung S22.
 - **GitHub Pages:** workflow que publica la app web y `catalog/models.json`;
   Flutter fijado a 3.38.10, la versión con la que se resolvió `pubspec.lock`.
 
