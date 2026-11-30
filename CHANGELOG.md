@@ -7,6 +7,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### OCR de PDFs escaneados en web
+
+- **tesseract.js 5.1.1** (Apache-2.0, vendorizado en `web/tesseract/`, español
+  e inglés `best_int`) + pdf.js para pintar las páginas (`web/ocr_glue.js`). Se
+  carga solo cuando un PDF trae páginas sin texto (~13 MB del propio sitio,
+  nada de CDN) y se guarda para el uso sin conexión.
+- Verificado en Chromium (debug): página escaneada reconocida sin errores,
+  tildes incluidas, en 1,6 s; el fragmento se indexa y se recupera.
+- La importación muestra «Reconociendo texto escaneado (página N de M)…».
+
 ### Búsqueda por significado con GGUF (sustituye a ONNX)
 
 - **multilingual-e5-small en GGUF** (96 MB, opcional): se activa en Gestión de

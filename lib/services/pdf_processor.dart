@@ -39,8 +39,8 @@ class PDFProcessor {
   static const int _ocrThreshold = 20;
 
   /// Procesa un PDF (bytes) y lo convierte en fragmentos para búsqueda vectorial.
-  static Future<ProcessingResult> processBytes(
-      Uint8List bytes, String fileName) async {
+  static Future<ProcessingResult> processBytes(Uint8List bytes, String fileName,
+      {void Function(String status)? onStatus}) async {
     _log.info('Iniciando procesamiento del archivo: $fileName');
     final List<KnowledgeChunk> chunks = [];
 
@@ -57,8 +57,7 @@ class PDFProcessor {
       final pageTexts = await reader.extractPerPage(bytes);
 
       // 2. Solo abrimos el rasterizador si hay OCR y rasterización disponibles
-      //    (páginas escaneadas). En web, ambos no están → extracción de texto
-      //    directa, sin OCR.
+      //    (páginas escaneadas): ML Kit en nativo, tesseract.js en web.
       final canOcr = ocr.isSupported && rasterizer.isSupported;
       if (canOcr) raster = await rasterizer.open(bytes);
 
@@ -69,6 +68,8 @@ class PDFProcessor {
         // probablemente esté escaneada → OCR (rasterizar + reconocer).
         if (pageText.trim().length < _ocrThreshold && raster != null) {
           _log.info('Página ${i + 1} parece escaneada. Aplicando OCR...');
+          onStatus?.call('Reconociendo texto escaneado (página ${i + 1} de '
+              '${pageTexts.length})…');
           final png = await raster.renderPagePng(i);
           if (png != null) {
             final ocrText = await ocr.recognizePng(png);

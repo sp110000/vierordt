@@ -2,10 +2,10 @@
 //
 // Variante WEB del importador. **Funcional** para PDFs con texto: `file_picker`
 // entrega los bytes en el navegador y `PDFProcessor.processBytes` extrae el texto
-// con syncfusion (Dart puro). El **OCR** de páginas escaneadas NO está en web
-// (google_mlkit es solo-nativo): un PDF escaneado devolverá un error claro de
-// "no se pudo extraer texto". No hay almacenamiento en disco: el documento se
-// indexa en la DB pero sin fichero físico (ruta sintética `web://`).
+// con syncfusion (Dart puro). Las páginas escaneadas pasan por OCR con
+// tesseract.js (`web/ocr_glue.js`), que se carga solo cuando hace falta. No hay
+// almacenamiento en disco: el documento se indexa en la DB pero sin fichero
+// físico (ruta sintética `web://`).
 
 import 'dart:typed_data';
 
@@ -36,7 +36,8 @@ class WebDocumentImporter implements DocumentImporter {
     final file = result.files.single;
     final Uint8List bytes = file.bytes!;
     onStatus?.call('Extrayendo texto del documento…');
-    final processing = await PDFProcessor.processBytes(bytes, file.name);
+    final processing =
+        await PDFProcessor.processBytes(bytes, file.name, onStatus: onStatus);
 
     return ImportedDocument(
       fileName: file.name,

@@ -47,7 +47,11 @@ for f in \
   build/web/canvaskit/canvaskit.wasm \
   build/web/pdfjs/pdf.min.mjs \
   build/web/_headers \
-  build/web/coi_sw.js
+  build/web/coi_sw.js \
+  build/web/ocr_glue.js \
+  build/web/tesseract/worker.min.js \
+  build/web/tesseract/core/tesseract-core-simd-lstm.wasm.js \
+  build/web/tesseract/lang/spa.traineddata.gz
 do
   if [ ! -e "$f" ]; then
     echo "✗ FALTA: $f" >&2

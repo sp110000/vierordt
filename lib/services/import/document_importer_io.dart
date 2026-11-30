@@ -46,7 +46,8 @@ class IoDocumentImporter implements DocumentImporter {
 
     onStatus?.call('Extrayendo texto del documento…');
     final processing = await PDFProcessor.processBytes(
-        await storedFile.readAsBytes(), fileName);
+        await storedFile.readAsBytes(), fileName,
+        onStatus: onStatus);
 
     return ImportedDocument(
       fileName: fileName,
