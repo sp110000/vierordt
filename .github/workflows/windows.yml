@@ -45,7 +45,12 @@ jobs:
       - name: Dependencias (respetando pubspec.lock)
         run: flutter pub get --enforce-lockfile
 
+      # pdfx descarga pdfium con un CMakeLists antiguo (cmake_minimum_required
+      # < 3.5) que CMake 4 —el del runner— rechaza. Esta variable le permite
+      # configurarlo igualmente (lo sugiere el propio error de CMake).
       - name: Build Windows
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: flutter build windows --release
 
       - name: Empaquetar
