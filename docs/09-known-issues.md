@@ -61,7 +61,8 @@
 | A1 | `AndroidManifest.xml` inválido (comentario dentro de `<application>`, desde `58ae015`): **Android no compilaba** | ✅ Corregido y **verificado por ejecución** (el APK release compila) | 🔴 Crítica | 10/10 |
 | A2 | Botón de parar inexistente (el toque durante la generación no hacía nada) y respuesta parcial perdida al salir del chat | ✅ Corregido y **verificado en dispositivo** (S22) | 🟠 Alta | 10/10 |
 | A3 | Modelo descargado desde el catálogo no reconocido hasta reiniciar (`nativeModelAvailable` calculado una sola vez) | ✅ Corregido y **verificado en dispositivo** (S22) | 🟠 Alta | 10/10 |
-| A4 | Descarga cancelada al salir de la pantalla de modelos | ⏳ **Sin causa identificada** leyendo el código; hay trazas `[MODEL] … CANCELADA (motivo…)` para aislarla | 🟡 Media | 6/10 |
+| A4 | Descarga cancelada al salir de la pantalla de modelos | ⚪ **No reproducido** con el APK de `26068a6` en el S22 (la descarga funciona). La causa original no se identificó; si reaparece, la traza `[MODEL] … CANCELADA (motivo…)` dice quién la canceló | 🟡 Media | 6/10 |
+| P1 | ~2 min hasta responder, creciendo con la conversación: la caché KV se borraba y el prompt entero se reevaluaba en cada mensaje | ✅ Corregido (reutilización del prefijo, `vllm_generate`) y **verificado en dispositivo** (S22: el 2.º y 3.er mensaje responden antes) | 🟠 Alta | 10/10 |
 | T1 | Suscripción por generación al `EventChannel` → cero tokens de forma permanente | ✅ Resuelto y **reproducido** (`test/token_bus_test.dart`) | 🔴 Crítica | 10/10 |
 | T2 | El watchdog declaraba libre un contexto con inferencia nativa viva | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
 | T3 | Watchdog único: confunde prefill lento con cuelgue y miente en el mensaje | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
