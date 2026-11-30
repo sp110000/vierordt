@@ -244,13 +244,15 @@ class ModelManager extends ChangeNotifier {
   // --- Catálogo de modelos ---
 
   /// URL del manifiesto remoto del catálogo (JSON, mismo formato que
-  /// `catalog/models.json`), publicado en GitHub Pages por
-  /// `.github/workflows/pages.yml` en cada push a `main`. Para actualizar el
+  /// `catalog/models.json`). Vierordt web se publica dentro de
+  /// historiasclinicas.net en `/vierordt/` (lo compila el `pages.yml` del repo
+  /// sp110000/historiasclinicas_net al publicar ese sitio). Para actualizar el
   /// catálogo sin publicar una versión nueva de la app: edita
-  /// `catalog/models.json`, sube `version` y haz push. Solo se consulta cuando
+  /// `catalog/models.json`, sube `version`, haz push y vuelve a publicar
+  /// historiasclinicas.net (Actions → «Publicar en GitHub Pages» → Run). Solo se consulta cuando
   /// el usuario lo pide (vacía = sin red: solo el catálogo empaquetado).
   static const String catalogManifestUrl =
-      'https://sp110000.github.io/vierordt/catalog/models.json';
+      'https://historiasclinicas.net/vierordt/catalog/models.json';
 
   static const _catalogCacheFile = 'model_catalog.json';
   static const _selectionFile = 'model_selection.json';
