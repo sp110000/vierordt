@@ -11,7 +11,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propós
 
 ## Qué es este proyecto
 
-- App Flutter offline y multiplataforma (web, escritorio, Android): chat con un modelo **GGUF** que aporta el usuario, más RAG local opcional sobre sus PDFs (Drift/SQLite + FTS5, embeddings ONNX MiniLM con tokenizer **SentencePiece/Unigram**).
+- App Flutter offline y multiplataforma (web, escritorio, Android): chat con un modelo **GGUF** que aporta el usuario, más RAG local opcional sobre sus PDFs (Drift/SQLite + FTS5/BM25 y, si el usuario lo activa, búsqueda por significado con **multilingual-e5-small en GGUF**, ejecutado por el mismo llama.cpp/wllama que el chat).
 - Motor de inferencia **por plataforma**: `fllama` (llama.cpp) en nativo, `wllama` (WebAssembly) en el navegador.
 - Documentación técnica completa en `docs/` (léela antes de cambios no triviales):
   - `docs/00-project-overview.md` · visión general y dependencias
@@ -110,12 +110,13 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - Resueltos y verificados: **F1** (FTS5 `rowid` — verificado a nivel SQL), **F2** (descarga reanudable + checksum — tests en verde), **F3**, **F6/F17** (tokenizer SentencePiece/Unigram — paridad 140/140 con la referencia), **F10**, **F11**. El proyecto pasa `flutter analyze` con **0 issues**.
 - **F9 cerrado:** la hipótesis de que el streaming de `fllama` era one-shot es **falsa**. El nativo emite token a token (`jni.cpp:409-414`); el fallo estaba en el enrutado en Dart (**T1**, ver `docs/14`).
 - **T4 aplicado, sin verificar en dispositivo** — fuga de referencias locales JNI en `fllama` que abortaba el proceso hacia el token ~128. `fllama` está **vendorizado** en `third_party/fllama/src` (dependencia `path:`) con el parche en `jni.cpp` (`[Vierordt · T4]`). Si actualizas fllama, reaplícalo (`third_party/fllama/README.md`).
-- **Motores:** **Android/Linux/Windows → `packages/vierordt_llm`** (llama.cpp actual, submódulo); iOS → `fllama` (vendorizado, ya **no** se compila en Android); web → wllama. Selección en `lib/services/engine/engine_factory_io.dart`. macOS aún **no tiene motor** (D1): no lo presentes como soportado. Windows está sin compilar.
+- **Motores:** **Android/Linux/Windows → `packages/vierordt_llm`** (llama.cpp actual, submódulo); iOS → `fllama` (vendorizado, ya **no** se compila en Android); web → wllama. Selección en `lib/services/engine/engine_factory_io.dart`. macOS aún **no tiene motor** (D1): no lo presentes como soportado. Windows: compilado en CI y verificado por el usuario (v1.1.3, CPU sin AVX2) con variantes x86 de ggml en DLLs.
 - **Android: verificado en dispositivo** (Samsung S22, Qwen2.5 3B Q4_K_M, APK release de `26068a6`): la app arranca, el motor llama.cpp genera, el botón ⏹ detiene y la respuesta parcial se conserva. Para compilar en un entorno limpio hacen falta JDK 17 (AGP 8.2.0 falla con JDK 21) y el NDK **28.2.13676358** (r28c; el anterior 28.0.12433566 era una beta). `jniLibs/` **ya no existe** (F12 resuelto: se retiró y la app arranca en el S22).
 - **Variantes de CPU en Android:** `vierordt_llm` compila las variantes ARMv8 de ggml (armv8.0, 8.2 dotprod, 8.2 dotprod+fp16, 8.6 +i8mm) y `vierordt_llm.cpp` carga **por nombre** la de mayor puntuación que admite la CPU (las `.so` no se extraen del APK: `ggml_backend_load_all` no las vería). Las ARMv9 (SVE/SME) están **excluidas**: con ellas la app se cerraba al responder en el S22. No las reactives sin una prueba en dispositivo.
 - `vierordt_llm`: Dart solo conoce `src/vierordt_llm.h`. Al actualizar llama.cpp, adapta **solo** `src/vierordt_llm.cpp` y pasa los tests con modelo real (procedimiento en `packages/vierordt_llm/README.md`). Tras clonar: `git submodule update --init --recursive`.
 - **Publicación web:** Vierordt web vive en **https://historiasclinicas.net/vierordt/** (botón «Vierordt · IA local» del consultorio). La compila el `pages.yml` de `sp110000/historiasclinicas_net` con `scripts/build_web.sh --base-href …/vierordt/`, **solo al publicar ese sitio** (push a su `main` o ejecución manual). Este repo ya no tiene workflow de Pages.
 - **Versión de Flutter: 3.38.10** (es con la que se resolvió `pubspec.lock`; la usan los workflows de Windows y de historiasclinicas.net). Con un Flutter más nuevo, `--enforce-lockfile` falla.
+- **Embeddings (búsqueda por significado):** multilingual-e5-small en GGUF (ABI 3 de `vierordt_llm`: `vllm_embed_*`; en web, segunda instancia de wllama). Opcional, se descarga desde Gestión de modelos. ONNX/MiniLM se retiró. Usa los prefijos `query: `/`passage: ` y umbral de coseno 0,78 (`EmbeddingModel`). Los vectores se marcan con el SHA del modelo: al cambiarlo se re-indexan. ⚠️ Los GGUF de e5 de Hugging Face traen el tokenizador mal: conviértelo con `modelos.yml`.
 - **T5 resuelto:** memoria conversacional. `PromptBuilder` (`lib/services/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `test/prompt_builder_test.dart`.
 - Identidad: el prompt de sistema (`LLMEngine.systemPrompt`) presenta al asistente como **Vierordt**.
 - **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `lib/services/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.
@@ -164,22 +165,21 @@ flutter analyze                                          # lints/estático
 # OJO: el formato es `severidad • mensaje • archivo • regla`; un patrón como
 # '• (error|warning|info) •' NO casa nunca y da un falso 0. Contar así:
 flutter analyze 2>&1 | grep -vE '\.g\.dart' | grep -cE '^\s*(error|warning|info) •'
-dart test test/unigram_tokenizer_test.dart               # tests de lógica pura (sin Flutter)
+dart test test/fts_query_test.dart                       # tests de lógica pura (sin Flutter)
 flutter test                                             # tests de widget (requiere backend nativo sqlite3)
-git lfs pull                                             # materializar modelos .onnx y librerías .so
+git lfs pull                                             # materializar librerías .so
 ```
 
-Regenerar assets del tokenizer/modelo (opcional, en PC con Python):
-```bash
-pip install transformers torch sentencepiece onnx onnxruntime
-python scripts/export_minilm_to_onnx.py   # genera assets/models/{minilm.onnx,tokenizer_spm.json,...}
-```
+Modelo de embeddings (`multilingual-e5-small-q5_0.gguf`): lo genera el workflow
+**Modelos** (`.github/workflows/modelos.yml`) en la release `modelos`. Tras
+regenerarlo, pásale `packages/vierordt_llm/test/embed_e2e_test.dart` y copia su
+SHA-256 a `lib/services/embedding/embedding_model.dart`.
 
 ## Git
 
 - Rama única: `main` (las ramas `develop` y `claude/*` se unificaron en ella). No crees ramas nuevas en el remoto sin permiso.
 - Commits claros y descriptivos. No abras Pull Requests salvo que se pida explícitamente.
-- Assets grandes van por Git LFS (`*.onnx`, `*.so`, `*.dll`, `*.dylib`).
+- Assets grandes van por Git LFS (`*.so`, `*.dll`, `*.dylib`). Los modelos no van en el repositorio: se descargan bajo demanda.
 
 ## Límites
 

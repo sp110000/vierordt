@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 2
+#define VLLM_ABI_VERSION 3
 
 typedef struct vllm_model vllm_model;
 
@@ -80,6 +80,23 @@ VLLM_API int32_t vllm_last_reused(vllm_model *m);
 VLLM_API void vllm_stop(vllm_model *m);
 
 VLLM_API void vllm_free(vllm_model *m);
+
+// ── Embeddings (ABI 3) ─────────────────────────────────────────────────────
+// Modelo de EMBEDDINGS (p. ej. multilingual-e5-small): contexto aparte con
+// `embeddings = true` y el pooling que declara el GGUF. Sustituye a ONNX: el
+// mismo llama.cpp genera los vectores de la búsqueda por significado.
+typedef struct vllm_embedder vllm_embedder;
+
+VLLM_API vllm_embedder *vllm_embed_load(const char *path, int32_t n_threads,
+                                        char *err, int32_t err_len);
+// Dimensión del vector.
+VLLM_API int32_t vllm_embed_dim(vllm_embedder *e);
+// Escribe en `out` (capacidad `cap` floats) el vector normalizado L2 de
+// `text` (se trunca al contexto del modelo). Devuelve la dimensión o < 0:
+//   -1 nulo · -2 tokenizar · -3 cap insuficiente · -4 evaluación.
+VLLM_API int32_t vllm_embed(vllm_embedder *e, const char *text, float *out,
+                            int32_t cap);
+VLLM_API void vllm_embed_free(vllm_embedder *e);
 
 #ifdef __cplusplus
 }

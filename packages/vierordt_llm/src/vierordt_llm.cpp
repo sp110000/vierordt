@@ -6,6 +6,7 @@
 #include "vierordt_llm.h"
 
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -89,21 +90,7 @@ static void set_err(char *err, int32_t len, const char *msg) {
   if (err && len > 0) snprintf(err, (size_t)len, "%s", msg);
 }
 
-extern "C" {
-
-int32_t vllm_abi_version(void) { return VLLM_ABI_VERSION; }
-
-const char *vllm_llama_build(void) {
-  if (!g_build_info.empty()) return g_build_info.c_str();
-#ifdef VLLM_LLAMA_TAG
-  return VLLM_LLAMA_TAG;
-#else
-  return "desconocida";
-#endif
-}
-
-vllm_model *vllm_load(const char *path, vllm_params p, char *err,
-                      int32_t err_len) {
+static void init_backends() {
   std::call_once(g_backend_once, [] {
     llama_log_set(quiet_log, nullptr);
 #ifdef VLLM_LLAMA_TAG
@@ -120,6 +107,25 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
 #endif
     llama_backend_init();
   });
+
+}
+
+extern "C" {
+
+int32_t vllm_abi_version(void) { return VLLM_ABI_VERSION; }
+
+const char *vllm_llama_build(void) {
+  if (!g_build_info.empty()) return g_build_info.c_str();
+#ifdef VLLM_LLAMA_TAG
+  return VLLM_LLAMA_TAG;
+#else
+  return "desconocida";
+#endif
+}
+
+vllm_model *vllm_load(const char *path, vllm_params p, char *err,
+                      int32_t err_len) {
+  init_backends();
 
   auto mp = llama_model_default_params();
   mp.n_gpu_layers = p.n_gpu_layers;
@@ -356,6 +362,107 @@ void vllm_free(vllm_model *m) {
   if (m->ctx) llama_free(m->ctx);
   if (m->model) llama_model_free(m->model);
   delete m;
+}
+
+// ── Embeddings ─────────────────────────────────────────────────────────────
+
+struct vllm_embedder {
+  llama_model *model = nullptr;
+  llama_context *ctx = nullptr;
+  const llama_vocab *vocab = nullptr;
+  int32_t dim = 0;
+  int32_t n_ctx = 512;
+};
+
+vllm_embedder *vllm_embed_load(const char *path, int32_t n_threads, char *err,
+                               int32_t err_len) {
+  init_backends();
+  auto mp = llama_model_default_params();
+  mp.n_gpu_layers = 0;  // modelo pequeño: la CPU basta y evita sorpresas
+  llama_model *model = llama_model_load_from_file(path, mp);
+  if (!model) {
+    set_err(err, err_len, "no se pudo cargar el modelo de embeddings");
+    return nullptr;
+  }
+  auto *e = new vllm_embedder();
+  e->model = model;
+  e->vocab = llama_model_get_vocab(model);
+  e->dim = llama_model_n_embd_out(model);
+  if (e->dim <= 0) e->dim = llama_model_n_embd(model);
+  const int32_t train = llama_model_n_ctx_train(model);
+  e->n_ctx = train > 0 && train < 512 ? train : 512;
+
+  auto cp = llama_context_default_params();
+  cp.embeddings = true;
+  cp.n_ctx = (uint32_t)e->n_ctx;
+  // Sin atención causal la secuencia entera va en un único ubatch.
+  cp.n_batch = (uint32_t)e->n_ctx;
+  cp.n_ubatch = (uint32_t)e->n_ctx;
+  int32_t threads = n_threads;
+  if (threads <= 0) {
+    const unsigned hw = std::thread::hardware_concurrency();
+    threads = hw > 1 ? (int32_t)(hw / 2) : 1;
+  }
+  cp.n_threads = threads;
+  cp.n_threads_batch = threads;
+  e->ctx = llama_init_from_model(model, cp);
+  if (!e->ctx) {
+    set_err(err, err_len, "no se pudo crear el contexto de embeddings");
+    llama_model_free(model);
+    delete e;
+    return nullptr;
+  }
+  if (llama_pooling_type(e->ctx) == LLAMA_POOLING_TYPE_NONE) {
+    set_err(err, err_len, "el modelo no declara pooling: no es de embeddings");
+    llama_free(e->ctx);
+    llama_model_free(model);
+    delete e;
+    return nullptr;
+  }
+  return e;
+}
+
+int32_t vllm_embed_dim(vllm_embedder *e) { return e ? e->dim : 0; }
+
+int32_t vllm_embed(vllm_embedder *e, const char *text, float *out,
+                   int32_t cap) {
+  if (!e || !text) return -1;
+  if (cap < e->dim) return -3;
+  const int32_t len = (int32_t)strlen(text);
+  int32_t n = -llama_tokenize(e->vocab, text, len, nullptr, 0, true, true);
+  if (n <= 0) return -2;
+  std::vector<llama_token> toks(n);
+  if (llama_tokenize(e->vocab, text, len, toks.data(), n, true, true) < 0) {
+    return -2;
+  }
+  if (n > e->n_ctx) n = e->n_ctx;  // truncar (el fragmento ya es corto)
+
+  llama_memory_clear(llama_get_memory(e->ctx), true);
+  llama_batch_ext *batch = llama_batch_ext_init(e->ctx);
+  for (int32_t i = 0; i < n; ++i) {
+    const int32_t idx = llama_batch_ext_add_token(batch, 0, toks[i]);
+    const llama_pos pos = i;
+    llama_batch_ext_set_pos(batch, idx, &pos);
+    llama_batch_ext_set_output_embd(batch, idx, true);
+  }
+  const int32_t rc = llama_process(e->ctx, LLAMA_PROCESS_TYPE_DECODE, batch);
+  llama_batch_ext_free(batch);
+  if (rc < 0) return -4;
+
+  const float *v = llama_get_embeddings_seq(e->ctx, 0);
+  if (!v) return -4;
+  double norm = 0;
+  for (int32_t i = 0; i < e->dim; ++i) norm += (double)v[i] * v[i];
+  const float inv = norm > 0 ? (float)(1.0 / std::sqrt(norm)) : 0.f;
+  for (int32_t i = 0; i < e->dim; ++i) out[i] = v[i] * inv;
+  return e->dim;
+}
+
+void vllm_embed_free(vllm_embedder *e) {
+  if (!e) return;
+  if (e->ctx) llama_free(e->ctx);
+  if (e->model) llama_model_free(e->model);
+  delete e;
 }
 
 }  // extern "C"

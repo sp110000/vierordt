@@ -1,0 +1,80 @@
+// lib/services/embedding/gguf_embedder.dart
+//
+// [Embedder] NATIVO: multilingual-e5-small en GGUF ejecutado por llama.cpp
+// (`vierordt_llm`). Sustituye a MiniLM/ONNX: no va en el instalador, se
+// descarga bajo demanda (reanudable y con SHA-256) a `VierordtEmbed/`.
+
+import 'dart:io';
+
+import 'package:logging/logging.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:vierordt_llm/vierordt_llm.dart';
+
+import '../model_downloader.dart';
+import 'embedder.dart';
+import 'embedding_model.dart';
+
+class GgufEmbedder implements Embedder {
+  final _log = Logger('GgufEmbedder');
+  LlamaEmbedder? _model;
+
+  Future<File> _file() async {
+    final base = await getApplicationSupportDirectory();
+    final dir = Directory(p.join(base.path, 'VierordtEmbed'));
+    await dir.create(recursive: true);
+    return File(p.join(dir.path, EmbeddingModel.fileName));
+  }
+
+  @override
+  Future<bool> isInstalled() async => (await _file()).exists();
+
+  @override
+  Future<void> init() async {
+    try {
+      final f = await _file();
+      if (await f.exists()) await _load(f);
+    } catch (e, st) {
+      _log.warning('No se pudo cargar el modelo de embeddings', e, st);
+    }
+  }
+
+  Future<void> _load(File f) async {
+    _model ??= await LlamaEmbedder.load(f.path);
+    _log.info('Embeddings listos: ${EmbeddingModel.displayName} '
+        'dim=${_model!.dimension}');
+  }
+
+  @override
+  Future<void> install({void Function(double progress)? onProgress}) async {
+    final f = await _file();
+    if (!await f.exists()) {
+      await ModelDownloader().download(
+        url: EmbeddingModel.nativeUrl,
+        target: f,
+        expectedSha256: EmbeddingModel.sha256,
+        onProgress: (fr, _, __) => onProgress?.call(fr),
+        isCancelled: () => false,
+      );
+    }
+    await _load(f);
+  }
+
+  @override
+  bool get isAvailable => _model != null;
+
+  @override
+  int get dimension => _model?.dimension ?? EmbeddingModel.dimension;
+
+  @override
+  Future<List<double>> encode(String text, {bool query = false}) =>
+      _model!.embed(query
+          ? EmbeddingModel.query(text)
+          : EmbeddingModel.passage(text));
+
+  @override
+  void dispose() {
+    _model?.dispose();
+    _model = null;
+  }
+}

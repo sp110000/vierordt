@@ -1,30 +1,25 @@
 // lib/services/rag_service.dart
 //
-// Pipeline RAG v1.3 — Embeddings ONNX (paraphrase-multilingual-MiniLM-L12-v2)
-// con fallback transparente a TF-IDF si ONNX no está disponible.
+// Recuperación de fragmentos de los documentos del usuario (RAG).
 //
-// Cambios respecto a v1.2:
-//   - La rama léxica usa FTS5/BM25 (sin vocabulario fijo); la semántica usa
-//     OnnxEmbedder.encode() cuando ONNX está inicializado.
-//   - retrieve() usa el embedder correcto según disponibilidad.
-//   - database_service.dart NO fue modificado: sigue usando TF-IDF (46 dims)
-//     para embeddings legacy ya almacenados. Los nuevos chunks insertados
-//     con _useOnnx=true tendrán 384 dims.
+// Dos ramas combinadas con Reciprocal Rank Fusion (RRF):
+//   - léxica: FTS5/BM25 sin palabras vacías y con mínimo de términos
+//     (`DatabaseService.searchRelevantChunks`). Siempre disponible.
+//   - semántica: embeddings de multilingual-e5-small (GGUF, el mismo llama.cpp
+//     que el chat; ver `embedding/`) comparados por coseno con TODOS los
+//     fragmentos indexados, con umbral `EmbeddingModel.minSimilarity`. Solo si
+//     el usuario instaló el modelo (Gestión de modelos).
 //
-// ⚠️ INCOMPATIBILIDAD DE DIMENSIONES:
-//   Los chunks existentes en SQLite tienen embeddings de 46 dims (TF-IDF).
-//   Los nuevos chunks con ONNX tendrán 384 dims.
-//   cosine_similarity() verifica que a.length == b.length antes de operar,
-//   retornando 0 si difieren → búsqueda mixta da resultados correctos
-//   (los legacy simplemente puntúan 0 contra queries ONNX).
-//
-//   ESTRATEGIA RECOMENDADA: re-indexar al migrar (ver migrateEmbeddings()).
+// Los vectores guardados se marcan con el SHA del modelo que los generó
+// (`_indexMarker`); al cambiar de modelo se re-indexan (`migrateEmbeddings`).
 
 import '../models/knowledge_chunk.dart';
 import 'package:logging/logging.dart';
 import '../services/database_service.dart';
 import 'embedding/embedder.dart';
 import 'embedding/embedder_factory.dart';
+import 'embedding/embedding_model.dart';
+import 'catalog/catalog_persistence.dart';
 
 /// Servicio encargado de la Recuperación Aumentada por Generación (RAG).
 ///
@@ -38,7 +33,7 @@ class RagService {
   final _log = Logger('RagService');
 
   /// Motor de embeddings **seleccionado por plataforma** (`embedding/`):
-  /// `NativeEmbedder` (MiniLM ONNX) en escritorio/móvil, `WebEmbedder` (sin ONNX)
+  /// `GgufEmbedder` (llama.cpp) en escritorio/móvil, `WebEmbedder` (wllama)
   /// en web. Toda la generación de vectores pasa por esta interfaz.
   final Embedder _embedder = createEmbedder();
 
@@ -48,33 +43,48 @@ class RagService {
   // ─── Inicialización ─────────────────────────────────────────
 
   /// Llama a init() en AppState.init() después de DatabaseService.initialize().
-  /// Intenta cargar el modelo ONNX desde los assets del sistema.
+  /// Carga el modelo de embeddings si ya está descargado (sin red).
   Future<void> init() async {
     try {
       await _embedder.init();
       _onnxReady = _embedder.isAvailable;
       _log.info(_onnxReady
           ? 'Embedder semántico listo. Dim=${_embedder.dimension}'
-          : 'Embedder semántico no disponible; recuperación léxica BM25 (FTS5).');
+          : 'Embedder semántico no instalado; recuperación léxica BM25 (FTS5).');
     } catch (e, stackTrace) {
       _onnxReady = false; // Fallback automático a recuperación léxica BM25
-      _log.warning(
-          'ONNX no disponible, usando recuperación léxica BM25 (FTS5).',
-          e,
+      _log.warning('Embedder semántico no disponible; BM25 (FTS5).', e,
           stackTrace);
     }
   }
 
-  /// Getter para consultar si el motor semántico de alta precisión está activo.
+  /// ¿Está activa la búsqueda por significado?
   bool get isOnnxActive => _onnxReady;
+
+  /// ¿Está descargado el modelo de embeddings?
+  Future<bool> isSemanticInstalled() => _embedder.isInstalled();
+
+  /// Descarga y activa la búsqueda por significado; después re-indexa los
+  /// documentos ya importados. `onProgress(fase, 0..1)`.
+  Future<void> installSemantic(
+      {void Function(String phase, double progress)? onProgress}) async {
+    await _embedder.install(
+        onProgress: (p) => onProgress?.call('Descargando modelo', p));
+    _onnxReady = _embedder.isAvailable;
+    await migrateEmbeddings(
+        onProgress: (d, t) =>
+            onProgress?.call('Indexando documentos', t == 0 ? 1 : d / t));
+  }
+
+  static const _indexMarker = 'embedding_index';
 
   // ─── Retrieve ───────────────────────────────────────────────
 
   /// Recupera los chunks más relevantes para una consulta.
   ///
   /// Implementa búsqueda híbrida:
-  /// 1. Similitud semántica (Embeddings ONNX).
-  /// 2. Coincidencia de palabras clave (TF-IDF en SQLite).
+  /// 1. Similitud semántica (embeddings e5).
+  /// 2. Coincidencia de palabras clave (FTS5/BM25).
   /// Retorna una lista de [KnowledgeChunk] limitada por [topK].
   Future<List<KnowledgeChunk>> retrieve(
     String query, {
@@ -89,7 +99,7 @@ class RagService {
       // Por ahora, lo llamamos sin categoría.
       final r = await DatabaseService.instance
           .searchRelevantChunks(query, topK: topK, category: category);
-      _log.info('[PIPE] retrieve (solo BM25 lexico, ONNX inactivo) -> '
+      _log.info('[PIPE] retrieve (solo BM25 léxico, sin embeddings) -> '
           '${r.length} chunks: ${_shortIds(r)}');
       return r;
     }
@@ -144,7 +154,7 @@ class RagService {
       .toList()
       .toString();
 
-  /// Realiza la búsqueda semántica pura usando el motor ONNX.
+  /// Búsqueda semántica: coseno de la pregunta contra todos los fragmentos.
   ///
   /// Calcula la similitud de coseno contra todos los fragmentos en la BD.
   Future<List<KnowledgeChunk>> _retrieveOnnx(
@@ -152,59 +162,32 @@ class RagService {
     int topK = 3,
     String? category,
   }) async {
-    // 1. Embedding semántico de la query
-    final queryEmb = await _embedder.encode(query); // 384-dim vector
-
-    // 2. OPTIMIZACIÓN: En lugar de cargar TODOS los chunks, usamos FTS5 como
-    //    un primer filtro rápido para obtener un conjunto de candidatos.
-    //    Esto reduce drásticamente la carga en memoria y los cálculos.
-    //    Pedimos más candidatos (ej. 25) para asegurar que los semánticamente
-    //    relevantes (pero con pocas palabras en común) no se queden fuera.
-    final candidateChunks =
-        await DatabaseService.instance.searchCandidateChunksFTS(
-      query,
-      limit: 25, // Un número razonable de candidatos a re-rankear
-      category: category,
-    );
-
-    _log.info('[PIPE] onnx: queryDim=${queryEmb.length} '
-        'candidatosFTS=${candidateChunks.length}');
-
-    if (candidateChunks.isEmpty) {
-      _log.info('[PIPE] onnx: FTS no encontró candidatos para la consulta.');
-      return [];
-    }
-
-    // 3. Scoring con cosine similarity
-    //    Los de 46 dims (TF-IDF legacy) quedan automáticamente con score=0
-    //    porque DatabaseService.cosineSimilarity() retorna 0 si dims != iguales.
-    final scored = candidateChunks
+    final queryEmb = await _embedder.encode(query, query: true);
+    // Todos los fragmentos: la rama semántica existe precisamente para
+    // encontrar los que NO comparten palabras con la pregunta (sinónimos,
+    // paráfrasis). Filtrarlos antes por FTS la anulaba. El coste es lineal
+    // (384 multiplicaciones por fragmento): miles de fragmentos en
+    // milisegundos.
+    final chunks =
+        await DatabaseService.instance.getAllChunks(category: category);
+    final scored = chunks
+        .where((c) => c.embedding.length == queryEmb.length)
         .map((c) => MapEntry(
             c, DatabaseService.cosineSimilarity(queryEmb, c.embedding)))
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    // Traza de los mejores candidatos: id, dimensión del embedding y score.
-    // Revela mismatch de dimensiones (46 vs 384 -> score 0) o umbral alto.
-    for (final e in scored.take(5)) {
-      _log.fine(
-          '[PIPE] onnx cand id=${e.key.id.length >= 8 ? e.key.id.substring(0, 8) : e.key.id} '
-          'dim=${e.key.embedding.length} score=${e.value.toStringAsFixed(3)}');
+    for (final e in scored.take(3)) {
+      _log.fine('[PIPE] semántico id=${e.key.id.length >= 8 ? e.key.id.substring(0, 8) : e.key.id} '
+          'score=${e.value.toStringAsFixed(3)}');
     }
-
     final results = scored
+        .where((e) => e.value >= EmbeddingModel.minSimilarity)
         .take(topK)
-        .where((e) => e.value > 0.25) // Umbral de similitud mínima
         .map((e) => e.key)
         .toList();
-
-    _log.info(
-        '[PIPE] onnx: ${results.length} chunk(s) superaron el umbral 0.25');
-    if (results.isEmpty) {
-      _log.warning('[RAG] Ningún chunk superó el umbral de similitud (0.25). '
-          'La consulta puede ser demasiado genérica o el umbral muy alto.');
-    }
-
+    _log.info('[PIPE] semántico: ${results.length}/${chunks.length} '
+        'superan ${EmbeddingModel.minSimilarity}');
     return results;
   }
 
@@ -215,7 +198,7 @@ class RagService {
     if (_onnxReady) {
       return _embedder.encode(text);
     }
-    // Sin ONNX no hay embedding semántico. Se almacena vacío: la recuperación
+    // Sin modelo de embeddings no hay vector. Se almacena vacío: la recuperación
     // léxica (FTS5/BM25) ya cubre estos chunks, y `migrateEmbeddings` rellena el
     // vector 384-dim cuando el motor semántico se active. (Se elimina el antiguo
     // TF-IDF de vocabulario fijo, que devolvía ceros para términos no listados.)
@@ -223,34 +206,34 @@ class RagService {
   }
 
   // ─── Migración ───────────────────────────────────────────────
-  /// Re-indexa todos los chunks existentes con embeddings ONNX.
-  /// Llamar una sola vez tras activar ONNX (desde SettingsScreen si quieres
-  /// exponer el botón al usuario).
+  /// Re-indexa los fragmentos con el modelo de embeddings actual.
+  /// Se llama al instalarlo y al arrancar (idempotente: solo re-indexa si
+  /// los vectores son de otro modelo).
   ///
   /// Progreso: callback opcional con (processado, total).
   Future<void> migrateEmbeddings({
     void Function(int done, int total)? onProgress,
   }) async {
     if (!_onnxReady) {
-      throw StateError('ONNX no disponible. No se puede migrar.');
+      throw StateError('Búsqueda por significado no instalada.');
     }
+    // Los vectores de MiniLM (ONNX) también tenían 384 dimensiones: la
+    // dimensión no basta para saber con qué modelo se generaron.
+    final indexed = await readCatalogFile(_indexMarker);
+    final all = indexed != EmbeddingModel.sha256;
 
     final allChunks = await DatabaseService.instance.getAllChunks();
     final total = allChunks.length;
-
-    for (int i = 0; i < allChunks.length; i++) {
+    for (int i = 0; i < total; i++) {
       final chunk = allChunks[i];
-
-      // Solo re-indexar si el embedding NO es de 384 dims (ya migrado)
-      if (chunk.embedding.length == _embedder.dimension) {
-        onProgress?.call(i + 1, total);
-        continue;
+      if (all || chunk.embedding.length != _embedder.dimension) {
+        final newEmb = await _embedder.encode(chunk.content);
+        await DatabaseService.instance.updateChunkEmbedding(chunk.id, newEmb);
       }
-
-      final newEmb = await _embedder.encode(chunk.content);
-      await DatabaseService.instance.updateChunkEmbedding(chunk.id, newEmb);
       onProgress?.call(i + 1, total);
     }
+    await writeCatalogFile(_indexMarker, EmbeddingModel.sha256);
+    _log.info('Re-indexados $total fragmentos con ${EmbeddingModel.displayName}');
   }
 
   /// Extrae los nombres de documentos fuente de los chunks recuperados.
@@ -260,6 +243,6 @@ class RagService {
 
   /// Etiqueta descriptiva del motor de búsqueda activo para la UI.
   String get engineLabel => _onnxReady
-      ? 'Búsqueda semántica (ONNX)'
-      : 'Búsqueda por palabras clave (TF-IDF)';
+      ? 'Búsqueda por significado'
+      : 'Búsqueda por palabras clave';
 }

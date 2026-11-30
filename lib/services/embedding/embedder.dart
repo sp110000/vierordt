@@ -1,28 +1,31 @@
 // lib/services/embedding/embedder.dart
 //
 // Abstracción del motor de EMBEDDINGS semánticos, independiente de la
-// plataforma. Dart puro (web-safe): es la costura que permite que `RagService`
-// no dependa de `onnxruntime` (binding FFI nativo, que NO compila a web).
-//
-// Implementaciones (seleccionadas por `embedder_factory.dart`):
-//   - `NativeEmbedder` (escritorio/móvil): envuelve `OnnxEmbedder` (MiniLM ONNX).
-//   - `WebEmbedder` (navegador): sin ONNX; `isAvailable=false`, de modo que
-//     `RagService` cae a recuperación léxica (FTS5/BM25), su fallback ya existente.
+// plataforma (Dart puro, web-safe). Ambas implementaciones ejecutan el mismo
+// GGUF (`EmbeddingModel`, multilingual-e5-small):
+//   - `GgufEmbedder` (escritorio/móvil): llama.cpp vía `vierordt_llm`.
+//   - `WebEmbedder` (navegador): wllama, segunda instancia.
+// Sin el modelo instalado, `isAvailable` es `false` y `RagService` usa la
+// recuperación léxica (FTS5/BM25).
 abstract class Embedder {
-  /// Inicializa el motor (carga el modelo). No lanza: si falla, `isAvailable`
-  /// queda en `false` y el RAG usa el fallback léxico.
+  /// Carga el modelo si ya está instalado (sin red). No lanza.
   Future<void> init();
 
   /// ¿Está el motor semántico cargado y listo?
   bool get isAvailable;
 
-  /// Dimensión del vector de embedding (384 para MiniLM).
+  /// ¿Está el fichero del modelo descargado en este dispositivo?
+  Future<bool> isInstalled();
+
+  /// Descarga (si hace falta) y carga el modelo. `onProgress` en 0..1.
+  Future<void> install({void Function(double progress)? onProgress});
+
+  /// Dimensión del vector (384).
   int get dimension;
 
-  /// Genera un embedding semántico normalizado L2. Solo debe llamarse cuando
-  /// [isAvailable] es `true`.
-  Future<List<double>> encode(String text);
+  /// Vector normalizado L2. [query] = `true` para la pregunta del usuario y
+  /// `false` para el texto que se indexa (e5 usa prefijos distintos).
+  Future<List<double>> encode(String text, {bool query = false});
 
-  /// Libera recursos.
   void dispose();
 }

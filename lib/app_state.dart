@@ -120,11 +120,11 @@ class AppState extends ChangeNotifier {
     await loadConversations();
     await loadDocuments();
 
-    // Inicializar RAG Service (carga modelo ONNX si está disponible)
+    // RAG: carga el modelo de embeddings si ya está descargado.
     await RagService.instance.init();
 
-    // F5/F14: si el motor semántico ONNX está activo, re-indexar en segundo
-    // plano los fragmentos con embeddings legacy (TF-IDF 46-dim) a 384-dim.
+    // Si la búsqueda por significado está activa, re-indexar en segundo plano
+    // lo que se indexó con otro modelo (p. ej. el antiguo MiniLM/ONNX).
     // Es idempotente: los chunks ya migrados (384-dim) se omiten. Se ejecuta sin
     // bloquear el arranque; mientras tanto, los chunks legacy simplemente puntúan
     // 0 en la rama semántica (comportamiento seguro ya existente).
@@ -146,14 +146,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Re-indexa en segundo plano los embeddings legacy (TF-IDF) a ONNX (384-dim).
+  /// Re-indexa en segundo plano los embeddings de otro modelo.
   /// Idempotente y tolerante a fallos: si algo va mal, se mantiene el modo legacy.
   Future<void> _migrateEmbeddingsInBackground() async {
     try {
       await RagService.instance.migrateEmbeddings();
-      _log.info('Re-indexado de embeddings a ONNX completado.');
+      _log.info('Re-indexado de embeddings completado.');
     } catch (e, stackTrace) {
-      _log.warning('No se pudo re-indexar embeddings a ONNX.', e, stackTrace);
+      _log.warning('No se pudo re-indexar los embeddings.', e, stackTrace);
     }
   }
 

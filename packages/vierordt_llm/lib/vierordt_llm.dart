@@ -259,3 +259,115 @@ void _worker(SendPort ready) {
     }
   });
 }
+
+// ── Embeddings ──────────────────────────────────────────────────────────────
+
+/// Modelo de **embeddings** GGUF (p. ej. multilingual-e5-small) en su propio
+/// isolate: genera los vectores de la búsqueda por significado con el mismo
+/// llama.cpp que el chat.
+class LlamaEmbedder {
+  LlamaEmbedder._(this._isolate, this._commands, this.dimension);
+
+  final Isolate _isolate;
+  final SendPort _commands;
+
+  /// Dimensión de los vectores (384 en multilingual-e5-small).
+  final int dimension;
+  bool _disposed = false;
+  Future<void> _queue = Future.value();
+
+  static Future<LlamaEmbedder> load(String path, {int nThreads = 0}) async {
+    final ready = ReceivePort();
+    final isolate = await Isolate.spawn(_embedWorker, ready.sendPort,
+        debugName: 'vierordt_embed');
+    final events = StreamIterator(ready);
+    await events.moveNext();
+    final commands = events.current as SendPort;
+    commands.send(['load', path, nThreads]);
+    await events.moveNext();
+    final reply = events.current as List;
+    await events.cancel();
+    if (reply[0] != 'loaded') {
+      isolate.kill(priority: Isolate.immediate);
+      throw LlamaException(reply[1] as String);
+    }
+    return LlamaEmbedder._(isolate, commands, reply[1] as int);
+  }
+
+  /// Vector normalizado L2 de [text]. Las llamadas se serializan.
+  Future<List<double>> embed(String text) {
+    if (_disposed) throw StateError('Embedder liberado.');
+    final result = _queue.then((_) async {
+      final port = ReceivePort();
+      _commands.send(['embed', port.sendPort, text]);
+      final reply = await port.first as List;
+      port.close();
+      if (reply[0] != 'ok') throw LlamaException(reply[1] as String);
+      return (reply[1] as List).cast<double>();
+    });
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    await _queue;
+    final done = ReceivePort();
+    _commands.send(['free', done.sendPort]);
+    await done.first.timeout(const Duration(seconds: 30), onTimeout: () => null);
+    done.close();
+    _isolate.kill(priority: Isolate.beforeNextEvent);
+  }
+}
+
+void _embedWorker(SendPort ready) {
+  final commands = ReceivePort();
+  ready.send(commands.sendPort);
+  late final VllmBindings b;
+  Pointer<Void> e = nullptr;
+  Pointer<Float> buf = nullptr;
+  var dim = 0;
+
+  commands.listen((msg) {
+    final m = msg as List;
+    switch (m[0]) {
+      case 'load':
+        try {
+          b = VllmBindings.open();
+        } catch (err) {
+          ready.send(['error', 'librería nativa no disponible: $err']);
+          return;
+        }
+        final path = (m[1] as String).toNativeUtf8();
+        final err = calloc<Uint8>(512).cast<Utf8>();
+        e = b.embedLoad(path, m[2] as int, err, 512);
+        if (e == nullptr) {
+          ready.send(['error', err.toDartString()]);
+        } else {
+          dim = b.embedDim(e);
+          buf = calloc<Float>(dim);
+          ready.send(['loaded', dim]);
+        }
+        calloc
+          ..free(path)
+          ..free(err);
+      case 'embed':
+        final reply = m[1] as SendPort;
+        final text = (m[2] as String).toNativeUtf8();
+        final rc = b.embed(e, text, buf, dim);
+        calloc.free(text);
+        if (rc < 0) {
+          reply.send(['error', 'fallo al generar el embedding ($rc)']);
+        } else {
+          reply.send(['ok', List<double>.generate(rc, (i) => buf[i])]);
+        }
+      case 'free':
+        if (e != nullptr) b.embedFree(e);
+        if (buf != nullptr) calloc.free(buf);
+        e = nullptr;
+        (m[1] as SendPort).send(true);
+        commands.close();
+    }
+  });
+}

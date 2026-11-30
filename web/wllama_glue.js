@@ -217,7 +217,8 @@ async function importFile(token, onProgress) {
 /// Modelos válidos ya presentes en OPFS, para la auto-detección al arrancar.
 async function listStored() {
   const { models } = managers();
-  const found = await models.getModels();
+  // El modelo de embeddings vive en el mismo OPFS pero no es un modelo de chat.
+  const found = (await models.getModels()).filter((m) => !isEmbedUrl(m.url));
   return found.map((m) => ({
     locator: m.url,
     name: m.url.startsWith(LOCAL_URL_PREFIX)
@@ -388,7 +389,77 @@ async function unload() {
   await disposeWllama();
 }
 
+// ───────────────────────────── Embeddings ───────────────────────────────────
+//
+// Segunda instancia de wllama, solo para el modelo de EMBEDDINGS
+// (multilingual-e5-small): la búsqueda por significado en los documentos. Va
+// aparte para no tocar el modelo de chat cargado. Se identifica por la URL.
+
+const EMBED_MARK = 'multilingual-e5';
+let embedder = null;
+let embedLoading = null;
+
+function isEmbedUrl(url) {
+  return typeof url === 'string' && url.includes(EMBED_MARK);
+}
+
+/// ¿Está el modelo de [url] ya en OPFS? (arranque sin red)
+async function embedCached(url) {
+  const { models } = managers();
+  const abs = new URL(url, document.baseURI).href;
+  return (await models.getModels()).some((m) => m.url === abs);
+}
+
+/// Descarga (o abre desde OPFS) y carga el modelo de embeddings. Resuelve a la
+/// dimensión del vector. `onProgress(recibidos, total)`.
+function embedLoad(url, onProgress) {
+  if (embedder) return Promise.resolve(embedder.dim);
+  if (embedLoading) return embedLoading;
+  embedLoading = (async () => {
+    const abs = new URL(url, document.baseURI).href;
+    const w = new Wllama(CONFIG_PATHS, { allowOffline: true });
+    await w.loadModelFromUrl(abs, {
+      n_ctx: 512,
+      n_batch: 512,
+      n_ubatch: 512,
+      embeddings: true,
+      // Modelo pequeño: 2 hilos bastan y dejan los demás al chat.
+      n_threads: Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1)),
+      progressCallback: ({ loaded, total }) => {
+        if (onProgress) onProgress(loaded, total || loaded);
+      },
+    });
+    const probe = await embedRaw(w, 'query: hola');
+    embedder = { w, dim: probe.length };
+    return embedder.dim;
+  })();
+  embedLoading.catch(() => {}).finally(() => {
+    embedLoading = null;
+  });
+  return embedLoading;
+}
+
+async function embedRaw(w, text) {
+  const r = await w.createEmbedding({ input: text });
+  const v = r?.data?.[0]?.embedding ?? r?.embedding ?? r;
+  if (!v || !v.length) throw new Error('wllama: embedding vacío');
+  let n = 0;
+  for (const x of v) n += x * x;
+  n = Math.sqrt(n) || 1;
+  return Array.from(v, (x) => x / n);
+}
+
+/// Vector normalizado L2 de [text].
+async function embed(text) {
+  if (!embedder) throw new Error('modelo de embeddings no cargado');
+  return embedRaw(embedder.w, text);
+}
+
 globalThis.vierordt = {
+  // embeddings
+  embedCached,
+  embedLoad,
+  embed,
   // ficheros
   pickFile,
   installDropTarget,

@@ -6,5 +6,5 @@
 import 'embedder.dart';
 import 'web_embedder.dart';
 
-/// Crea el motor de embeddings para Flutter web: sin ONNX (RAG cae a FTS/BM25).
+/// Motor de embeddings web: multilingual-e5-small (GGUF) en wllama.
 Embedder createEmbedder() => WebEmbedder();

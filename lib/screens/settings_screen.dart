@@ -145,13 +145,11 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _buildArchSection() {
     final items = [
-      ('SQLite (sqflite)', 'Base vectorial local'),
-      ('Embeddings TF-IDF', 'Búsqueda semántica offline'),
-      ('Cosine Similarity', 'Ranking de relevancia'),
-      ('RAG Pipeline', 'Recuperación + Generación'),
-      ('file_picker', 'Importación de PDFs y TXTs'),
-      ('fllama (llama.cpp)', 'Motor GGUF on-device'),
-      ('ONNX Runtime', 'Embeddings neurales offline'),
+      ('llama.cpp', 'Motor GGUF en el dispositivo (wllama en web)'),
+      ('SQLite + FTS5', 'Documentos y búsqueda por palabras (BM25)'),
+      ('multilingual-e5-small', 'Búsqueda por significado (opcional)'),
+      ('RRF', 'Fusión de ambas búsquedas'),
+      ('RAG', 'Recuperación + generación'),
     ];
     return Container(
       padding: const EdgeInsets.all(16),
@@ -207,10 +205,10 @@ class SettingsScreen extends StatelessWidget {
           SizedBox(height: 6),
           Text(
             'Motor de inferencia: llama.cpp con modelos GGUF\n'
-            '  · escritorio y móvil: fllama (nativo)\n'
+            '  · Android, Windows, Linux: llama.cpp (nativo)\n'
             '  · navegador: wllama (WebAssembly)\n'
             'Documentos: extracción de texto + fragmentación + recuperación\n'
-            'híbrida (BM25 sobre SQLite FTS5 + embeddings cuando están disponibles)\n'
+            'híbrida (BM25 sobre SQLite FTS5 + embeddings e5 si están activados)\n'
             'Datos: 100% locales, sin telemetría, sin conexión a internet',
             style: TextStyle(
                 color: AppColors.textMuted, fontSize: 12, height: 1.6),

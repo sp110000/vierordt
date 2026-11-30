@@ -3,7 +3,7 @@ description: >-
   Vierordt · plataforma de IA local: ejecuta modelos GGUF y consulta tus
   documentos 100% offline, en el navegador o en app nativa.
 publish_to: 'none'
-version: 1.1.3+4
+version: 1.2.0+5
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -29,7 +29,6 @@ dependencies:
   # `git submodule update --init --recursive`. Ver packages/vierordt_llm/README.md.
   vierordt_llm:
     path: packages/vierordt_llm
-  onnxruntime: ^1.4.1
 
   # Base de datos local
   path: ^1.9.0
@@ -89,9 +88,6 @@ flutter_native_splash:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/models/minilm.onnx
-    - assets/models/tokenizer_spm.json
 
   # Roboto EMPAQUETADA, no descargada. Sin esto, el motor web de Flutter la pide
   # a fonts.gstatic.com y, si esa petición falla (usuario sin conexión, o COEP

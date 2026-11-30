@@ -7,6 +7,25 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Búsqueda por significado con GGUF (sustituye a ONNX)
+
+- **multilingual-e5-small en GGUF** (96 MB, opcional): se activa en Gestión de
+  modelos y se descarga una vez. Lo ejecuta el mismo llama.cpp que el chat
+  (`vierordt_llm` ABI 3: `vllm_embed_load/embed/dim/free`) y, en web, una
+  segunda instancia de wllama: **la búsqueda por significado llega a la web**.
+- **Calidad verificada** contra transformers (coseno 0,821/0,726 frente a
+  0,819/0,719 de la referencia). Los GGUF de e5 publicados en Hugging Face
+  traían el tokenizador equivocado; el modelo se convierte en el workflow
+  **Modelos** y se publica en la release `modelos`.
+- **Recuperación semántica real:** antes solo reordenaba lo que ya encontraba
+  FTS5; ahora compara con todos los fragmentos (umbral 0,78) y encuentra
+  paráfrasis sin palabras en común (verificado en Chromium).
+- **Retirados ONNX y MiniLM** (`onnxruntime`, 470 MB de modelo que no iba en los
+  instaladores, tokenizer Unigram en Dart). Los documentos ya indexados se
+  re-indexan al activar el modelo nuevo.
+- Ajustes describe la arquitectura actual; versión 1.2.0 (test que la compara
+  con `pubspec.yaml`).
+
 ### Web: velocidad, exportación y relevancia de los PDF
 
 - **Multihilo en GitHub Pages:** `web/coi_sw.js` (service worker) inyecta

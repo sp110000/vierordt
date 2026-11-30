@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:vierordt/services/catalog/model_catalog.dart';
+import 'package:vierordt/services/embedding/embedding_model.dart';
 import 'package:vierordt/services/model_manager.dart';
+import 'package:vierordt/services/rag_service.dart';
 
 class ModelManagementScreen extends StatefulWidget {
   const ModelManagementScreen({super.key});
@@ -40,11 +42,93 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
+          _buildSemanticCard(),
           ..._modelManager.models.values.map(_buildModelTile),
           ..._buildCatalogSection(),
         ],
       ),
     );
+  }
+
+  // ── Búsqueda por significado (embeddings) ───────────────────────────────
+
+  bool _semBusy = false;
+  String _semPhase = '';
+  double? _semProgress;
+
+  Widget _buildSemanticCard() {
+    final active = RagService.instance.isOnnxActive;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(active ? Icons.check_circle : Icons.manage_search,
+                  color: active ? Colors.green : null),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('Búsqueda por significado en documentos',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(active
+                ? 'Activa. Encuentra en tus PDF los fragmentos relacionados con '
+                    'la pregunta aunque usen otras palabras.'
+                : 'Sin ella, Vierordt solo encuentra en tus PDF los fragmentos '
+                    'que comparten palabras con la pregunta. Descarga el modelo '
+                    '${EmbeddingModel.displayName} '
+                    '(${EmbeddingModel.sizeMb} MB, una sola vez; después '
+                    'funciona sin conexión).'),
+            if (_semBusy) ...[
+              const SizedBox(height: 12),
+              Text(_semPhase),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: _semProgress),
+            ] else if (!active) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ElevatedButton.icon(
+                  onPressed: _installSemantic,
+                  icon: const Icon(Icons.download),
+                  label: const Text('Activar (${EmbeddingModel.sizeMb} MB)'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _installSemantic() async {
+    setState(() {
+      _semBusy = true;
+      _semPhase = 'Descargando modelo…';
+      _semProgress = null;
+    });
+    String? error;
+    try {
+      await RagService.instance.installSemantic(onProgress: (phase, p) {
+        if (!mounted) return;
+        setState(() {
+          _semPhase = '$phase… ${(p * 100).round()}%';
+          _semProgress = p;
+        });
+      });
+    } catch (e) {
+      error = '$e';
+    }
+    if (!mounted) return;
+    setState(() => _semBusy = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error == null
+            ? 'Búsqueda por significado activada.'
+            : 'No se pudo activar: $error')));
   }
 
   Widget _buildModelTile(ModelConfig config) {

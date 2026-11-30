@@ -1,33 +1,73 @@
 // lib/services/embedding/web_embedder.dart
 //
-// Implementación de [Embedder] para Flutter **WEB**. Sin ONNX: `onnxruntime` es
-// un binding FFI nativo que no compila a web, y no hay `onnxruntime-web` como
-// paquete Flutter. `isAvailable` es `false`, así que `RagService` cae a su
-// recuperación léxica (FTS5/BM25) — el RAG semántico queda deshabilitado en web.
-//
-// FUTURO: implementar embeddings en web con `onnxruntime-web` (WASM) vía
-// `dart:js_interop`, análogo a `WebLlamaEngine`/wllama.
+// [Embedder] WEB: el mismo multilingual-e5-small en GGUF, ejecutado por una
+// segunda instancia de wllama (`web/wllama_glue.js`). wllama lo descarga y lo
+// guarda en OPFS: tras la primera vez funciona sin conexión.
 
+import 'dart:js_interop';
+
+import 'package:logging/logging.dart';
+
+import '../storage/web_glue.dart';
 import 'embedder.dart';
+import 'embedding_model.dart';
 
 class WebEmbedder implements Embedder {
-  static const int _dimension = 384;
+  final _log = Logger('WebEmbedder');
+  bool _ready = false;
+  int _dim = EmbeddingModel.dimension;
 
   @override
-  Future<void> init() async {
-    // No-op: sin motor semántico en web.
+  Future<bool> isInstalled() async {
+    final glue = vierordtGlue;
+    if (glue == null) return false;
+    try {
+      return (await glue.embedCached(EmbeddingModel.webUrl).toDart).toDart;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
-  bool get isAvailable => false;
+  Future<void> init() async {
+    try {
+      if (await isInstalled()) await install();
+    } catch (e, st) {
+      _log.warning('No se pudo cargar el modelo de embeddings', e, st);
+    }
+  }
 
   @override
-  int get dimension => _dimension;
+  Future<void> install({void Function(double progress)? onProgress}) async {
+    final dim = await requireGlue()
+        .embedLoad(
+          EmbeddingModel.webUrl,
+          ((JSNumber got, JSNumber total) {
+            final t = total.toDartDouble;
+            if (t > 0) onProgress?.call(got.toDartDouble / t);
+          }).toJS,
+        )
+        .toDart;
+    _dim = dim.toDartInt;
+    _ready = true;
+    _log.info('Embeddings listos (web): dim=$_dim');
+  }
 
   @override
-  Future<List<double>> encode(String text) async => throw UnimplementedError(
-      'Embeddings semánticos no disponibles en web; el RAG usa recuperación '
-      'léxica (FTS5/BM25).');
+  bool get isAvailable => _ready;
+
+  @override
+  int get dimension => _dim;
+
+  @override
+  Future<List<double>> encode(String text, {bool query = false}) async {
+    final v = await requireGlue()
+        .embed(query
+            ? EmbeddingModel.query(text)
+            : EmbeddingModel.passage(text))
+        .toDart;
+    return v.toDart.map((e) => e.toDartDouble).toList(growable: false);
+  }
 
   @override
   void dispose() {}

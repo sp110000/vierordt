@@ -78,6 +78,18 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
   /// Aborta la generación en curso.
   external void stop();
 
+  // ── Embeddings ────────────────────────────────────────────────────────────
+
+  /// ¿Está ya en OPFS el modelo de embeddings de `url`?
+  external JSPromise<JSBoolean> embedCached(String url);
+
+  /// Descarga (o abre de OPFS) y carga el modelo de embeddings; resuelve a la
+  /// dimensión. `onProgress(recibidos, total)`.
+  external JSPromise<JSNumber> embedLoad(String url, JSFunction onProgress);
+
+  /// Vector normalizado L2 de `text`.
+  external JSPromise<JSArray<JSNumber>> embed(String text);
+
   /// Plantilla de chat Jinja del GGUF cargado, o `null` si no la trae.
   external String? chatTemplate();
 

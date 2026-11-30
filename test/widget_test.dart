@@ -142,7 +142,7 @@ void main() {
     await state.init();
 
     // En testMode no hay modelo nativo GGUF; la etiqueta depende de si el motor
-    // semántico ONNX pudo cargarse en este entorno.
+    // semántico pudo cargarse en este entorno.
     final expected = RagService.instance.isOnnxActive
         ? 'RAG con Búsqueda Semántica'
         : 'Modo Offline Básico';

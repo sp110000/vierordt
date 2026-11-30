@@ -1,5 +1,4 @@
 # Modelos de Machine Learning
-assets/models/*.onnx filter=lfs diff=lfs merge=lfs -text
 
 # Librerías nativas compiladas de plugins
 *.so filter=lfs diff=lfs merge=lfs -text

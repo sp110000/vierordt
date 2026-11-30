@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 2;
+const int expectedAbiVersion = 3;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -76,7 +76,19 @@ class VllmBindings {
         stop = lib.lookupFunction<Void Function(Pointer<Void>),
             void Function(Pointer<Void>)>('vllm_stop'),
         free = lib.lookupFunction<Void Function(Pointer<Void>),
-            void Function(Pointer<Void>)>('vllm_free');
+            void Function(Pointer<Void>)>('vllm_free'),
+        embedLoad = lib.lookupFunction<
+            Pointer<Void> Function(Pointer<Utf8>, Int32, Pointer<Utf8>, Int32),
+            Pointer<Void> Function(
+                Pointer<Utf8>, int, Pointer<Utf8>, int)>('vllm_embed_load'),
+        embedDim = lib.lookupFunction<Int32 Function(Pointer<Void>),
+            int Function(Pointer<Void>)>('vllm_embed_dim'),
+        embed = lib.lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, Int32),
+            int Function(
+                Pointer<Void>, Pointer<Utf8>, Pointer<Float>, int)>('vllm_embed'),
+        embedFree = lib.lookupFunction<Void Function(Pointer<Void>),
+            void Function(Pointer<Void>)>('vllm_embed_free');
 
   final int Function() abiVersion;
   final Pointer<Utf8> Function() llamaBuild;
@@ -95,6 +107,11 @@ class VllmBindings {
   final int Function(Pointer<Void>) lastReused;
   final void Function(Pointer<Void>) stop;
   final void Function(Pointer<Void>) free;
+  final Pointer<Void> Function(Pointer<Utf8>, int, Pointer<Utf8>, int)
+      embedLoad;
+  final int Function(Pointer<Void>) embedDim;
+  final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, int) embed;
+  final void Function(Pointer<Void>) embedFree;
 
   /// Abre la librería nativa. `VIERORDT_LLM_LIB` permite apuntar a un binario
   /// concreto (tests fuera de Flutter).

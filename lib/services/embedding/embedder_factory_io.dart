@@ -4,7 +4,7 @@
 // cuando `dart:js_interop` NO está disponible.
 
 import 'embedder.dart';
-import 'native_embedder.dart';
+import 'gguf_embedder.dart';
 
-/// Crea el motor de embeddings para plataformas nativas: MiniLM ONNX.
-Embedder createEmbedder() => NativeEmbedder();
+/// Motor de embeddings nativo: multilingual-e5-small (GGUF) en llama.cpp.
+Embedder createEmbedder() => GgufEmbedder();
