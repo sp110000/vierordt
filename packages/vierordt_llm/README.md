@@ -28,7 +28,7 @@ pasó a `llama_process` y los lotes a `llama_batch_ext`). Dart solo conoce
 | Linux | ✅ Compila dentro de `flutter build linux`, la `.so` va en el bundle, la app arranca; **generación verificada con un GGUF real** (Qwen2.5 0.5B Q4_K_M: respuesta correcta en ~0,5 s en CPU, parada inmediata, memoria conversacional) |
 | Windows | ⏳ Declarado y con CMake; **sin compilar**: necesita Windows + Visual Studio |
 | macOS | ❌ Aún no declarado (requiere integrarlo en el podspec y probar con Xcode; Metal) |
-| Android | 🟡 **Compila** dentro del APK release (arm64-v8a y x86_64, NDK 28, alineación 16 KB, las 8 funciones exportadas); **sin ejecutar en dispositivo** (el contenedor no tiene KVM). ARMv8 genérico: falta elegir en ejecución las variantes con `dotprod`/`i8mm` |
+| Android | ✅ **Verificado en dispositivo** (Samsung S22, Qwen2.5 3B Q4_K_M): genera, parada inmediata, caché KV reutilizada entre turnos. ARMv8 genérico: falta elegir en ejecución las variantes con `dotprod`/`i8mm` |
 | iOS | Usa `fllama` (vendorizado) hasta integrar este paquete con Xcode |
 
 ## Actualizar llama.cpp (mantenimiento habitual)

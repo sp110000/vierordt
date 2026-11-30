@@ -56,7 +56,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   Android. Arreglos necesarios para que Android volviera a compilar: manifest
   inválido desde el rebranding (A1), Jetifier desactivado (rompía con jars de
   Java 24) y reglas de R8 para los reconocedores opcionales de ML Kit.
-  **Sin ejecutar en dispositivo.**
+  **Verificado en un Samsung S22** (Qwen2.5 3B): genera, ⏹ detiene, conserva la
+  respuesta parcial y reutiliza la caché KV entre turnos.
 - **GitHub Pages:** workflow que publica la app web y `catalog/models.json`;
   Flutter fijado a 3.38.10, la versión con la que se resolvió `pubspec.lock`.
 

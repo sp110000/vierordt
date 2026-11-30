@@ -59,6 +59,9 @@
 | T4 | Fuga de referencias locales JNI en `fllama` con streaming → **abort del proceso** hacia el token ~128 | ⚪ **Ya no aplica a Android**: Android usa el motor llama.cpp actual (`packages/vierordt_llm`) y `fllama` dejó de compilarse ahí. El parche sigue en el código vendorizado | 🔴 Crítica | 9/10 |
 | D1 | **Sin inferencia en escritorio** (`fllama` solo declara Android e iOS) | 🟡 **Linux resuelto y verificado por ejecución** con `packages/vierordt_llm` (llama.cpp b12851, GGUF real); Windows sin compilar; macOS pendiente | 🔴 Crítica | 10/10 |
 | A1 | `AndroidManifest.xml` inválido (comentario dentro de `<application>`, desde `58ae015`): **Android no compilaba** | ✅ Corregido y **verificado por ejecución** (el APK release compila) | 🔴 Crítica | 10/10 |
+| A2 | Botón de parar inexistente (el toque durante la generación no hacía nada) y respuesta parcial perdida al salir del chat | ✅ Corregido y **verificado en dispositivo** (S22) | 🟠 Alta | 10/10 |
+| A3 | Modelo descargado desde el catálogo no reconocido hasta reiniciar (`nativeModelAvailable` calculado una sola vez) | ✅ Corregido y **verificado en dispositivo** (S22) | 🟠 Alta | 10/10 |
+| A4 | Descarga cancelada al salir de la pantalla de modelos | ⏳ **Sin causa identificada** leyendo el código; hay trazas `[MODEL] … CANCELADA (motivo…)` para aislarla | 🟡 Media | 6/10 |
 | T1 | Suscripción por generación al `EventChannel` → cero tokens de forma permanente | ✅ Resuelto y **reproducido** (`test/token_bus_test.dart`) | 🔴 Crítica | 10/10 |
 | T2 | El watchdog declaraba libre un contexto con inferencia nativa viva | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
 | T3 | Watchdog único: confunde prefill lento con cuelgue y miente en el mensaje | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
