@@ -102,15 +102,19 @@ jobs:
       - name: Runtime de Visual C++ junto al exe
         # Sin esto, en un PC sin el «Visual C++ Redistributable» el exe no
         # arranca: «no se encontró VCRUNTIME140.dll / VCRUNTIME140_1.dll /
-        # MSVCP140.dll». Despliegue local permitido por la licencia de Microsoft.
+        # MSVCP140.dll» (y sin VCOMP140.DLL falla la carga del modelo). Despliegue local permitido por la licencia de Microsoft.
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
           if (-not $crt) { throw "No se encontró el runtime de VC++ en $vs" }
           Copy-Item "$($crt.FullName)\*.dll" "build/windows/x64/runner/Release/"
+          # vierordt_llm.dll (llama.cpp) usa OpenMP: VCOMP140.DLL viene aparte.
+          $omp = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.OpenMP" -Directory | Sort-Object FullName | Select-Object -Last 1
+          if (-not $omp) { throw "No se encontró el runtime OpenMP en $vs" }
+          Copy-Item "$($omp.FullName)\*.dll" "build/windows/x64/runner/Release/"
           Get-ChildItem build/windows/x64/runner/Release/*.dll | ForEach-Object Name
-          foreach ($d in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') {
+          foreach ($d in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll','vcomp140.dll') {
             if (-not (Test-Path "build/windows/x64/runner/Release/$d")) { throw "Falta $d" }
           }
       - name: Empaquetar
