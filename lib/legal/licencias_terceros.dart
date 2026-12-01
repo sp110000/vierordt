@@ -22,6 +22,7 @@ const _componentes = <(String, String)>[
   ('multilingual-e5-small', 'assets/licencias/multilingual-e5-small.txt'),
   ('Instrument Sans', 'assets/fonts/OFL-InstrumentSans.txt'),
   ('Roboto', 'assets/fonts/LICENSE-Roboto.txt'),
+  ('JetBrains Mono', 'assets/fonts/OFL-JetBrainsMono.txt'),
 ];
 
 /// Añade las licencias de [_componentes] al registro. Perezoso: los textos se

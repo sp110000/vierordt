@@ -3,10 +3,12 @@
 //
 // lib/widgets/message_bubble.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
 import '../app_colors.dart';
 import '../models/message.dart';
+import 'code_block.dart';
 import 'source_citations.dart';
 import 'streaming_dots.dart';
 import 'vierordt_logo.dart';
@@ -59,7 +61,20 @@ class MessageBubble extends StatelessWidget {
                       if (message.content.isNotEmpty)
                         MarkdownBody(
                           data: message.content,
+                          selectable: false,
+                          builders: {'pre': CodeBlockBuilder()},
                           styleSheet: MarkdownStyleSheet(
+                            // Código en línea con la letra empaquetada: la
+                            // «monospace» genérica no existe en web sin red.
+                            code: const TextStyle(
+                              fontFamily: 'JetBrainsMono',
+                              fontSize: 12.5,
+                              color: AppColors.text,
+                              backgroundColor: AppColors.surfaceGrey,
+                            ),
+                            // El bloque lo dibuja CodeBlock: sin marco extra.
+                            codeblockPadding: EdgeInsets.zero,
+                            codeblockDecoration: const BoxDecoration(),
                             p: TextStyle(
                               color: isUser ? Colors.black : AppColors.text,
                               fontSize: 14,
@@ -92,10 +107,36 @@ class MessageBubble extends StatelessWidget {
                     message.sources!.isNotEmpty)
                   SourceCitations(message: message),
                 const SizedBox(height: 2),
-                Text(
-                  DateFormat('HH:mm').format(message.timestamp),
-                  style:
-                      const TextStyle(color: AppColors.textMuted, fontSize: 10),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      DateFormat('HH:mm').format(message.timestamp),
+                      style: const TextStyle(
+                          color: AppColors.textMuted, fontSize: 10),
+                    ),
+                    // Copiar la respuesta entera (Markdown incluido).
+                    if (!isUser &&
+                        !message.isStreaming &&
+                        message.content.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Copiar respuesta',
+                        visualDensity: VisualDensity.compact,
+                        iconSize: 14,
+                        color: AppColors.textMuted,
+                        icon: const Icon(Icons.copy_rounded),
+                        onPressed: () {
+                          Clipboard.setData(
+                              ClipboardData(text: message.content));
+                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                            const SnackBar(
+                              content: Text('Respuesta copiada'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
                 ),
               ],
             ),

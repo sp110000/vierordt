@@ -63,6 +63,8 @@ dependencies:
   google_mlkit_text_recognition: ^0.16.0
   # Rasterización de páginas PDF para OCR (sustituye a pdf_render, abandonado).
   pdfx: ^2.6.0
+  highlight: ^0.7.0
+  markdown: ^7.3.1
 
 dev_dependencies:
   flutter_test:
@@ -99,6 +101,7 @@ flutter:
     - assets/licencias/
     - assets/fonts/OFL-InstrumentSans.txt
     - assets/fonts/LICENSE-Roboto.txt
+    - assets/fonts/OFL-JetBrainsMono.txt
 
   # Roboto EMPAQUETADA, no descargada. Sin esto, el motor web de Flutter la pide
   # a fonts.gstatic.com y, si esa petición falla (usuario sin conexión, o COEP
@@ -109,6 +112,11 @@ flutter:
   # Instrument Sans: la letra del diseño de Vierordt (OFL,
   # assets/fonts/OFL-InstrumentSans.txt), también empaquetada por lo mismo.
   fonts:
+    # Letra monoespaciada de los bloques de código (OFL,
+    # assets/fonts/OFL-JetBrainsMono.txt). Empaquetada: en web no se descarga.
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono_400Regular.ttf
     - family: InstrumentSans
       fonts:
         - asset: assets/fonts/InstrumentSans_400Regular.ttf
