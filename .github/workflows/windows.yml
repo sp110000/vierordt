@@ -70,7 +70,9 @@ jobs:
           $out = "build/windows/x64/runner/Release"
           Get-ChildItem $out
           if (-not (Test-Path "$out/vierordt_llm.dll")) { throw "Falta vierordt_llm.dll en el bundle" }
-          Compress-Archive -Path "$out/*" -DestinationPath vierordt-windows-x64.zip
+          # Todo dentro de una carpeta «vierordt» (igual que la release).
+          Copy-Item -Recurse $out "vierordt"
+          Compress-Archive -Path "vierordt" -DestinationPath vierordt-windows-x64.zip
 
       - uses: actions/upload-artifact@v4
         with:

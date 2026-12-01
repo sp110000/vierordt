@@ -5,7 +5,7 @@
 # que siempre apunta a la última release. No los cambies sin cambiar esa pantalla.
 #
 #   vierordt-android-arm64.apk   Android de 64 bits
-#   vierordt-windows-x64.zip     Windows x64 (descomprimir y ejecutar vierordt.exe)
+#   vierordt-windows-x64.zip     Windows x64 (descomprimir y ejecutar vierordt/vierordt.exe)
 #   vierordt-linux-x64.tar.gz    Linux x64 (descomprimir y ejecutar vierordt/vierordt)
 #
 # Se lanza con una etiqueta v* (git tag v1.2.0 && git push origin v1.2.0) o a
@@ -135,7 +135,10 @@ jobs:
           }
       - name: Empaquetar
         shell: pwsh
-        run: Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath vierordt-windows-x64.zip
+        # Todo dentro de una carpeta «vierordt»: al descomprimir no queda regado.
+        run: |
+          Copy-Item -Recurse "build/windows/x64/runner/Release" "vierordt"
+          Compress-Archive -Path "vierordt" -DestinationPath vierordt-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -167,7 +170,7 @@ jobs:
             Instaladores de Vierordt, IA local y sin conexión.
 
             - **Android** (64 bits): `vierordt-android-arm64.apk`
-            - **Windows** (x64): `vierordt-windows-x64.zip` → descomprimir y ejecutar `vierordt.exe`
+            - **Windows** (x64): `vierordt-windows-x64.zip` → descomprimir y ejecutar `vierordt/vierordt.exe`
             - **Linux** (x64): `vierordt-linux-x64.tar.gz` → descomprimir y ejecutar `vierordt/vierordt`
             - **Web**: https://historiasclinicas.net/vierordt/
 
