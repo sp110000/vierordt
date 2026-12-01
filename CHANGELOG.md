@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.2]
+
+- Lectura en voz alta en Android y Windows con la voz del sistema (en Android, solo voces que no requieren red). El mismo botón la detiene.
+
 ## [1.3.1]
 
 - Voz (web): el botón de leer en voz alta se convierte en «Detener» mientras lee.
