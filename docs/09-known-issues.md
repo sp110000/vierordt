@@ -4,98 +4,46 @@
 > **Confirmado por lectura** · **Muy probable (requiere ejecución)** · **Hipótesis** · **Falso positivo**.
 > La app Flutter no se ejecutó en este análisis; los ítems que dependen de runtime están marcados.
 
-## Estado de correcciones (rama de trabajo)
+## Estado actual (v1.3.3, 01/12/2026)
 
-> **Verificación ejecutada** (Flutter 3.38.0 / Dart 3.10.0, sesión del informe
-> `docs/14-informe-timeout-generacion.md`): `flutter analyze` → **No issues
-> found!** (0 issues, *incluidos* los `*.g.dart`, tras regenerar drift);
-> `flutter test` → **117 en verde**, 4 fallos acotados y diagnosticados (**T8**).
-> `test/widget_test.dart` **ya compila** (F22 resuelto) y sus tests V1/V4/V5/V8
-> pasan.
->
-> ⚠️ **No se ejecutó en dispositivo Android**: no hay Samsung A24 en el entorno.
-> Lo que depende de medir el teléfono está marcado **[requiere dispositivo]** y
-> el protocolo para obtenerlo está en `docs/14` §6.2.
->
-> ⚠️ **Cómo contar issues correctamente:** el formato de `flutter analyze` es
-> `severidad • mensaje • archivo • regla`, así que el patrón `'• (error|warning|info) •'`
-> **no casa nunca** y da un falso 0. Usar:
-> `flutter analyze 2>&1 | grep -vE '\.g\.dart' | grep -cE '^\s*(error|warning|info) •'`
+> Revisado contra el código el 01/12/2026. `flutter analyze` → 0 issues;
+> `flutter test` → **169 en verde** (incluidos los tests de widget V1–V9, que
+> eran T8). Lo de más abajo («Detalle») es el **historial** de cada hallazgo:
+> sus cifras y rutas son las de su momento y pueden no coincidir con el código
+> de hoy. La fuente de verdad del estado es esta sección y `CHANGELOG.md`.
 
-| ID | Estado | Commit |
-|----|--------|--------|
-| **T1** | ✅ Corregido y **verificado por ejecución** (suscripción por generación al `EventChannel` → cero tokens permanentes; `TokenBus` único + 8 tests, incluida la reproducción del fallo) | (esta rama) |
-| **T2** | ✅ Corregido y **verificado por ejecución** (la reserva del contexto sigue a la llamada nativa, no al cierre del stream) | (esta rama) |
-| **T3** | ✅ Corregido y **verificado por ejecución** (presupuestos separados de prefill e inactividad; mensajes de error veraces) | (esta rama) |
-| **T4** | 🟡 **Parche aplicado, sin verificar en dispositivo** (fllama vendorizado en `third_party/fllama/src`; ver `third_party/fllama/README.md`) | (esta rama) |
-| F9 | ✅ **Cerrado**: el motor nativo **sí** emite token a token (`jni.cpp:409-414`); el fallo estaba en el enrutado en Dart (T1) | (esta rama) |
-| F22 | ✅ Corregido y **verificado por ejecución** (`build_runner`; `flutter analyze` → **No issues found!**, 0 issues incluidos los `*.g.dart`) | (esta rama) |
-| BD doble | ✅ Corregido (`DatabaseService.initialize()` idempotente: evitaba abrir dos `AppDatabase` sobre el mismo fichero con PHI) | (esta rama) |
-| AppState post-dispose | ✅ Corregido (`notifyListeners()` se ignora tras `dispose()`) | (esta rama) |
-| F1 | ✅ Corregido y **verificado a nivel SQL** (rowid entero + JOIN + migración v2) | (esta rama) |
-| F2 | ✅ Corregido (descarga reanudable + checksum + URLs configurables; **tests en verde**) | (esta rama) |
-| F6 / F17 | ✅ Corregido (tokenizer SentencePiece/Unigram real; **validado idéntico a la referencia**, 140/140) | (esta rama) |
-| F5 / F14 | ✅ Corregido (re-indexado ONNX en segundo plano al activar el motor semántico) | (Fase 2) |
-| F7 | ✅ Corregido (PDF copiado a almacenamiento propio + ruta/tamaño persistidos) | (Fase 2) |
-| F8 | ✅ Corregido (contador sincronizado con la BD vía `saveMessage`) | (Fase 2) |
-| Duplicación intención | ✅ Corregido (unificado en `IntentClassifier`) | (Fase 2) |
-| F21 | ✅ Corregido y **verificado a nivel SQL** (siembra atómica en `transaction`) | (Fase 3) |
-| BUG 2 | ✅ Corregido y **verificado por ejecución** (`context is busy`: `GenerationCoordinator` serializa/aborta por contexto; 7 escenarios en verde) | (Fase RAG-1) |
-| F20 | ✅ Corregido (fuga nativa de `OrtRunOptions`/tensores ONNX; liberación en `try/finally`) | (Fase 3) |
-| F18 | ✅ Corregido y **verificado por ejecución** (sanitización FTS5 + guarda; 6 tests en verde) | (Fase 3) |
-| F19 | ✅ Corregido y **verificado por ejecución** (partición dura sin separadores) | (Fase 3) |
-| F3 | ✅ Corregido (assert eliminado) | `fac9773` |
-| F4 | ✅ Resuelto/obsoleto (TF-IDF de vocab fijo retirado; siembra sin embedding léxico fijo) | (esta rama) |
-| F10 | ✅ Corregido (receiver eliminado del manifest) | `c715ea7` |
-| F11 | ✅ Corregido (2 archivos + 5 métodos + 2 deps eliminados) | `c715ea7`, `9eecdc4`, `83040e6` |
-| — | ✅ Compila en Flutter stable (Drift regenerado + `CardThemeData`) | `cc3d0b3` |
-| F6 / F17 | ⏳ Bloqueado (requiere re-exportar assets del tokenizer) | — |
-| F2 | ⏳ Pendiente de decisión (URL de descarga real) | — |
+### Abiertos
 
-## Índice por prioridad
+| ID | Problema | Estado | Prioridad |
+|----|----------|--------|-----------|
+| S1 | La versión web vive en `historiasclinicas.net/vierordt/`: **mismo origen** que el consultorio (comparten IndexedDB/OPFS) y **sin CSP propia** | Confirmado (cabeceras del sitio publicado). Mitigado: los datos del consultorio están cifrados y su llave solo vive en su pestaña. Solución: subdominio propio | 🟠 Alta |
+| S2 | Instaladores sin firmar (SmartScreen y Android avisan; el usuario no puede comprobar el origen) | Confirmado (`release.yml`) | 🟡 Media |
+| F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
+| T7 | `isDownloaded` valida por tamaño mínimo, no por la firma GGUF (`model_manager.dart:527-531`) | Confirmado por lectura. Mitigado: la descarga verifica SHA-256 y la importación web exige la firma `GGUF` | 🟢 Baja |
+| D1 | macOS sin motor de inferencia | Abierto (Android, Windows y Linux usan `packages/vierordt_llm`; iOS, `fllama`; web, wllama) | 🟡 Media |
+| V1 | **Sin verificar en dispositivo:** voz en Android y Windows (v1.3.2), «Ver y aplicar», servidor local, importar carpeta de código, GPU Vulkan en GPUs reales, «Null check» en Firefox (tablet) | Requiere dispositivo | 🟡 Media |
+| A4 | Descarga cancelada al salir de la pantalla de modelos | No reproducido en el S22; la traza `[MODEL] … CANCELADA` dice quién la cancela | 🟢 Baja |
 
-| ID | Problema | Categoría | Prioridad | Confianza |
-|----|----------|-----------|-----------|:---:|
-| T4 | Fuga de referencias locales JNI en `fllama` con streaming → **abort del proceso** hacia el token ~128 | ⚪ **Ya no aplica a Android**: Android usa el motor llama.cpp actual (`packages/vierordt_llm`) y `fllama` dejó de compilarse ahí. El parche sigue en el código vendorizado | 🔴 Crítica | 9/10 |
-| D1 | **Sin inferencia en escritorio** (`fllama` solo declara Android e iOS) | 🟡 **Linux resuelto y verificado por ejecución** con `packages/vierordt_llm` (llama.cpp b12851, GGUF real); Windows sin compilar; macOS pendiente | 🔴 Crítica | 10/10 |
-| A1 | `AndroidManifest.xml` inválido (comentario dentro de `<application>`, desde `58ae015`): **Android no compilaba** | ✅ Corregido y **verificado por ejecución** (el APK release compila) | 🔴 Crítica | 10/10 |
-| A2 | Botón de parar inexistente (el toque durante la generación no hacía nada) y respuesta parcial perdida al salir del chat | ✅ Corregido y **verificado en dispositivo** (S22) | 🟠 Alta | 10/10 |
-| A3 | Modelo descargado desde el catálogo no reconocido hasta reiniciar (`nativeModelAvailable` calculado una sola vez) | ✅ Corregido y **verificado en dispositivo** (S22) | 🟠 Alta | 10/10 |
-| A4 | Descarga cancelada al salir de la pantalla de modelos | ⚪ **No reproducido** con el APK de `26068a6` en el S22 (la descarga funciona). La causa original no se identificó; si reaparece, la traza `[MODEL] … CANCELADA (motivo…)` dice quién la canceló | 🟡 Media | 6/10 |
-| P1 | ~2 min hasta responder, creciendo con la conversación: la caché KV se borraba y el prompt entero se reevaluaba en cada mensaje | ✅ Corregido (reutilización del prefijo, `vllm_generate`) y **verificado en dispositivo** (S22: el 2.º y 3.er mensaje responden antes) | 🟠 Alta | 10/10 |
-| P2 | Motor de Android en ARMv8 genérico (sin `dotprod`/`i8mm`) | ✅ Variantes ARMv8 por CPU elegidas en ejecución; **verificado en dispositivo** (S22). Las ARMv9 (SVE/SME) provocaban un cierre al responder y están excluidas | 🟠 Alta | 9/10 |
-| T1 | Suscripción por generación al `EventChannel` → cero tokens de forma permanente | ✅ Resuelto y **reproducido** (`test/token_bus_test.dart`) | 🔴 Crítica | 10/10 |
-| T2 | El watchdog declaraba libre un contexto con inferencia nativa viva | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
-| T3 | Watchdog único: confunde prefill lento con cuelgue y miente en el mensaje | ✅ Resuelto y verificado por ejecución | 🟠 Alta | 9/10 |
-| T5 | `history` se calcula y se descarta: la app **no tiene memoria conversacional** | ✅ Resuelto y verificado por ejecución (`PromptBuilder`, `test/prompt_builder_test.dart`) | 🟠 Alta | 10/10 |
-| T6 | `OnnxEmbedder.encode` materializa ~49k dobles en el isolate de UI por llamada | Confirmado por lectura (`onnx_embedder.dart:150-179`) | 🟠 Alta | 8/10 |
-| T7 | `isDownloaded` valida por tamaño mínimo, no por cabecera GGUF: un modelo de 4 GB pasa | Confirmado por lectura (`model_manager.dart:302`) | 🟡 Media | 9/10 |
-| T8 | 4 tests de widget en rojo: `pumpAndSettle` no ejecuta la E/S real de SQLite (V2/V3/V7) y expectativa obsoleta de UI (V6) | Confirmado por ejecución | 🟡 Media | 9/10 |
-| F22 | `database.g.dart` obsoleto (drift): no compila desde clon limpio | ✅ Resuelto y verificado (`build_runner`; analyze en 0) | 🔴 Crítica | 10/10 |
-| F21 | Siembra de conocimiento no atómica → partial write permanente | Confirmado por ejecución | 🟠 Alta | 8/10 |
-| F20 | `OnnxEmbedder.encode` filtra `OrtRunOptions`/tensores nativos | ✅ Resuelto (try/finally, `onnx_embedder.dart:183-191`) | 🟠 Alta | 8/10 |
-| F18 | `searchFts` pasa texto sin sanitizar a `MATCH` (crash con `?`, `:`, `*`…) | Confirmado por ejecución | 🔴 Crítica | 9/10 |
-| F19 | `_recursiveSplit` lanza `StateError` con token > `chunkSize` sin separadores | Confirmado por ejecución | 🟢 Baja | 8/10 |
-| F1 | FTS5 recibe UUID de texto en `rowid` (entero) | Muy probable (requiere ejecución) | 🔴 Crítica | 8/10 |
-| F2 | Auto-descarga del modelo general → URL inexistente | Muy probable (requiere ejecución) | 🔴 Crítica | 7/10 |
-| F6 | Tokenizer WordPiece (`##`) vs vocab SentencePiece (`▁`) | Confirmado por lectura + datos | 🔴 Crítica | 9/10 |
-| F3 | `assert(results.isNotEmpty)` sobre condición normal | Confirmado por lectura | 🟠 Alta | 8/10 |
-| F5 | Embeddings 46-dim (semilla) vs 384-dim (ONNX) | Confirmado por lectura (latente) | 🟠 Alta | 7/10 |
-| F14 | `migrateEmbeddings` nunca se invoca | ✅ Resuelto (invocado en `app_state.dart:95,114`) | 🟠 Alta | 9/10 |
-| F7 | `path` de PDFs no se persiste (`path=''`) | Confirmado por lectura | 🟡 Media | 8/10 |
-| F9 | `generateStream` no emite token a token | ✅ **Cerrado**: hipótesis falsa; el nativo sí emite, el fallo era el enrutado (T1) | 🟡 Media | 10/10 |
-| F15 | `AuditLogs` con PHI sin cifrar | Confirmado por lectura | 🟡 Media | 9/10 |
-| F8 | Descuadre del contador de mensajes | Confirmado por lectura | 🟢 Baja | 6/10 |
-| F4 | `'IV'`/`'IM'` en mayúsculas nunca casan (TF-IDF) | ✅ Resuelto/obsoleto (TF-IDF de vocab fijo retirado) | 🟢 Baja | 9/10 |
-| F10 | `flutter_downloader` en manifest, no en pubspec | Confirmado por lectura | 🟢 Baja | 9/10 |
-| F11 | Código muerto (HomeScreen, SimpleMarkdown, deps) | Confirmado por lectura | 🟢 Baja | 9/10 |
-| F12 | Ficheros de `jniLibs` | ✅ **Retirados y verificados en dispositivo** (Samsung S22, nov-2026): la app arranca y responde sin ellos; su lugar lo ocupan las variantes de CPU compiladas por `vierordt_llm` | 🔴 Crítica | 10/10 |
-| F16 | `token_type_ids` rechazado por XLM-R | Hipótesis (no demostrable por lectura) | ⚪ Abierta | 4/10 |
-| — | Versionado incoherente (1.1.0 / v1.2 / v1.5) | ✅ Resuelto (fuente única `kAppVersion` en `lib/app_version.dart`) | 🟢 Baja | 9/10 |
+### Cerrados
+
+| ID | Resolución |
+|----|------------|
+| T1, T2, T3 | Enrutado de tokens, reserva del contexto y watchdogs: corregidos y verificados por ejecución |
+| T5 | Memoria conversacional (`PromptBuilder`) |
+| T8 | Tests de widget reescritos (V1–V9) y en verde |
+| P1, P2 | Reutilización de la caché KV y variantes de CPU ARMv8: verificados en el S22 |
+| A1, A2, A3 | Manifest, botón de parar y modelo reconocido sin reiniciar: verificados en el S22 |
+| F1, F18, F19, F21, F22 | FTS5 (`rowid`, sanitización), partición, siembra atómica y Drift: verificados |
+| F2, F3, F7, F8, F10, F11, F12 | Corregidos (descarga reanudable con checksum, assert, ruta de PDFs, contador, manifest, código muerto, `jniLibs`) |
+| F9 | Hipótesis falsa: el nativo emite token a token (era T1) |
+| F4 | Obsoleto: TF-IDF retirado |
+| T4 | No aplica: `fllama` solo se compila para iOS |
+| F5, F6, F14, F16, F17, F20, T6 | Obsoletos: ONNX/MiniLM se retiró; los embeddings son multilingual-e5-small en GGUF (`services/embedding/`) |
+| D1 (Linux, Windows) | Motor `vierordt_llm`; Windows verificado por el usuario (v1.1.3) |
 
 ---
 
-## Detalle
+## Detalle (historial)
 
 ### 🔴 F22 · `database.g.dart` obsoleto: el repo no compila desde un clon limpio — *Confirmado por ejecución*
 
