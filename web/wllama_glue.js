@@ -623,14 +623,33 @@ function embedLoad(url, onProgress) {
 // pegada entera) puede devolver un embedding vacío. ~1400 caracteres caben.
 const EMBED_MAX_CHARS = 1400;
 
-async function embedRaw(w, text) {
-  const r = await w.createEmbedding({ input: String(text).slice(0, EMBED_MAX_CHARS) });
-  const v = r?.data?.[0]?.embedding ?? r?.embedding ?? r;
-  if (!v || !v.length) throw new Error('wllama: embedding vacío');
-  let n = 0;
-  for (const x of v) n += x * x;
-  n = Math.sqrt(n) || 1;
-  return Array.from(v, (x) => x / n);
+// Los embeddings van EN FILA, de uno en uno. wllama recoge el resultado
+// sondeando el worker («get_result»); con dos `createEmbedding` a la vez sobre
+// la misma instancia (re-indexado de PDFs + activación o pregunta) uno puede
+// llevarse el resultado del otro y el segundo vuelve sin nada: «embedding
+// vacío», visto en Firefox Android. Si aun así llega vacío, se reintenta.
+let colaEmbed = Promise.resolve();
+
+function embedRaw(w, text) {
+  const r = colaEmbed.then(() => embedUno(w, text));
+  colaEmbed = r.catch(() => {});
+  return r;
+}
+
+async function embedUno(w, text) {
+  const entrada = String(text).slice(0, EMBED_MAX_CHARS);
+  for (let intento = 1; ; intento++) {
+    const r = await w.createEmbedding({ input: entrada });
+    const v = r?.data?.[0]?.embedding ?? r?.embedding ?? r;
+    if (v && v.length) {
+      let n = 0;
+      for (const x of v) n += x * x;
+      n = Math.sqrt(n) || 1;
+      return Array.from(v, (x) => x / n);
+    }
+    if (intento >= 3) throw new Error('wllama: embedding vacío');
+    await new Promise((ok) => setTimeout(ok, 150 * intento));
+  }
 }
 
 /// Vector normalizado L2 de [text].
