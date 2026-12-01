@@ -7,6 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.1]
+
+- Voz (web): el botón de leer en voz alta se convierte en «Detener» mientras lee.
+- Marca «Desarrollado por Dr. Santiago Polo» con taza de café bajo Ajustes (menú lateral y pantalla de Ajustes).
+
 ## [1.3.0] - 2026-12-01
 
 ### Programación, velocidad y capacidades nuevas
