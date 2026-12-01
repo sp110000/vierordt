@@ -7,6 +7,29 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Programación, velocidad y capacidades nuevas
+
+- **Pendientes cerrados:** las 7 pruebas de widget desfasadas, reescritas
+  (9/9 en verde); `ChatScreen.dispose` ya no busca el `Provider` en un
+  contexto desactivado (candidato al «Null check» de Firefox, sin confirmar).
+- **Velocidad y memoria:** el historial se recorta por bloques para que el
+  prefijo del prompt se reutilice (medido en Chromium: 1.ª palabra ~90 s → ~1 s
+  con el mismo prefijo); contexto de 4096 con ≥8 GB de RAM; historial según el
+  contexto; e5 web con hasta 4 hilos (indexar 32 fragmentos: 8,8 s → 5,8 s).
+- **Programación:** bloques de código con colores, lenguaje y «Copiar»
+  (JetBrains Mono empaquetada); copiar la respuesta; importar código (ficheros
+  o carpeta en escritorio) fragmentado por funciones; servidor local
+  compatible con OpenAI en escritorio (apagado, solo 127.0.0.1, con token);
+  «Ver y aplicar» cambios a tus ficheros con diff, aprobación y copia `.bak`.
+- **Herramientas deterministas:** cálculos, unidades y fecha resueltos por la
+  app y pasados al modelo como resultados exactos.
+- **Citas con ubicación:** página del PDF y líneas del código.
+- **Memoria a largo plazo** local: «Recuerda que …» y Ajustes → Memoria.
+- **Lectura en voz alta** (web) solo con voces locales del dispositivo.
+- **No hecho aún:** agente autónomo, herramientas con gramática (requiere
+  recompilar el motor nativo), reordenador para la búsqueda, visión, dictado
+  sin conexión (whisper.cpp), OCR nativo, voz en las apps nativas, KV cuantizada.
+
 ## [1.2.2] - 2026-12-01
 
 - Ajustes simplificado en todas las plataformas: fuera «Arquitectura»,

@@ -8,6 +8,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
 import '../app_colors.dart';
 import '../models/message.dart';
+import '../services/voz/voz.dart';
 import 'code_block.dart';
 import 'source_citations.dart';
 import 'streaming_dots.dart';
@@ -116,6 +117,18 @@ class MessageBubble extends StatelessWidget {
                           color: AppColors.textMuted, fontSize: 10),
                     ),
                     // Copiar la respuesta entera (Markdown incluido).
+                    if (!isUser &&
+                        !message.isStreaming &&
+                        message.content.isNotEmpty)
+                      if (vozDisponible)
+                        IconButton(
+                          tooltip: 'Leer en voz alta (voz del dispositivo)',
+                          visualDensity: VisualDensity.compact,
+                          iconSize: 15,
+                          color: AppColors.textMuted,
+                          icon: const Icon(Icons.volume_up_outlined),
+                          onPressed: () => leerEnVozAlta(message.content),
+                        ),
                     if (!isUser &&
                         !message.isStreaming &&
                         message.content.isNotEmpty)

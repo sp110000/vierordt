@@ -795,7 +795,60 @@ function borrarErrores() {
   } catch (_) {}
 }
 
+// ───────────────────────── Lectura en voz alta ─────────────────────────────
+//
+// speechSynthesis con voces LOCALES únicamente (`localService`): las voces de
+// red (p. ej. «Google español» en Chrome de escritorio) envían el texto a un
+// servidor, y Vierordt es offline por diseño. Se prefiere español.
+
+function vocesLocales() {
+  try {
+    return (globalThis.speechSynthesis?.getVoices?.() || []).filter(
+      (v) => v.localService
+    );
+  } catch (_) {
+    return [];
+  }
+}
+try {
+  globalThis.speechSynthesis?.getVoices?.(); // dispara la carga perezosa
+} catch (_) {}
+
+function vozDisponible() {
+  return vocesLocales().length > 0;
+}
+
+/// Quita la sintaxis Markdown más común para que no se lea en voz alta.
+function textoPlano(md) {
+  return String(md)
+    .replace(/```[\s\S]*?```/g, ' (bloque de código) ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/[*_#>|]/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+}
+
+function leer(texto) {
+  const voces = vocesLocales();
+  if (!voces.length) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(textoPlano(texto));
+  const es = voces.find((v) => /^es/i.test(v.lang));
+  u.voice = es || voces[0];
+  u.lang = u.voice.lang;
+  speechSynthesis.speak(u);
+}
+
+function detenerVoz() {
+  try {
+    speechSynthesis.cancel();
+  } catch (_) {}
+}
+
 globalThis.vierordt = {
+  // voz
+  vozDisponible,
+  leer,
+  detenerVoz,
   // diagnóstico
   diagnostico,
   probarEscritura,
