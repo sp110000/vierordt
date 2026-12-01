@@ -183,6 +183,14 @@ class LLMEngine {
           'para limitar el prefill.');
     }
     buffer.writeln('FIN DEL CONTEXTO.');
+    // Con código en el contexto: convención para proponer cambios aplicables
+    // (el botón «Ver y aplicar» de los bloques la detecta).
+    if (ragContext.any((c) => c.metadata?['tipo'] == 'codigo')) {
+      buffer.writeln(
+          'Si propones cambios en un archivo del contexto, escribe el archivo '
+          'COMPLETO en un bloque de código cuya primera línea sea un '
+          'comentario con su ruta, por ejemplo: // archivo: lib/main.dart');
+    }
     buffer.writeln();
     buffer.writeln(
         'Usa el contexto anterior solo si es pertinente para la pregunta. '

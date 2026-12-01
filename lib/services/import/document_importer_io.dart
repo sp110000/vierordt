@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../code/code_chunker.dart';
+import '../code/proyectos.dart';
 import '../pdf_processor.dart';
 import 'document_importer.dart';
 
@@ -122,6 +123,9 @@ class IoDocumentImporter implements DocumentImporter {
       }
       if (ficheros.length >= 3000) break; // tope de seguridad
     }
+    // Registrar la carpeta: permite aplicar cambios a sus ficheros (con diff y
+    // aprobación) desde el chat.
+    await Proyectos.instance.registrar(Proyecto(p.basename(carpeta), carpeta));
     return codeDocumentFrom(p.basename(carpeta), ficheros, onStatus: onStatus);
   }
 

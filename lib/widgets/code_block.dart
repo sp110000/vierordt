@@ -36,6 +36,9 @@ import 'package:highlight/languages/yaml.dart' as l_yaml;
 import 'package:markdown/markdown.dart' as md;
 
 import '../app_colors.dart';
+import '../screens/aplicar_cambios_screen.dart';
+import '../services/code/ficheros_proyecto.dart';
+import '../services/code/line_diff.dart';
 
 /// Resaltador con un juego acotado de lenguajes (registrar todos engorda la
 /// app web sin aportar).
@@ -198,6 +201,25 @@ class CodeBlock extends StatelessWidget {
                         color: AppColors.textMuted, fontSize: 11.5),
                   ),
                 ),
+                // El modelo indica el fichero con `// archivo: ruta` en la
+                // primera línea: en escritorio se puede ver el cambio y
+                // aplicarlo (con aprobación).
+                if (ficherosProyectoDisponibles &&
+                    MarcaArchivo.ruta(codigo) != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.text,
+                      visualDensity: VisualDensity.compact,
+                      textStyle: const TextStyle(fontSize: 12),
+                    ),
+                    icon: const Icon(Icons.difference_outlined, size: 15),
+                    label: const Text('Ver y aplicar'),
+                    onPressed: () => AplicarCambiosScreen.abrir(
+                      context,
+                      MarcaArchivo.ruta(codigo)!,
+                      MarcaArchivo.sinMarca(codigo),
+                    ),
+                  ),
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.text,
