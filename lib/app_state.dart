@@ -211,7 +211,6 @@ class AppState extends ChangeNotifier {
 
       _log.info('[PDF] Importando "$fileName" (${imported.sizeKb}KB)');
       logMemory('pdf:antes-de-procesar');
-      final importSw = Stopwatch()..start();
 
       // Si el procesamiento falla, limpiar el fichero copiado y salir
       // (no se crea un documento huérfano).
@@ -223,38 +222,86 @@ class AppState extends ChangeNotifier {
         return;
       }
 
-      // Registrar el documento con su ruta y tamaño reales.
-      final doc = await DatabaseService.instance
-          .createDocument(fileName, path: storedPath, sizeKb: imported.sizeKb);
-
-      // Generar embeddings e indexar cada fragmento (con progreso).
-      final total = imported.chunks.length;
-      _updateImport(status: 'Indexando fragmentos…', progress: 0);
-      for (var i = 0; i < total; i++) {
-        final chunk = imported.chunks[i];
-        final embedding = await RagService.instance.encodeText(chunk.content);
-        await DatabaseService.instance.saveChunk(chunk.copyWith(
-          documentId: doc.id,
-          embedding: embedding,
-        ));
-        _updateImport(
-          status: 'Indexando fragmentos ${i + 1}/$total…',
-          progress: (i + 1) / total,
-        );
-        if ((i + 1) % 50 == 0) logMemory('pdf:indexando:${i + 1}/$total');
-      }
-
-      importSw.stop();
-      _log.info('[PDF] "$fileName" indexado: $total fragmentos en '
-          '${importSw.elapsedMilliseconds}ms');
-      logMemory('pdf:tras-indexar');
-
+      await _indexImported(imported, storedPath);
       await loadDocuments();
     } catch (e, stackTrace) {
       final errorMsg = 'Error en carga de documento: $e';
       _log.severe(errorMsg, e, stackTrace);
       await _importer.deleteStored(storedPath);
       onError?.call(errorMsg);
+    } finally {
+      _updateImport(importing: false, status: '', progress: null);
+      onFinish?.call();
+    }
+  }
+
+  /// Registra [imported] como documento e indexa sus fragmentos (embeddings
+  /// si la búsqueda por significado está activa), con progreso en la UI.
+  Future<void> _indexImported(
+      ImportedDocument imported, String? storedPath) async {
+    final fileName = imported.fileName;
+    final importSw = Stopwatch()..start();
+    final doc = await DatabaseService.instance.createDocument(fileName,
+        path: storedPath ?? '', sizeKb: imported.sizeKb);
+
+    final total = imported.chunks.length;
+    _updateImport(status: 'Indexando fragmentos…', progress: 0);
+    for (var i = 0; i < total; i++) {
+      final chunk = imported.chunks[i];
+      final embedding = await RagService.instance.encodeText(chunk.content);
+      await DatabaseService.instance.saveChunk(chunk.copyWith(
+        documentId: doc.id,
+        documentName: fileName,
+        embedding: embedding,
+      ));
+      _updateImport(
+        status: 'Indexando fragmentos ${i + 1}/$total…',
+        progress: (i + 1) / total,
+      );
+      if ((i + 1) % 50 == 0) logMemory('import:indexando:${i + 1}/$total');
+    }
+    importSw.stop();
+    _log.info('[IMPORT] "$fileName" indexado: $total fragmentos en '
+        '${importSw.elapsedMilliseconds}ms');
+  }
+
+  /// ¿Se puede importar una carpeta de código en esta plataforma?
+  bool get supportsCodeFolders => _importer.supportsCodeFolders;
+
+  /// Importa CÓDIGO fuente (varios ficheros o, con [folder], una carpeta) al
+  /// índice de documentos, fragmentado por funciones/clases
+  /// (`services/code/code_chunker.dart`).
+  Future<void> pickAndProcessCode({
+    bool folder = false,
+    VoidCallback? onStart,
+    VoidCallback? onFinish,
+    Function(String error)? onError,
+  }) async {
+    var started = false;
+    void status(String s) {
+      if (!started) {
+        started = true;
+        onStart?.call();
+      }
+      _updateImport(importing: true, status: s);
+    }
+
+    try {
+      final imported = folder
+          ? await _importer.pickCodeFolder(onStatus: status)
+          : await _importer.pickCodeFiles(onStatus: status);
+      if (imported == null) return;
+      if (imported.hasError) {
+        onError
+            ?.call(imported.errorMessage ?? 'No se pudo importar el código.');
+        return;
+      }
+      status('Indexando código…');
+      await _indexImported(imported, null);
+      await loadDocuments();
+    } catch (e, stackTrace) {
+      _log.severe('Error al importar código', e, stackTrace);
+      onError?.call('Error al importar código: $e');
     } finally {
       _updateImport(importing: false, status: '', progress: null);
       onFinish?.call();

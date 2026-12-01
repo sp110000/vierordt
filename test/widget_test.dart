@@ -25,6 +25,7 @@ import 'package:vierordt/app_state.dart';
 import 'package:vierordt/widgets/message_bubble.dart';
 import 'package:vierordt/models/knowledge_chunk.dart';
 import 'package:vierordt/screens/model_management_screen.dart';
+import 'package:vierordt/services/import/document_importer.dart';
 
 void main() {
   late Directory tempDir;
@@ -210,5 +211,28 @@ void main() {
         .searchRelevantChunks('cloroplastos energía', topK: 1);
     expect(chunks.isNotEmpty, isTrue);
     expect(chunks.first.content.toLowerCase(), contains('cloroplastos'));
+  });
+
+  // ── V9: Código importado se encuentra por nombre de función ─
+  test('V9 - código importado: se busca por nombre de función y fichero',
+      () async {
+    final imp = codeDocumentFrom('proyecto', {
+      'lib/calculos.dart':
+          'int calcularIndiceMasa(double peso, double talla) {\n'
+              '  return (peso / (talla * talla)).round();\n}\n',
+      'lib/otra.py': 'def saludar():\n    return "hola"\n',
+      'imagen.bin': 'PNG\u0000\u0000binario',
+    });
+    expect(imp.hasError, isFalse);
+    expect(imp.chunks, hasLength(2));
+    final db = DatabaseService.instance;
+    final doc = await db.createDocument(imp.fileName);
+    for (final c in imp.chunks) {
+      await db.saveChunk(c.copyWith(documentId: doc.id));
+    }
+    final r = await db.searchRelevantChunks('calcularIndiceMasa', topK: 2);
+    expect(r, isNotEmpty);
+    expect(r.first.content, contains('Archivo: lib/calculos.dart'));
+    expect(r.first.metadata?['lenguaje'], 'dart');
   });
 }

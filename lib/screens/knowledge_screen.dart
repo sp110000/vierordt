@@ -49,16 +49,8 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: state.isImportingDocument
-            ? null
-            : () => state.pickAndProcessDocument(
-                  onError: (msg) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(msg)),
-                    );
-                  },
-                ),
+        onPressed:
+            state.isImportingDocument ? null : () => _elegirImportacion(state),
         backgroundColor:
             state.isImportingDocument ? AppColors.textMuted : AppColors.teal,
         icon: state.isImportingDocument
@@ -70,12 +62,61 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               )
             : const Icon(Icons.add_rounded, color: Colors.white),
         label: Text(
-          state.isImportingDocument ? 'Procesando…' : 'Añadir PDF',
+          state.isImportingDocument ? 'Procesando…' : 'Añadir',
           style:
               const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
     );
+  }
+
+  /// PDF, ficheros de código o (escritorio) una carpeta de código.
+  Future<void> _elegirImportacion(AppState state) async {
+    void error(String msg) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+
+    final opcion = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.bg,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_rounded),
+              title: const Text('Documento PDF'),
+              subtitle: const Text('Guías, libros, apuntes… (con OCR en web)'),
+              onTap: () => Navigator.pop(ctx, 'pdf'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.code_rounded),
+              title: const Text('Ficheros de código'),
+              subtitle:
+                  const Text('Elige uno o varios para preguntar sobre ellos'),
+              onTap: () => Navigator.pop(ctx, 'codigo'),
+            ),
+            if (state.supportsCodeFolders)
+              ListTile(
+                leading: const Icon(Icons.folder_open_rounded),
+                title: const Text('Carpeta de un proyecto'),
+                subtitle: const Text(
+                    'Todo su código (sin dependencias ni compilados)'),
+                onTap: () => Navigator.pop(ctx, 'carpeta'),
+              ),
+          ],
+        ),
+      ),
+    );
+    switch (opcion) {
+      case 'pdf':
+        await state.pickAndProcessDocument(onError: error);
+      case 'codigo':
+        await state.pickAndProcessCode(onError: error);
+      case 'carpeta':
+        await state.pickAndProcessCode(folder: true, onError: error);
+    }
   }
 
   Widget _buildBody(AppState state) {
@@ -87,7 +128,9 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     if (state.documents.isEmpty) {
       return const Center(
         child: Text(
-          'Aún no has añadido documentos.\nImporta un PDF para que el modelo lo use como contexto.',
+          'Aún no has añadido documentos.\nImporta un PDF o tu código para que '
+          'el modelo lo use como contexto.',
+          textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.textMuted),
         ),
       );

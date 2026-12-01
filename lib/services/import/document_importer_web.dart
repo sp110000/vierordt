@@ -12,9 +12,12 @@
 
 import 'dart:typed_data';
 
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 
 import '../pdf_processor.dart';
+import '../code/code_chunker.dart';
 import 'document_importer.dart';
 
 DocumentImporter createDocumentImporter() => WebDocumentImporter();
@@ -56,4 +59,35 @@ class WebDocumentImporter implements DocumentImporter {
   Future<void> deleteStored(String? path) async {
     // No-op: no hay ficheros almacenados en web.
   }
+
+  @override
+  bool get supportsCodeFolders => false;
+
+  @override
+  Future<ImportedDocument?> pickCodeFiles({
+    void Function(String status)? onStatus,
+  }) async {
+    final result =
+        await FilePicker.pickFiles(allowMultiple: true, withData: true);
+    if (result == null || result.files.isEmpty) return null;
+    final ficheros = <String, String>{};
+    for (final f in result.files) {
+      final b = f.bytes;
+      if (b == null || CodeChunker.languageOf(f.name) == null) continue;
+      if (b.length > CodeChunker.maxFileBytes) continue;
+      try {
+        ficheros[f.name] = utf8.decode(b);
+      } catch (_) {/* no es texto UTF-8 */}
+    }
+    final nombre = result.files.length == 1
+        ? result.files.single.name
+        : 'Código (${ficheros.length} ficheros)';
+    return codeDocumentFrom(nombre, ficheros, onStatus: onStatus);
+  }
+
+  @override
+  Future<ImportedDocument?> pickCodeFolder({
+    void Function(String status)? onStatus,
+  }) =>
+      throw UnsupportedError('En el navegador, elige varios ficheros.');
 }
