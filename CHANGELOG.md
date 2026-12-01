@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.0] - 2026-12-01
+
 ### Programación, velocidad y capacidades nuevas
 
 - **Pendientes cerrados:** las 7 pruebas de widget desfasadas, reescritas
