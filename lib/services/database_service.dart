@@ -184,11 +184,21 @@ class DatabaseService {
           chunkId: r.id,
           documentName: r.documentName,
           content: r.content,
+          ubicacion: SourceCitation.ubicacionDe(_metadatos(r.metadata)),
         )
     };
 
     // 3. Devolver en el orden original (relevancia del RAG).
     return orderCitations(audit?.ragChunksIds, byId);
+  }
+
+  static Map<String, dynamic>? _metadatos(String? json) {
+    if (json == null) return null;
+    try {
+      return jsonDecode(json) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Guarda la traza de una generación (pregunta, respuesta, modelo y fragmentos

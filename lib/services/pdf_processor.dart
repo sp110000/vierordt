@@ -113,7 +113,7 @@ class PDFProcessor {
             documentName: fileName,
             content: text,
             chunkIndex: globalChunkIndex++,
-            metadata: {'section': currentSection},
+            metadata: {'section': currentSection, 'pagina': i + 1},
             // `categoria` se deja sin asignar: la taxonomía anterior era clínica
             // (diagnóstico / tratamiento / protocolo) y se usaba para filtrar la
             // recuperación, descartando fragmentos relevantes cuya categoría no

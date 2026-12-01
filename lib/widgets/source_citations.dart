@@ -150,7 +150,7 @@ class _SourceCitationsState extends State<SourceCitations> {
                 fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
-            'Fragmento $shortId…',
+            c.ubicacion ?? 'Fragmento $shortId…',
             style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
           ),
           children: [

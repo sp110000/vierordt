@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'package:logging/logging.dart';
 import '../models/knowledge_chunk.dart';
+import '../models/source_citation.dart';
 import 'tools/herramientas.dart';
 import 'generation_trace.dart';
 import 'model_manager.dart';
@@ -183,7 +184,10 @@ class LLMEngine {
       if (content.length > remaining) {
         content = '${content.substring(0, remaining)}…'; // trunca el que cruza
       }
-      buffer.writeln('Fragmento ${includedChunks + 1}: $content');
+      final donde = SourceCitation.ubicacionDe(ragContext[i].metadata);
+      buffer.writeln('Fragmento ${includedChunks + 1} '
+          '(${ragContext[i].documentName}${donde == null ? '' : ', $donde'}): '
+          '$content');
       usedChars += content.length;
       includedChunks++;
     }

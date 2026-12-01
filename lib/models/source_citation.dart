@@ -18,11 +18,26 @@ class SourceCitation {
   /// Texto completo del fragmento (para poder expandir la fuente).
   final String content;
 
+  /// Dónde está dentro del documento («pág. 12», «lib/a.dart · líneas
+  /// 10–42»), o `null` si no se sabe (fragmentos indexados antes).
+  final String? ubicacion;
+
   const SourceCitation({
     required this.chunkId,
     required this.documentName,
     required this.content,
+    this.ubicacion,
   });
+
+  /// Ubicación legible a partir de los metadatos de un fragmento.
+  static String? ubicacionDe(Map<String, dynamic>? m) {
+    if (m == null) return null;
+    if (m['tipo'] == 'codigo' && m['ruta'] != null) {
+      return '${m['ruta']} · líneas ${m['lineaInicio']}–${m['lineaFin']}';
+    }
+    if (m['pagina'] != null) return 'pág. ${m['pagina']}';
+    return null;
+  }
 
   @override
   bool operator ==(Object other) =>
