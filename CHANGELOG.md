@@ -7,6 +7,13 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.2.2] - 2026-12-01
+
+- Ajustes simplificado en todas las plataformas: fuera «Arquitectura»,
+  «Información» y el título «Modelo nativo».
+- Web: descarga reanudable de modelos (Firefox Android) y errores de la app en
+  «Diagnóstico del navegador».
+
 ### Licencia propietaria y diagnóstico del navegador
 
 - **Licencia propietaria** («Todos los derechos reservados»): `LICENSE`, `NOTICE`
