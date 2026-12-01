@@ -60,4 +60,24 @@ void main() {
         const [ChatTurn('user', '  '), ChatTurn('assistant', 'ok')], 'n');
     expect(turns.map((t) => t.content), ['ok']);
   });
+
+  test('el inicio se alinea a bloques: el prefijo no cambia en cada turno', () {
+    const b = PromptBuilder(historyBudgetChars: 35, bloqueTurnos: 4);
+    List<ChatTurn> conv(int n) => [
+          for (var i = 0; i < n; i++)
+            ChatTurn(i.isEven ? 'user' : 'assistant', 'turno-$i'.padRight(10)),
+        ];
+    // 10 turnos de 10 caracteres: caben 3 (desde el 7), alineado al 8.
+    final a = b.selectHistory(conv(10), 'nuevo');
+    // Un turno más: caben desde el 8 → sigue empezando en el 8.
+    final c = b.selectHistory(conv(11), 'nuevo');
+    expect(a.first.content.trim(), 'turno-8');
+    expect(c.first.content.trim(), 'turno-8');
+  });
+
+  test('presupuesto según el contexto', () {
+    expect(PromptBuilder.budgetForContext(2048),
+        PromptBuilder.defaultHistoryBudgetChars);
+    expect(PromptBuilder.budgetForContext(4096), greaterThan(8000));
+  });
 }

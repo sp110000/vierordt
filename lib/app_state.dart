@@ -471,9 +471,13 @@ class AppState extends ChangeNotifier {
       // Historial
       final history = activeMessages
           .where((m) => m.role != MessageRole.system && !m.isStreaming)
+          // TODA la conversación (hasta 200 mensajes): PromptBuilder recorta
+          // por presupuesto y alinea el inicio para que el prefijo del prompt
+          // se reutilice entre mensajes. Antes se tomaban los 10 últimos y el
+          // prefijo cambiaba en cada turno.
           .toList()
           .reversed
-          .take(10)
+          .take(200)
           .toList()
           .reversed
           .map((m) => {

@@ -32,7 +32,25 @@ class PromptBuilder {
 
   final int historyBudgetChars;
 
-  const PromptBuilder({this.historyBudgetChars = defaultHistoryBudgetChars});
+  /// Tamaño del bloque (en turnos) al que se alinea el inicio del historial
+  /// cuando hay que recortarlo. Ver [selectHistory].
+  final int bloqueTurnos;
+
+  const PromptBuilder({
+    this.historyBudgetChars = defaultHistoryBudgetChars,
+    this.bloqueTurnos = 4,
+  });
+
+  /// Presupuesto de historial para un contexto de [nCtx] tokens: lo que queda
+  /// tras reservar ~1500 tokens (instrucciones ~430, documentos ~600,
+  /// respuesta ~512), a ~3,5 caracteres por token. Nunca menos que
+  /// [defaultHistoryBudgetChars].
+  static int budgetForContext(int nCtx) {
+    final chars = ((nCtx - 1500) * 3.5).floor();
+    return chars > defaultHistoryBudgetChars
+        ? chars
+        : defaultHistoryBudgetChars;
+  }
 
   /// Selecciona los turnos de [history] que caben en el presupuesto.
   ///
@@ -48,26 +66,38 @@ class PromptBuilder {
       turns = turns.sublist(0, turns.length - 1);
     }
 
-    final selected = <ChatTurn>[];
+    // Primer turno que cabe contando desde el final.
+    var inicio = turns.length;
     var used = 0;
-    for (final turn in turns.reversed) {
-      final remaining = historyBudgetChars - used;
-      if (remaining <= 0) break;
-      if (turn.content.length <= remaining) {
-        selected.add(turn);
-        used += turn.content.length;
-      } else {
-        // Solo se trunca si ningún turno cabía todavía (el más reciente es
-        // enorme): mejor conservar su final que perder todo el contexto.
-        if (selected.isEmpty) {
-          final c = turn.content;
-          selected.add(
-              ChatTurn(turn.role, '…${c.substring(c.length - remaining)}'));
-        }
-        break;
-      }
+    while (inicio > 0 &&
+        used + turns[inicio - 1].content.length <= historyBudgetChars) {
+      used += turns[inicio - 1].content.length;
+      inicio--;
     }
-    return selected.reversed.toList();
+
+    if (inicio == turns.length) {
+      // Ni el turno más reciente cabe: mejor conservar su final que perder
+      // todo el contexto.
+      if (turns.isEmpty) return const [];
+      final t = turns.last;
+      final c = t.content;
+      return [
+        ChatTurn(t.role, '…${c.substring(c.length - historyBudgetChars)}')
+      ];
+    }
+
+    // Inicio ALINEADO a bloques de [bloqueTurnos]: el principio del prompt no
+    // cambia en cada mensaje sino una vez por bloque, y el motor (llama.cpp y
+    // wllama) reutiliza lo ya procesado de ese prefijo. Medido en Chromium:
+    // con el mismo prefijo, la primera palabra pasa de ~90 s a ~1 s. Recortar
+    // de uno en uno cambiaba el prefijo en cada turno y obligaba a procesarlo
+    // todo de nuevo.
+    if (inicio > 0 && bloqueTurnos > 1) {
+      final alineado =
+          ((inicio + bloqueTurnos - 1) ~/ bloqueTurnos) * bloqueTurnos;
+      if (alineado < turns.length) inicio = alineado;
+    }
+    return turns.sublist(inicio);
   }
 
   /// Construye el prompt completo, dejando abierto el turno del asistente.

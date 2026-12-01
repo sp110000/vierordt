@@ -101,7 +101,16 @@ class ModelManager extends ChangeNotifier {
   /// contener la memoria del KV cache en móvil (2048 cubre el prompt RAG
   /// ~1.1k tokens + la respuesta 512). Con Qwen2.5 1.5B (~1 GB) hay holgura de
   /// sobra en gama media; el límite se mantiene por prudencia de memoria.
-  static const int _contextSize = 2048;
+  static const int _contextSizeBase = 2048;
+
+  /// Contexto (tokens) con el que se cargan los modelos: 2048 por defecto y
+  /// 4096 si el equipo tiene 8 GB de RAM o más (la memoria del KV crece con
+  /// él). En escritorio nativo el motor lo duplica (`llama_cpp_engine.dart`).
+  /// Sin medida de RAM (navegador) se queda en 2048.
+  int get contextSize {
+    final ram = deviceProfile?.totalRamMb;
+    return ram != null && ram >= 7500 ? _contextSizeBase * 2 : _contextSizeBase;
+  }
 
   /// URL (relativa al origen de la app) desde la que **web** intenta auto-cargar
   /// un modelo al arrancar, para poder probar sin selección manual. Coloca tu
@@ -647,14 +656,14 @@ class ModelManager extends ChangeNotifier {
       // emulado por FUSE. Los fallos de página del prefill a través de FUSE son
       // mucho más caros que sobre el almacenamiento interno, así que el tiempo
       // hasta el primer token depende de dónde esté el fichero.
-      _log.info('[MODEL] Cargando ${id.name} (${sizeMb}MB) nCtx=$_contextSize '
+      _log.info('[MODEL] Cargando ${id.name} (${sizeMb}MB) nCtx=$contextSize '
           'useMlock=false ruta=$path');
       logMemory('antes-de-cargar:${id.name}');
       final sw = Stopwatch()..start();
 
       final contextId = await _engine.loadContext(
         path,
-        nCtx: _contextSize,
+        nCtx: contextSize,
         nThreads: 4,
         // `useMlock=false` (no fijar los pesos en RAM) + `nCtx` acotado evitan el
         // OOM que sí provocaba un modelo pesado como Phi-3 Mini (~2.3 GB fijados
@@ -759,7 +768,7 @@ class ModelManager extends ChangeNotifier {
     final sw = Stopwatch()..start();
     final contextId = await _engine.loadContext(
       stored.locator,
-      nCtx: _contextSize,
+      nCtx: contextSize,
       nThreads: 4,
       useMlock: false,
     );

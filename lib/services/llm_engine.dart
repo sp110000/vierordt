@@ -50,8 +50,6 @@ class LLMEngine {
       '- Sé conciso; usa listas o pasos numerados cuando aporten claridad y '
       'negritas (**texto**) para lo esencial.';
 
-  static const _promptBuilder = PromptBuilder();
-
   /// Punto de entrada para obtener una respuesta de la IA.
   ///
   /// Combina el historial, la pregunta actual y los fragmentos RAG.
@@ -93,7 +91,11 @@ class LLMEngine {
       // incorrecta el modelo no distingue los límites de turno y divaga.
       // Memoria conversacional (T5): el historial reciente entra como turnos
       // previos, recortado por presupuesto en [PromptBuilder].
-      final prompt = _promptBuilder.build(
+      // Historial a la medida del contexto real del modelo cargado.
+      final builder = PromptBuilder(
+          historyBudgetChars:
+              PromptBuilder.budgetForContext(manager.contextSize));
+      final prompt = builder.build(
         systemPrompt: systemPrompt,
         history: [
           for (final m in history)

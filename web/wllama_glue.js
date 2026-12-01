@@ -603,8 +603,10 @@ function embedLoad(url, onProgress) {
       n_batch: 512,
       n_ubatch: 512,
       embeddings: true,
-      // Modelo pequeño: 2 hilos bastan y dejan los demás al chat.
-      n_threads: Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1)),
+      // Hasta 4 hilos (siempre uno libre para la interfaz). Medido en
+      // Chromium, 32 fragmentos: 2 hilos 8,8 s, 3 hilos 5,8 s. La indexación y
+      // el chat casi nunca coinciden, así que no compiten por los núcleos.
+      n_threads: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)),
       progressCallback: ({ loaded, total }) => {
         if (onProgress) onProgress(loaded, total || loaded);
       },
