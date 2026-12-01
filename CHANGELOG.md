@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.4]
+
+- Web: Vierordt se muda a su propio subdominio, vierordt.historiasclinicas.net, separado del consultorio, con política de seguridad (CSP) propia. Lo guardado en la dirección anterior no se traslada.
+
 ## [1.3.3]
 
 - Windows: el ZIP trae todo dentro de la carpeta vierordt (al descomprimir ya no queda regado).

@@ -16,7 +16,7 @@
 
 | ID | Problema | Estado | Prioridad |
 |----|----------|--------|-----------|
-| S1 | La versión web vive en `historiasclinicas.net/vierordt/`: **mismo origen** que el consultorio (comparten IndexedDB/OPFS) y **sin CSP propia** | Confirmado (cabeceras del sitio publicado). Mitigado: los datos del consultorio están cifrados y su llave solo vive en su pestaña. Solución: subdominio propio | 🟠 Alta |
+| S1 | La versión web vivía en `historiasclinicas.net/vierordt/`: **mismo origen** que el consultorio y **sin CSP propia** | 🟡 **Resuelto en código (v1.3.4), pendiente de verificar publicado**: subdominio `vierordt.historiasclinicas.net` (`.github/workflows/pages.yml`) y CSP de `scripts/csp_web.py`, probada en Chromium (generación, embeddings, pdf.js y descarga desde Hugging Face; bloquea cualquier otro host) | 🟠 Alta |
 | S2 | Instaladores sin firmar (SmartScreen y Android avisan; el usuario no puede comprobar el origen) | Confirmado (`release.yml`) | 🟡 Media |
 | F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
 | T7 | `isDownloaded` valida por tamaño mínimo, no por la firma GGUF (`model_manager.dart:527-531`) | Confirmado por lectura. Mitigado: la descarga verifica SHA-256 y la importación web exige la firma `GGUF` | 🟢 Baja |

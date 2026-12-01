@@ -22,7 +22,7 @@ abstract final class EmbeddingModel {
       'https://github.com/sp110000/vierordt/releases/download/modelos/$fileName';
 
   /// Web: servido junto a la app (mismo origen; las descargas de GitHub no
-  /// llevan CORS). Lo copia ahí el `pages.yml` de historiasclinicas.net.
+  /// llevan CORS). Lo copia ahí `.github/workflows/pages.yml`.
   static const String webUrl = 'embed/$fileName';
 
   /// e5 se entrenó con prefijos: «query: » para la pregunta y «passage: »
