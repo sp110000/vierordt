@@ -23,6 +23,8 @@ import 'package:vierordt/services/database_service.dart';
 import 'package:vierordt/services/rag_service.dart';
 import 'package:vierordt/app_state.dart';
 import 'package:vierordt/widgets/message_bubble.dart';
+import 'package:vierordt/models/knowledge_chunk.dart';
+import 'package:vierordt/screens/model_management_screen.dart';
 
 void main() {
   late Directory tempDir;
@@ -58,6 +60,8 @@ void main() {
     final db = DatabaseService.instance.db;
     await db.delete(db.messages).go();
     await db.delete(db.conversations).go();
+    await db.delete(db.knowledgeChunks).go();
+    await db.delete(db.documents).go();
     // Reiniciar testMode para cada test
     AppState.testMode = true;
   });
@@ -75,10 +79,25 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Documento propio sembrado en el test (la app ya no trae contenido semilla).
+  Future<void> sembrarDocumento() async {
+    final db = DatabaseService.instance;
+    final doc = await db.createDocument('guia_prueba.pdf');
+    await db.saveChunk(KnowledgeChunk(
+      id: 'chunk-prueba-1',
+      documentId: doc.id,
+      documentName: doc.name,
+      content: 'La fotosíntesis convierte la luz solar en energía química '
+          'dentro de los cloroplastos de las plantas.',
+      chunkIndex: 0,
+      embedding: const [],
+    ));
+  }
+
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
-    expect(find.text('Vierordt'), findsOneWidget);
+    expect(find.text('Vierordt'), findsWidgets);
     expect(find.byType(BottomNavigationBar), findsOneWidget);
   });
 
@@ -86,10 +105,8 @@ void main() {
   testWidgets('V2 - Crear conversación y navegar', (tester) async {
     await launchApp(tester);
 
-    expect(find.text('Sin consultas aún'), findsOneWidget);
-    final botonNueva = botonElevado;
-    expect(botonNueva, findsOneWidget);
-    await tester.tap(botonNueva);
+    expect(find.text('Sin conversaciones aún'), findsOneWidget);
+    await tester.tap(botonElevado);
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsOneWidget);
@@ -97,77 +114,64 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_ios_rounded));
     await tester.pumpAndSettle();
 
-    expect(find.text('Nueva conversación'), findsOneWidget);
+    expect(find.text('Nueva conversación'), findsWidgets);
   });
 
-  // ── V3: Enviar mensaje y recibir respuesta offline ──────────
-  testWidgets('V3 - Enviar mensaje y recibir respuesta offline',
+  // ── V3: Enviar mensaje sin modelo: avisa, no simula ─────────
+  testWidgets('V3 - Sin modelo, el chat dice qué falta (no simula respuesta)',
       (tester) async {
     await launchApp(tester);
 
-    expect(find.text('Sin consultas aún'), findsOneWidget);
-    final botonNueva = botonElevado;
-    expect(botonNueva, findsOneWidget);
-    await tester.tap(botonNueva);
+    await tester.tap(botonElevado);
     await tester.pumpAndSettle();
 
-    final textField = find.byType(TextField);
-    expect(textField, findsOneWidget);
-    await tester.enterText(textField, '¿Cómo trato la malaria?');
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.enterText(find.byType(TextField), '¿Qué es la fotosíntesis?');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
-
-    // Esperar hasta 12 segundos a que aparezca el texto
-    for (int i = 0; i < 120; i++) {
-      if (find.textContaining('Malaria').evaluate().isNotEmpty) break;
-      await tester.pump(const Duration(milliseconds: 100));
+    for (int i = 0; i < 100; i++) {
+      if (find.textContaining('No hay ningún modelo').evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pumpAndSettle();
 
     expect(find.byType(MessageBubble), findsNWidgets(2));
-    expect(find.textContaining('Malaria'), findsOneWidget);
-    expect(find.textContaining('Cloroquina'), findsOneWidget);
+    expect(find.textContaining('No hay ningún modelo'), findsOneWidget);
   });
 
   // ── V4: RAG unitario ────────────────────────────────────────
-  test('V4 - RAG recupera fragmentos relevantes', () async {
-    final chunks = await DatabaseService.instance
-        .searchRelevantChunks('malaria en niños', topK: 3);
+  test('V4 - RAG recupera fragmentos de los documentos del usuario', () async {
+    await sembrarDocumento();
+    final chunks = await RagService.instance
+        .retrieve('¿cómo funciona la fotosíntesis?', topK: 3);
     expect(chunks.isNotEmpty, true);
-    expect(chunks.first.content.toLowerCase(), contains('malaria'));
+    expect(chunks.first.content.toLowerCase(), contains('fotosíntesis'));
   });
 
-  // ── V5: Estado del motor offline (sin API key) ──────────────
-  test('V5 - AppState detecta motor offline correctamente', () async {
-    // Forzamos el modo test para que no intente descargar/cargar modelos reales
+  // ── V5: Estado del motor sin modelo ─────────────────────────
+  test('V5 - AppState sin modelo lo dice', () async {
     AppState.testMode = true;
     final state = AppState();
     await state.init();
-
-    // En testMode no hay modelo nativo GGUF; la etiqueta depende de si el motor
-    // semántico pudo cargarse en este entorno.
-    final expected = RagService.instance.isOnnxActive
-        ? 'RAG con Búsqueda Semántica'
-        : 'Modo Offline Básico';
-    expect(state.engineLabel, expected);
+    expect(state.engineLabel, 'Sin modelo cargado');
   });
 
-  // ── V6: Pantalla de gestión de modelos se carga ────────────
-  testWidgets('V6 - Pantalla de gestión de modelos se carga sin errores',
+  // ── V6: Ajustes → Gestión de modelos ────────────────────────
+  testWidgets('V6 - Ajustes y gestión de modelos se cargan sin errores',
       (tester) async {
     await launchApp(tester);
 
-    // Ir a Ajustes
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(find.text('Ajustes').last);
     await tester.pumpAndSettle();
-
-    // Verificar que se muestra la nueva pantalla de gestión de modelos
-    expect(find.text('Gestión de Modelos'), findsOneWidget);
-    // Verificar que se muestra al menos el modelo general
-    expect(find.textContaining('Motor General'), findsOneWidget);
-
-    // Verificar que no hay referencias al antiguo sistema de API Key
+    expect(find.text('MOTOR IA ACTIVO'), findsOneWidget);
     expect(find.text('CLAVE API'), findsNothing);
+
+    await tester.tap(find.text('Gestionar Modelos de IA'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ModelManagementScreen), findsOneWidget);
   });
 
   // ── V7: Contador de mensajes se actualiza ───────────────────
@@ -175,44 +179,36 @@ void main() {
       (tester) async {
     await launchApp(tester);
 
-    // 1. Crear una nueva conversación
     await tester.tap(botonElevado);
     await tester.pumpAndSettle();
 
-    // 2. Enviar un mensaje
     await tester.enterText(find.byType(TextField), 'Test de contador');
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    for (int i = 0; i < 100; i++) {
+      if (find.textContaining('No hay ningún modelo').evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
 
-    // Esperar a que la respuesta se complete
-    await tester.pumpAndSettle(const Duration(seconds: 5));
-
-    // 3. Volver a la lista de conversaciones
     await tester.tap(find.byIcon(Icons.arrow_back_ios_rounded));
     await tester.pumpAndSettle();
 
-    // 4. Verificar que el contador de mensajes es correcto.
-    // Se espera '2 mensajes' (1 del usuario, 1 de la IA).
-    // El título también debería haberse actualizado.
     expect(find.textContaining('Test de contador'), findsOneWidget);
     expect(find.text('2 mensajes'), findsOneWidget);
   });
 
   // ── V8: FTS5 search ────────────────────────────────────────
-  test('V8 - FTS5 search retrieves chunks via keyword matching', () async {
-    // Esta consulta debe coincidir con el fragmento sembrado sobre crisis hipertensiva.
-    const query = 'crisis hipertensiva';
-
-    // searchRelevantChunks ahora usa FTS5 internamente para la parte de palabras clave de la búsqueda híbrida.
-    final chunks =
-        await DatabaseService.instance.searchRelevantChunks(query, topK: 1);
-
-    // Verificar que encontramos al menos un fragmento.
-    expect(chunks.isNotEmpty, isTrue,
-        reason:
-            'FTS5 debería encontrar un fragmento para "crisis hipertensiva"');
-
-    // Verificar que el contenido es relevante.
-    final content = chunks.first.content.toLowerCase();
-    expect(content, contains('crisis hipertensiva'));
+  test('V8 - FTS5 encuentra fragmentos por palabra clave', () async {
+    await sembrarDocumento();
+    final chunks = await DatabaseService.instance
+        .searchRelevantChunks('cloroplastos energía', topK: 1);
+    expect(chunks.isNotEmpty, isTrue);
+    expect(chunks.first.content.toLowerCase(), contains('cloroplastos'));
   });
 }

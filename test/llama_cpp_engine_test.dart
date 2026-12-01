@@ -14,9 +14,10 @@ import 'package:vierordt/services/prompt_builder.dart';
 
 void main() {
   final model = Platform.environment['VIERORDT_TEST_MODEL'];
-  final skip = (model == null || Platform.environment['VIERORDT_LLM_LIB'] == null)
-      ? 'define VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL'
-      : null;
+  final skip =
+      (model == null || Platform.environment['VIERORDT_LLM_LIB'] == null)
+          ? 'define VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL'
+          : null;
 
   test('pipeline completo: plantilla del GGUF + memoria + motor llama.cpp',
       () async {

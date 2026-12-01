@@ -28,10 +28,15 @@ class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
 
+  /// Referencia guardada al iniciar: en `dispose` el contexto ya está
+  /// desactivado y buscar el `Provider` ahí falla (assert en debug; en release,
+  /// comportamiento indefinido).
+  late final AppState _state;
+
   @override
   void initState() {
     super.initState();
-    final state = Provider.of<AppState>(context, listen: false);
+    final state = _state = Provider.of<AppState>(context, listen: false);
     state.loadMessages(widget.conversationId);
     // Escucha los `.gguf` soltados sobre la ventana. Es idempotente y los
     // listeners son de la ventana, no de este widget, así que no se cancelan al
@@ -52,7 +57,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
-    final state = Provider.of<AppState>(context, listen: false);
+    final state = _state;
     state.removeListener(_onStateChange);
     state.streamingText.removeListener(_onStateChange);
     // Cancelar generación activa al salir
