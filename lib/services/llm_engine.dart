@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/llm_engine.dart
 //
 // Ensamblado del prompt y puesta en marcha de la generación. 100% offline: el

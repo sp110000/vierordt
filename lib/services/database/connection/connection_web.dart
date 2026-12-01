@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/database/connection/connection_web.dart
 //
 // Variante WEB del backend de drift: sqlite3 compilado a **WebAssembly** con

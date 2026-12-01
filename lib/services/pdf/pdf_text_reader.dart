@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/pdf/pdf_text_reader.dart
 //
 // Responsabilidad ÚNICA: **extracción del texto embebido** de un PDF, página a

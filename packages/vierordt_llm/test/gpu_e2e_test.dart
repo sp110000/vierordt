@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // GPU (Vulkan) con modelo real. Requiere VIERORDT_LLM_LIB (compilada con
 // -DVLLM_VULKAN=ON), VIERORDT_TEST_MODEL y VIERORDT_TEST_GPU=1. Sin GPU real
 // sirve lavapipe/llvmpipe de Mesa (Vulkan por software): prueba la ruta

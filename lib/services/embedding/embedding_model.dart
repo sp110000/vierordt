@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/embedding/embedding_model.dart
 //
 // Modelo de EMBEDDINGS de la búsqueda por significado: multilingual-e5-small

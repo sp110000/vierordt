@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/models/source_citation.dart
 
 /// Cita de una fuente que respalda una respuesta del asistente.

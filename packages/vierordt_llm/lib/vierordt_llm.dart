@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // API Dart del motor llama.cpp de Vierordt.
 //
 // Cada modelo vive en un **isolate de trabajo** propio: la carga y la

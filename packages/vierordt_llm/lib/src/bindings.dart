@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Enlaces FFI a `src/vierordt_llm.h`. Mantener sincronizado con
 // VLLM_ABI_VERSION: si cambia la interfaz C, cambia aquí.
 import 'dart:ffi';

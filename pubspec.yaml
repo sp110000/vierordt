@@ -92,6 +92,14 @@ flutter_native_splash:
 flutter:
   uses-material-design: true
 
+  # Textos de licencia de terceros que no vienen de pub (llama.cpp, wllama,
+  # pdf.js, tesseract.js, modelo e5, letras). Los muestra «Licencias de
+  # terceros» en Ajustes (lib/legal/licencias_terceros.dart).
+  assets:
+    - assets/licencias/
+    - assets/fonts/OFL-InstrumentSans.txt
+    - assets/fonts/LICENSE-Roboto.txt
+
   # Roboto EMPAQUETADA, no descargada. Sin esto, el motor web de Flutter la pide
   # a fonts.gstatic.com y, si esa petición falla (usuario sin conexión, o COEP
   # `require-corp` bloqueando un subrecurso de otro origen), CanvasKit se queda

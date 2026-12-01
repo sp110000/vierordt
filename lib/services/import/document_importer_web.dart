@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/import/document_importer_web.dart
 //
 // Variante WEB del importador. **Funcional** para PDFs con texto: `file_picker`

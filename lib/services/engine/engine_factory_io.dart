@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/engine/engine_factory_io.dart
 //
 // Variante NATIVA del selector de motor (la elige `engine_factory.dart`).

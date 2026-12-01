@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Pruebas del TokenBus y **reproducción** del fallo que motivó su existencia.
 //
 // El punto de estas pruebas no es el bus en abstracto: es demostrar, de forma

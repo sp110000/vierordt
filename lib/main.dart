@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/main.dart
 import 'dart:async';
 
@@ -12,6 +15,7 @@ import 'app_colors.dart';
 import 'app_state.dart';
 import 'app_version.dart';
 import 'widgets/vierordt_logo.dart';
+import 'legal/licencias_terceros.dart';
 import 'services/database_service.dart';
 import 'services/diagnostics.dart';
 import 'services/generation_trace.dart';
@@ -31,6 +35,7 @@ void main() {
     // Sin esto, todos los `Logger(...)` del proyecto se descartaban en silencio.
     _setupLogging();
     _setupCrashHandlers();
+    registrarLicenciasTerceros();
     logMemory('startup');
     WidgetsBinding.instance.addObserver(_DiagnosticsObserver());
 

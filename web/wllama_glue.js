@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // web/wllama_glue.js
 //
 // Puente JS entre Vierordt (Flutter web) y **wllama** (llama.cpp compilado a
@@ -327,6 +330,7 @@ async function descargarYCargar(url, crear, params) {
         try {
           await w.exit();
         } catch (_) {}
+        anotarError(`descarga ${url} (intento ${intento})`, e);
         const msg = String(e?.message ?? e);
         const noGuardado = /Model file not found/.test(msg);
         if (noGuardado && intento >= 2) {
@@ -352,6 +356,7 @@ async function descargarYCargar(url, crear, params) {
 let loadQueue = Promise.resolve();
 function load(locator, nCtx) {
   const run = loadQueue.then(() => loadNow(locator, nCtx));
+  run.catch((e) => anotarError('cargar ' + locator, e));
   loadQueue = run.catch(() => {});
   return run;
 }
@@ -533,7 +538,7 @@ function embedLoad(url, onProgress) {
     embedder = { w, dim: probe.length };
     return embedder.dim;
   })();
-  embedLoading.catch(() => {}).finally(() => {
+  embedLoading.catch((e) => anotarError('embeddings ' + url, e)).finally(() => {
     embedLoading = null;
   });
   return embedLoading;
@@ -555,7 +560,146 @@ async function embed(text) {
   return embedRaw(embedder.w, text);
 }
 
+// ──────────────────────── Diagnóstico del navegador ─────────────────────────
+//
+// Pantalla «Diagnóstico del navegador» (Ajustes, solo web): qué espacio da el
+// navegador, si concedió almacenamiento persistente, qué hay de verdad en OPFS
+// y los últimos errores de descarga/carga. Sirve para investigar fallos que
+// solo pasan en un navegador concreto (Firefox Android) sin conectar el
+// dispositivo: el usuario envía una captura. Nada sale del dispositivo.
+
+const CLAVE_ERRORES = 'vierordt-errores';
+
+function anotarError(contexto, e) {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CLAVE_ERRORES) || '[]');
+    lista.unshift({
+      cuando: new Date().toISOString(),
+      contexto: String(contexto).slice(0, 200),
+      error: String(e?.message ?? e).slice(0, 500),
+      tipo: e?.name ?? null,
+    });
+    localStorage.setItem(CLAVE_ERRORES, JSON.stringify(lista.slice(0, 10)));
+  } catch (_) {}
+}
+
+async function listarOpfs(dir, ruta, salida) {
+  for await (const [nombre, h] of dir.entries()) {
+    const r = ruta ? `${ruta}/${nombre}` : nombre;
+    if (h.kind === 'directory') {
+      await listarOpfs(h, r, salida);
+    } else {
+      try {
+        salida.push({ ruta: r, bytes: (await h.getFile()).size });
+      } catch (e) {
+        salida.push({ ruta: r, bytes: -1, error: String(e?.message ?? e) });
+      }
+    }
+  }
+}
+
+/// Estado del almacenamiento del navegador, como JSON.
+async function diagnostico() {
+  const d = {
+    navegador: navigator.userAgent,
+    nucleos: navigator.hardwareConcurrency ?? null,
+    memoriaGB: navigator.deviceMemory ?? null,
+    aislado: !!globalThis.crossOriginIsolated,
+    serviceWorker: navigator.serviceWorker?.controller?.scriptURL ?? null,
+    cuota: null,
+    usado: null,
+    persistente: null,
+    opfs: null,
+    errorOpfs: null,
+    errores: [],
+  };
+  try {
+    const est = await navigator.storage?.estimate?.();
+    d.cuota = est?.quota ?? null;
+    d.usado = est?.usage ?? null;
+  } catch (_) {}
+  try {
+    d.persistente = (await navigator.storage?.persisted?.()) ?? null;
+  } catch (_) {}
+  try {
+    const raiz = await navigator.storage.getDirectory();
+    const todos = [];
+    await listarOpfs(raiz, '', todos);
+    // wllama guarda junto a cada descarga un `__metadata__<nombre>` con la URL
+    // de origen y el tamaño anunciado: se cruza para mostrar qué modelo es y
+    // si quedó entero (bytes == esperado).
+    const meta = new Map();
+    for (const f of todos) {
+      const m = f.ruta.match(/^(.*\/)?__metadata__(.+)$/);
+      if (!m) continue;
+      try {
+        let dir = raiz;
+        for (const parte of f.ruta.split('/').slice(0, -1)) {
+          dir = await dir.getDirectoryHandle(parte);
+        }
+        const h = await dir.getFileHandle(f.ruta.split('/').pop());
+        meta.set((m[1] || '') + m[2], JSON.parse(await (await h.getFile()).text()));
+      } catch (_) {}
+    }
+    d.opfs = todos
+      .filter((f) => !/__metadata__/.test(f.ruta))
+      .map((f) => {
+        const m = meta.get(f.ruta);
+        if (!m) return f;
+        const origen = String(m.originalURL || '').split('/').pop().split('?')[0];
+        return { ...f, origen, esperado: m.originalSize ?? null };
+      });
+  } catch (e) {
+    d.errorOpfs = String(e?.message ?? e);
+  }
+  try {
+    d.errores = JSON.parse(localStorage.getItem(CLAVE_ERRORES) || '[]');
+  } catch (_) {}
+  return JSON.stringify(d);
+}
+
+/// Escribe [mb] MB en OPFS, comprueba el tamaño leído y borra el fichero.
+/// Detecta escrituras que el navegador corta sin avisar.
+async function probarEscritura(mb) {
+  const NOMBRE = 'vierordt-prueba-escritura.bin';
+  const t0 = performance.now();
+  const r = { pedidos: mb * 1048576, escritos: 0, leidos: null, ms: 0, error: null };
+  let raiz = null;
+  try {
+    raiz = await navigator.storage.getDirectory();
+    const h = await raiz.getFileHandle(NOMBRE, { create: true });
+    const w = await h.createWritable();
+    const trozo = new Uint8Array(4 * 1048576);
+    while (r.escritos < r.pedidos) {
+      const n = Math.min(trozo.length, r.pedidos - r.escritos);
+      await w.write(n === trozo.length ? trozo : trozo.subarray(0, n));
+      r.escritos += n;
+    }
+    await w.close();
+    r.leidos = (await h.getFile()).size;
+  } catch (e) {
+    r.error = `${e?.name ?? 'Error'}: ${e?.message ?? e}`;
+    anotarError(`prueba de escritura de ${mb} MB`, e);
+  }
+  try {
+    await raiz?.removeEntry(NOMBRE);
+  } catch (_) {}
+  r.ms = Math.round(performance.now() - t0);
+  return JSON.stringify(r);
+}
+
+/// Borra la lista de errores anotados.
+function borrarErrores() {
+  try {
+    localStorage.removeItem(CLAVE_ERRORES);
+  } catch (_) {}
+}
+
 globalThis.vierordt = {
+  // diagnóstico
+  diagnostico,
+  probarEscritura,
+  borrarErrores,
   // embeddings
   embedCached,
   embedLoad,

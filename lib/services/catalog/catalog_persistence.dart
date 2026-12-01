@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/catalog/catalog_persistence.dart
 //
 // Persistencia mínima del catálogo: qué modelo del catálogo eligió el usuario

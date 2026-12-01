@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/embedding/gguf_embedder.dart
 //
 // [Embedder] NATIVO: multilingual-e5-small en GGUF ejecutado por llama.cpp

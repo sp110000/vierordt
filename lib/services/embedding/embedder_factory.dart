@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/embedding/embedder_factory.dart
 //
 // Selección del motor de embeddings por plataforma, con imports condicionales

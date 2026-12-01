@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Embeddings con modelo real. Requiere VIERORDT_LLM_LIB y VIERORDT_EMBED_MODEL
 // (p. ej. multilingual-e5-small-Q8_0.gguf); si faltan, se omite.
 import 'dart:io';

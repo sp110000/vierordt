@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // web/coi_sw.js — service worker de Vierordt web.
 //
 // ── Por qué existe ─────────────────────────────────────────────────────────

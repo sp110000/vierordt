@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+# Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 #
 # Build web de Vierordt. **Usa esto en vez de `flutter build web` a secas.**
 #

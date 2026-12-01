@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/generation_trace.dart
 //
 // Traza estructurada del pipeline de generación. Dart **puro** (`dart:async`

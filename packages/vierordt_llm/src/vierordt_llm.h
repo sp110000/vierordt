@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // vierordt_llm.h — interfaz C ESTABLE entre Vierordt (Dart FFI) y llama.cpp.
 //
 // Por qué existe: la API C de llama.cpp cambia con frecuencia (p. ej.

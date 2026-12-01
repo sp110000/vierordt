@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Pruebas del núcleo de salida estructurada: generación de gramática GBNF y
 // validación estricta con degradación elegante. Dart puro (`dart test`).
 // El esquema de ejemplo es ESTRUCTURAL (sin valores clínicos).

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/database/connection/connection_native.dart
 //
 // Variante NATIVA del backend de drift (escritorio/móvil): sqlite3 vía FFI en un

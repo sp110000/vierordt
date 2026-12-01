@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/structured/structured_output.dart
 //
 // Validación estricta de la salida JSON de un modelo contra un [JsonObjectSchema]

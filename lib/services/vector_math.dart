@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/vector_math.dart
 //
 // Utilidades vectoriales para la rama semántica del RAG (embeddings ONNX).

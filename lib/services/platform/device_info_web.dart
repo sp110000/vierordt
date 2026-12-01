@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/platform/device_info_web.dart
 //
 // Variante web. `navigator.deviceMemory` (solo Chromium) da la RAM en GB,

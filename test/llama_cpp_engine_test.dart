@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Integración real del motor de escritorio con el pipeline de prompt de la app.
 // Requiere VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL (ver
 // packages/vierordt_llm/test/llama_e2e_test.dart); sin ellas se omite.

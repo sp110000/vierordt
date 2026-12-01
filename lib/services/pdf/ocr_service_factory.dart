@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/pdf/ocr_service_factory.dart
 //
 // Selección del motor de OCR por plataforma (imports condicionales): nativo

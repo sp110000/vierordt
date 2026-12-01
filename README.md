@@ -109,3 +109,8 @@ Regeneración de assets del modelo/tokenizer (opcional, en PC con Python):
 pip install transformers torch sentencepiece onnx onnxruntime
 python scripts/export_minilm_to_onnx.py
 ```
+
+## Licencia
+
+Software propietario. © 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+Ver [LICENSE](LICENSE) y los componentes de terceros en [NOTICE](NOTICE). Que este repositorio sea visible no concede ningún permiso de uso.

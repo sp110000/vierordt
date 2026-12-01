@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/conversation_exporter_io.dart
 //
 // Variante NATIVA del exportador (escritorio/móvil): escribe PDF (syncfusion) o

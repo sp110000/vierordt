@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // web/ocr_glue.js — OCR de PDFs escaneados en el navegador.
 //
 // Expone `globalThis.vierordtOcr`, que usan `pdf_rasterizer_web.dart` y

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Lector WEB: pdf.js (web/pdfjs/, vía web/ocr_glue.js) extrae el texto en su
 // worker, página a página y de forma asíncrona: la interfaz sigue respondiendo
 // y se puede informar del avance. Sin pdf.js, syncfusion con pausas.

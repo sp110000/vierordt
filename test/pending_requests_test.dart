@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Pruebas de PendingRequests: la correlación por id de las peticiones en vuelo
 // hacia el worker isolate de embeddings. Dart puro (sin isolates ni ONNX):
 // `dart test`. Es la parte delicada de la concurrencia (ids únicos, resolución

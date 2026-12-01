@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/platform/device_info_io.dart
 //
 // Variante nativa. La RAM se lee de `/proc/meminfo` (Android y Linux). En iOS,

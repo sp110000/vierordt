@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/pdf/ocr_service_io.dart
 //
 // Variante NATIVA del OCR: google_mlkit. Única pieza del OCR que arrastra

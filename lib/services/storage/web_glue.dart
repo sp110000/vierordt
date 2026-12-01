@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/storage/web_glue.dart
 //
 // Enlace `dart:js_interop` ÚNICO a la superficie que expone `web/wllama_glue.js`
@@ -95,6 +98,18 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
 
   /// Descarga el modelo de memoria (el fichero sigue en OPFS).
   external JSPromise<JSAny?> unload();
+
+  // ── Diagnóstico del navegador ─────────────────────────────────────────────
+
+  /// Estado del almacenamiento (cuota, persistencia, ficheros de OPFS y
+  /// últimos errores) como JSON.
+  external JSPromise<JSString> diagnostico();
+
+  /// Escribe [mb] MB en OPFS y comprueba lo leído. Resultado en JSON.
+  external JSPromise<JSString> probarEscritura(int mb);
+
+  /// Borra los errores anotados.
+  external void borrarErrores();
 }
 
 /// Devuelve el puente o lanza un error explicando qué falta.

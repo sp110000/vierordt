@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/diagnostics_web.dart
 //
 // Variante WEB de la instrumentación de diagnóstico. En el navegador no existe

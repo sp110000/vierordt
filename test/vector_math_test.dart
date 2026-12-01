@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Tests de utilidades vectoriales (Dart puro).
 // Ejecutar con: dart test test/vector_math_test.dart
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Tests de ModelDownloader (descarga reanudable + checksum SHA-256).
 //
 // Son tests de Dart puro (sin Flutter), por lo que se ejecutan con:

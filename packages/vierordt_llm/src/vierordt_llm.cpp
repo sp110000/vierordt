@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // vierordt_llm.cpp — implementación de la interfaz estable sobre llama.cpp.
 //
 // ÚNICO fichero que toca la API C de llama.cpp. Al subir el submódulo

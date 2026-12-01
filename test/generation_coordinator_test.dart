@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Pruebas del GenerationCoordinator con un motor FALSO que modela el contrato
 // nativo de fllama: complete() lanza "Context is busy" si el contexto ya está
 // generando (FLlama.kt:243-244) y stop() aborta el bucle (LlamaContext

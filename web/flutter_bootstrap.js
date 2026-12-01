@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Arranque de Flutter SIN su service worker: lo sustituye `coi_sw.js`
 // (registrado en `index.html`), que además activa el multihilo de wllama en
 // hosts sin cabeceras COOP/COEP. No pueden convivir dos SW en el mismo ámbito.

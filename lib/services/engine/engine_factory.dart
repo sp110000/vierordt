@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/engine/engine_factory.dart
 //
 // Punto ÚNICO de selección del motor de inferencia por plataforma.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/screens/settings_screen.dart
 // Pantalla de ajustes refactorizada para usar ListenableBuilder
 
@@ -8,6 +11,9 @@ import '../app_state.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
 import '../services/gpu/gpu_settings.dart';
+import '../services/diagnostico/diagnostico_navegador.dart';
+import 'aviso_legal_screen.dart';
+import 'diagnostico_navegador_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -51,6 +57,10 @@ class SettingsScreen extends StatelessWidget {
 
             const _SectionHeader(label: 'INFORMACIÓN'),
             _buildInfoSection(),
+            const SizedBox(height: 20),
+
+            const _SectionHeader(label: 'LEGAL Y SOPORTE'),
+            const _LegalSection(),
           ],
         ),
       ),
@@ -229,6 +239,59 @@ class SettingsScreen extends StatelessWidget {
             style: TextStyle(
                 color: AppColors.textMuted, fontSize: 11, height: 1.5),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso legal, licencias de terceros y (solo web) diagnóstico del navegador.
+class _LegalSection extends StatelessWidget {
+  const _LegalSection();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fila(
+            IconData icono, String titulo, String sub, VoidCallback onTap) =>
+        ListTile(
+          leading: Icon(icono, color: AppColors.text),
+          title: Text(titulo,
+              style: const TextStyle(color: AppColors.text, fontSize: 14)),
+          subtitle: Text(sub,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          onTap: onTap,
+        );
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          fila(Icons.gavel_outlined, 'Aviso legal y licencia',
+              'Software propietario · © 2026 Santiago Polo Ballesteros', () {
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AvisoLegalScreen()));
+          }),
+          fila(Icons.description_outlined, 'Licencias de terceros',
+              'llama.cpp, wllama, pdf.js, tesseract.js, Flutter…', () {
+            showLicensePage(
+              context: context,
+              applicationName: 'Vierordt',
+              applicationVersion: 'v$kAppVersion',
+              applicationLegalese:
+                  '© 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
+            );
+          }),
+          if (diagnosticoDisponible)
+            fila(Icons.troubleshoot_outlined, 'Diagnóstico del navegador',
+                'Espacio, modelos guardados y últimos errores', () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const DiagnosticoNavegadorScreen()));
+            }),
         ],
       ),
     );

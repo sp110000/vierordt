@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Pruebas de la costura de aportación de modelos. Dart puro (`dart test`).
 //
 // Sustituye a `web_model_store_test.dart`, que ya no puede correr en la VM:

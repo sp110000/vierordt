@@ -7,6 +7,19 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Licencia propietaria y diagnóstico del navegador
+
+- **Licencia propietaria** («Todos los derechos reservados»): `LICENSE`, `NOTICE`
+  con los componentes de terceros y cabecera de copyright en el código propio.
+- **Ajustes → Legal y soporte**: «Aviso legal y licencia» y «Licencias de
+  terceros» (pub + llama.cpp, wllama, pdf.js, tesseract.js, e5, letras; textos en
+  `assets/licencias/`).
+- **Ajustes → Diagnóstico del navegador** (solo web): cuota y espacio libre,
+  almacenamiento persistente, ficheros reales de OPFS con su modelo de origen y
+  aviso si quedaron incompletos, prueba de escritura (256 MB / 2 GB) y últimos
+  errores de descarga y carga. Para investigar fallos de un navegador concreto
+  (Firefox Android) con una captura. Nada sale del dispositivo.
+
 ### GPU (Vulkan, experimental) y variantes de CPU en Linux
 
 - **Ajustes → «Usar GPU (experimental)»**, desactivado por defecto, en Windows,

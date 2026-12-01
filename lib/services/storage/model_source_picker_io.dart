@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/storage/model_source_picker_io.dart
 //
 // Variante NATIVA (escritorio/móvil) de [ModelSourcePicker].

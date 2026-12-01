@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/pdf/ocr_glue_web.dart
 //
 // Enlace `dart:js_interop` a `globalThis.vierordtOcr` (`web/ocr_glue.js`):

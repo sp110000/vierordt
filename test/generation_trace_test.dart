@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Pruebas de la traza de generación (Dart puro: `dart test`).
 //
 // Lo que se cubre no es el formato por gusto, es lo que hace útil la traza al

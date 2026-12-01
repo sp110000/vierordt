@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/pdf/pdf_rasterizer_web.dart
 //
 // Variante WEB del rasterizador: pdf.js (vendorizado en web/pdfjs/) pinta la

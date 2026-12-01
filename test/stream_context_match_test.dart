@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // Regresión de F9: el filtrado de eventos de `onTokenStream` por contexto.
 //
 // Contrato REAL de fllama 0.0.1 (verificado sobre su código fuente):

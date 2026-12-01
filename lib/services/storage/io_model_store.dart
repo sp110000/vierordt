@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
 // lib/services/storage/io_model_store.dart
 //
 // Implementación NATIVA de [ModelStore] (escritorio/móvil): ficheros en disco
