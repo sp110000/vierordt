@@ -42,7 +42,22 @@
 // los núcleos menos uno): la heurística de wllama (la mitad) dejaba el prefill
 // al doble de tiempo.
 
-import { Wllama } from './wllama/esm/index.js';
+import { CacheManager, Wllama } from './wllama/esm/index.js';
+
+// ── Almacén de modelos: SOLO OPFS ───────────────────────────────────────────
+// wllama 3.5.1 guarda los ficheros de Hugging Face (con sha256) en el almacén
+// «Cross-Origin Storage» del navegador cuando existe (Chrome Android reciente),
+// pero al listarlos solo mira OPFS: la descarga terminaba y la carga fallaba
+// siempre con «Model file not found» (visto en un móvil real; Chromium de
+// escritorio no tiene esa API y no lo reproduce). Se desactiva esa vía: todo
+// se guarda y se busca en OPFS. Una sola instancia para todo el puente.
+function crearAlmacen() {
+  const cm = new CacheManager();
+  if (cm.sb && cm.sb.cos) cm.sb.cos = { isSupported: () => false };
+  return cm;
+}
+const ALMACEN = crearAlmacen();
+const OPCIONES_WLLAMA = { allowOffline: true, cacheManager: ALMACEN };
 
 /// Ruta del único `.wasm` vendorizado. La clave `default` es obligatoria en 3.x.
 const CONFIG_PATHS = {
@@ -171,7 +186,7 @@ function installDropTarget(extensions, onDrop) {
 /// modelo cargado. Construir `Wllama` no inicializa el WASM (eso ocurre en
 /// `loadModel`), así que es barato.
 function managers() {
-  const w = wllama ?? new Wllama(CONFIG_PATHS, { allowOffline: true });
+  const w = wllama ?? new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA);
   return { cache: w.cacheManager, models: w.modelManager };
 }
 
@@ -361,7 +376,7 @@ async function loadNow(locator, nCtx) {
     await assertRemoteGguf(new URL(locator, document.baseURI).href);
   }
   await disposeWllama();
-  wllama = new Wllama(CONFIG_PATHS, { allowOffline: true });
+  wllama = new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA);
 
   // Hilos: wllama usa por defecto la MITAD de los núcleos. Medido en Chromium
   // (Qwen 0.5B, prompt de ~700 tokens): 1 hilo 240 s, 2 hilos 120 s, 3 hilos
@@ -396,7 +411,7 @@ async function loadNow(locator, nCtx) {
     await disposeWllama();
     wllama = await descargarYCargar(
       new URL(locator, document.baseURI).href,
-      () => new Wllama(CONFIG_PATHS, { allowOffline: true }),
+      () => new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA),
       params
     );
   }
@@ -503,7 +518,7 @@ function embedLoad(url, onProgress) {
   if (embedLoading) return embedLoading;
   embedLoading = (async () => {
     const abs = new URL(url, document.baseURI).href;
-    const w = await descargarYCargar(abs, () => new Wllama(CONFIG_PATHS, { allowOffline: true }), {
+    const w = await descargarYCargar(abs, () => new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA), {
       n_ctx: 512,
       n_batch: 512,
       n_ubatch: 512,
