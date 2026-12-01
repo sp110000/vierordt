@@ -236,8 +236,10 @@ class _DiagnosticoNavegadorScreenState
   Widget _fichero(Map f) {
     final nombre = '${f['origen'] ?? '${f['ruta']}'.split('/').last}';
     final esperado = f['esperado'];
-    final incompleto =
-        esperado is num && esperado > 0 && f['bytes'] != esperado;
+    final incompleto = esperado is num &&
+        esperado > 0 &&
+        (f['bytes'] is num) &&
+        (f['bytes'] as num) < esperado;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

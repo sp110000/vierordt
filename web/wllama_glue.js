@@ -284,12 +284,6 @@ function enCola(fn) {
   return r;
 }
 
-function esErrorDeRed(e) {
-  return /input stream|Failed to fetch|NetworkError|network|Load failed|ERR_/i.test(
-    String(e?.message ?? e)
-  );
-}
-
 async function prepararAlmacen(url) {
   try {
     await navigator.storage?.persist?.();
@@ -316,33 +310,114 @@ async function prepararAlmacen(url) {
   }
 }
 
-/// Descarga y carga con reintentos. [crear] devuelve una instancia NUEVA de
-/// wllama en cada intento (tras un fallo, la anterior puede quedar a medias).
+// Descarga REANUDABLE a OPFS, hecha aquí y no por wllama. Visto en Firefox
+// Android (diagnóstico del navegador): la descarga de wllama se cortó hacia
+// los 480 MB de 1,1 GB sin avisar, sin escribir los metadatos, y la carga
+// fallaba con «Model file not found». El espacio sobraba (119 GB) y la prueba
+// de escritura de 2 GB pasó: era la conexión. Aquí cada corte se reanuda con
+// `Range` desde el último byte escrito, y lo que ya estaba a medias en OPFS se
+// aprovecha.
+
+async function descargarAOpfs(url, onProgress) {
+  const clave = await ALMACEN.getNameFromURL(url);
+  const raiz = await navigator.storage.getDirectory();
+  const dir = await raiz.getDirectoryHandle('cache', { create: true });
+  const h = await dir.getFileHandle(clave, { create: true });
+
+  let escritos = (await h.getFile()).size;
+  let total = null;
+  let fallosSeguidos = 0;
+  for (;;) {
+    const antes = escritos;
+    let w = null;
+    try {
+      const r = await fetch(url, {
+        headers: escritos > 0 ? { Range: `bytes=${escritos}-` } : {},
+      });
+      if (r.status === 416 && escritos > 0) {
+        // Ya estaba entero.
+        total = escritos;
+        break;
+      }
+      if (!r.ok) throw new Error(`HTTP ${r.status} al descargar ${url}`);
+      const cr = r.headers.get('content-range'); // bytes a-b/TOTAL
+      if (r.status === 206 && cr) {
+        total = Number(cr.split('/')[1]) || total;
+      } else {
+        // Sin soporte de rangos: se empieza de cero.
+        escritos = 0;
+        const cl = Number(r.headers.get('content-length') || 0);
+        // Con compresión, content-length no es el tamaño real: no se usa.
+        total = r.headers.get('content-encoding') ? null : cl || null;
+      }
+      w = await h.createWritable({ keepExistingData: escritos > 0 });
+      if (escritos > 0) await w.seek(escritos);
+      else await w.truncate(0);
+      const lector = r.body.getReader();
+      for (;;) {
+        const { done, value } = await lector.read();
+        if (done) break;
+        await w.write(value);
+        escritos += value.byteLength;
+        if (onProgress) onProgress({ loaded: escritos, total: total || escritos });
+      }
+      await w.close();
+      w = null;
+      if (total == null || escritos >= total) break;
+      throw new Error(`descarga cortada en ${escritos} de ${total} bytes`);
+    } catch (e) {
+      if (w) {
+        // Cerrar CONFIRMA lo escrito: el siguiente intento sigue desde ahí.
+        try {
+          await w.close();
+          escritos = (await h.getFile()).size;
+        } catch (_) {}
+      }
+      if (String(e?.message ?? '').startsWith('HTTP 4')) throw e;
+      fallosSeguidos = escritos > antes ? 1 : fallosSeguidos + 1;
+      anotarError(`descarga ${url} (en ${escritos} bytes)`, e);
+      if (fallosSeguidos > 5) throw e;
+      await new Promise((ok) => setTimeout(ok, 1500 * fallosSeguidos));
+    }
+  }
+  if (total != null && escritos !== total) {
+    throw new Error(`descarga incompleta: ${escritos} de ${total} bytes`);
+  }
+  // Metadatos con el tamaño REAL: `Model.validate()` exige que coincidan.
+  await ALMACEN.writeMetadata(clave, {
+    originalURL: url,
+    originalSize: escritos,
+    etag: `vierordt-${escritos}`,
+  });
+}
+
+/// Descarga (si hace falta) y carga. [crear] devuelve una instancia NUEVA de
+/// wllama.
 async function descargarYCargar(url, crear, params) {
   return enCola(async () => {
-    await prepararAlmacen(url);
-    for (let intento = 1; ; intento++) {
-      const w = await crear();
-      try {
-        await w.loadModelFromUrl(url, params);
-        return w;
-      } catch (e) {
-        try {
-          await w.exit();
-        } catch (_) {}
-        anotarError(`descarga ${url} (intento ${intento})`, e);
-        const msg = String(e?.message ?? e);
-        const noGuardado = /Model file not found/.test(msg);
-        if (noGuardado && intento >= 2) {
-          throw new Error(
-            'El navegador no guardó el modelo descargado (¿falta espacio o es ' +
-              'una ventana privada?). Libera espacio y vuelve a intentarlo.'
-          );
-        }
-        if (!(esErrorDeRed(e) || noGuardado) || intento >= 3) throw e;
-        await new Promise((r) => setTimeout(r, 2000 * intento));
-      }
+    const { progressCallback, ...resto } = params;
+    let w = await crear();
+    let modelo = (await w.modelManager.getModels()).find((m) => m.url === url);
+    if (!modelo) {
+      await prepararAlmacen(url);
+      await descargarAOpfs(url, progressCallback);
+      modelo = (await w.modelManager.getModels()).find((m) => m.url === url);
     }
+    if (!modelo) {
+      throw new Error(
+        'El navegador no guardó el modelo descargado. Abre Ajustes → ' +
+          'Diagnóstico del navegador y envía una captura.'
+      );
+    }
+    try {
+      await w.loadModel(modelo, resto);
+    } catch (e) {
+      try {
+        await w.exit();
+      } catch (_) {}
+      throw e;
+    }
+    return w;
   });
 }
 

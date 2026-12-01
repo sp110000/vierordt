@@ -41,7 +41,6 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
 
-            const _SectionHeader(label: 'MODELO NATIVO (GGUF — LLAMA.CPP)'),
             _buildNativeSection(context),
             const SizedBox(height: 20),
 
@@ -50,14 +49,6 @@ class SettingsScreen extends StatelessWidget {
               const _GpuSection(),
               const SizedBox(height: 20),
             ],
-
-            const _SectionHeader(label: 'ARQUITECTURA'),
-            _buildArchSection(),
-            const SizedBox(height: 20),
-
-            const _SectionHeader(label: 'INFORMACIÓN'),
-            _buildInfoSection(),
-            const SizedBox(height: 20),
 
             const _SectionHeader(label: 'LEGAL Y SOPORTE'),
             const _LegalSection(),
@@ -156,88 +147,6 @@ class SettingsScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildArchSection() {
-    final items = [
-      ('llama.cpp', 'Motor GGUF en el dispositivo (wllama en web)'),
-      ('SQLite + FTS5', 'Documentos y búsqueda por palabras (BM25)'),
-      ('multilingual-e5-small', 'Búsqueda por significado (opcional)'),
-      ('RRF', 'Fusión de ambas búsquedas'),
-      ('RAG', 'Recuperación + generación'),
-    ];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: items
-            .map((item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                            color: AppColors.teal, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(item.$1,
-                          style: const TextStyle(
-                              color: AppColors.text,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500)),
-                      const Spacer(),
-                      Text(item.$2,
-                          style: const TextStyle(
-                              color: AppColors.textMuted, fontSize: 11)),
-                    ],
-                  ),
-                ))
-            .toList(),
-      ),
-    );
-  }
-
-  Widget _buildInfoSection() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Vierordt v$kAppVersion',
-            style:
-                TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
-          ),
-          SizedBox(height: 6),
-          Text(
-            'Motor de inferencia: llama.cpp con modelos GGUF\n'
-            '  · Android, Windows, Linux: llama.cpp (nativo)\n'
-            '  · navegador: wllama (WebAssembly)\n'
-            'Documentos: extracción de texto + fragmentación + recuperación\n'
-            'híbrida (BM25 sobre SQLite FTS5 + embeddings e5 si están activados)\n'
-            'Datos: 100% locales, sin telemetría, sin conexión a internet',
-            style: TextStyle(
-                color: AppColors.textMuted, fontSize: 12, height: 1.6),
-          ),
-          SizedBox(height: 10),
-          Text(
-            'Toda la inferencia ocurre en tu dispositivo: ni los modelos ni tus '
-            'documentos ni tus conversaciones salen de él.',
-            style: TextStyle(
-                color: AppColors.textMuted, fontSize: 11, height: 1.5),
           ),
         ],
       ),
