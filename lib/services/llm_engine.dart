@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:logging/logging.dart';
 import '../models/knowledge_chunk.dart';
 import '../models/source_citation.dart';
+import 'memoria/memoria.dart';
 import 'tools/herramientas.dart';
 import 'generation_trace.dart';
 import 'model_manager.dart';
@@ -98,7 +99,8 @@ class LLMEngine {
           historyBudgetChars:
               PromptBuilder.budgetForContext(manager.contextSize));
       final prompt = builder.build(
-        systemPrompt: systemPrompt,
+        // Instrucciones + lo que el usuario pidió recordar (memoria local).
+        systemPrompt: systemPrompt + Memoria.instance.bloque(),
         history: [
           for (final m in history)
             ChatTurn(m['role'] ?? 'user', m['content'] ?? ''),

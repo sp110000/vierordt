@@ -19,6 +19,7 @@ import 'services/conversation_exporter.dart';
 import 'services/conversation_exporter_factory.dart';
 import 'services/import/document_importer.dart';
 import 'services/server/local_api_server.dart';
+import 'services/memoria/memoria.dart';
 import 'services/import/document_importer_factory.dart';
 import 'services/favorites_store.dart';
 import 'services/diagnostics.dart';
@@ -130,6 +131,9 @@ class AppState extends ChangeNotifier {
     if (!AppState.testMode) await GpuSettings.instance.init();
     // Servidor local compatible con OpenAI (escritorio; apagado por defecto).
     if (!AppState.testMode) await LocalApiServer.instance.init();
+
+    // Memoria a largo plazo (local).
+    await Memoria.instance.cargar();
 
     // RAG: carga el modelo de embeddings si ya está descargado.
     await RagService.instance.init();
@@ -490,6 +494,10 @@ class AppState extends ChangeNotifier {
       }
 
       _log.info('[PIPE] sendMessage query="$text"');
+
+      // «Recuerda que …»: se guarda en la memoria local antes de responder.
+      final recuerdo = Memoria.extraer(text);
+      if (recuerdo != null) await Memoria.instance.agregar(recuerdo);
 
       // Recuperación sobre TODOS los documentos del usuario. Antes se filtraba
       // por categoría clínica (`IntentClassifier`), lo que descartaba fragmentos

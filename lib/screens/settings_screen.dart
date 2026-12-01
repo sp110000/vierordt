@@ -15,6 +15,7 @@ import '../services/gpu/gpu_settings.dart';
 import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
+import 'memoria_screen.dart';
 import 'diagnostico_navegador_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -58,7 +59,7 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 20),
             ],
 
-            const _SectionHeader(label: 'LEGAL Y SOPORTE'),
+            const _SectionHeader(label: 'MEMORIA, LEGAL Y SOPORTE'),
             const _LegalSection(),
           ],
         ),
@@ -291,6 +292,11 @@ class _LegalSection extends StatelessWidget {
       ),
       child: Column(
         children: [
+          fila(Icons.psychology_outlined, 'Memoria',
+              'Lo que Vierordt recuerda en todas las conversaciones', () {
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const MemoriaScreen()));
+          }),
           fila(Icons.gavel_outlined, 'Aviso legal y licencia',
               'Software propietario · © 2026 Santiago Polo Ballesteros', () {
             Navigator.push(context,
