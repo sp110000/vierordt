@@ -18,6 +18,7 @@ import 'services/gpu/gpu_settings.dart';
 import 'services/conversation_exporter.dart';
 import 'services/conversation_exporter_factory.dart';
 import 'services/import/document_importer.dart';
+import 'services/server/local_api_server.dart';
 import 'services/import/document_importer_factory.dart';
 import 'services/favorites_store.dart';
 import 'services/diagnostics.dart';
@@ -127,6 +128,8 @@ class AppState extends ChangeNotifier {
     // GPU: se decide ANTES de que nada cargue el motor nativo (el embedder
     // también lo inicializa).
     if (!AppState.testMode) await GpuSettings.instance.init();
+    // Servidor local compatible con OpenAI (escritorio; apagado por defecto).
+    if (!AppState.testMode) await LocalApiServer.instance.init();
 
     // RAG: carga el modelo de embeddings si ya está descargado.
     await RagService.instance.init();

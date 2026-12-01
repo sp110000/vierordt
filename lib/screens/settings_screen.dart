@@ -5,12 +5,14 @@
 // Pantalla de ajustes refactorizada para usar ListenableBuilder
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
 import '../services/gpu/gpu_settings.dart';
+import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
 import 'diagnostico_navegador_screen.dart';
@@ -47,6 +49,12 @@ class SettingsScreen extends StatelessWidget {
             if (GpuSettings.instance.supported) ...[
               const _SectionHeader(label: 'ACELERACIÓN POR GPU'),
               const _GpuSection(),
+              const SizedBox(height: 20),
+            ],
+
+            if (LocalApiServer.instance.supported) ...[
+              const _SectionHeader(label: 'SERVIDOR LOCAL (PROGRAMACIÓN)'),
+              const _ApiSection(),
               const SizedBox(height: 20),
             ],
 
@@ -148,6 +156,111 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Servidor local compatible con OpenAI: para usar el modelo de Vierordt
+/// desde VS Code (Continue, Cline…) u otras herramientas del propio equipo.
+class _ApiSection extends StatefulWidget {
+  const _ApiSection();
+
+  @override
+  State<_ApiSection> createState() => _ApiSectionState();
+}
+
+class _ApiSectionState extends State<_ApiSection> {
+  final _api = LocalApiServer.instance;
+  bool _ocupado = false;
+
+  Future<void> _cambiar(bool v) async {
+    setState(() => _ocupado = true);
+    await _api.setEnabled(v);
+    if (mounted) setState(() => _ocupado = false);
+  }
+
+  void _copiar(String texto, String que) {
+    Clipboard.setData(ClipboardData(text: texto));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$que copiado')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fila(String etiqueta, String valor) => Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 90,
+                child: Text(etiqueta,
+                    style: const TextStyle(
+                        color: AppColors.textMuted, fontSize: 12)),
+              ),
+              Expanded(
+                child: SelectableText(valor,
+                    style: const TextStyle(
+                        fontFamily: 'JetBrainsMono', fontSize: 12)),
+              ),
+              IconButton(
+                tooltip: 'Copiar',
+                iconSize: 16,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.copy_rounded),
+                onPressed: () => _copiar(valor, etiqueta),
+              ),
+            ],
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            value: _api.running,
+            onChanged: _ocupado ? null : _cambiar,
+            title: const Text('API compatible con OpenAI',
+                style: TextStyle(fontSize: 14)),
+            subtitle: const Text(
+              'Usa el modelo cargado desde VS Code (Continue, Cline…) u otras '
+              'herramientas de ESTE equipo. Solo escucha en 127.0.0.1 y pide '
+              'el token.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+          if (_api.ultimoError != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Text(_api.ultimoError!,
+                  style:
+                      const TextStyle(color: AppColors.danger, fontSize: 12)),
+            ),
+          if (_api.running)
+            Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  fila('URL base', _api.baseUrl),
+                  fila('Token', _api.token),
+                  fila('Modelo', 'vierordt'),
+                  TextButton(
+                    onPressed: () async {
+                      await _api.regenerarToken();
+                      if (mounted) setState(() {});
+                    },
+                    child: const Text('Cambiar token'),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
