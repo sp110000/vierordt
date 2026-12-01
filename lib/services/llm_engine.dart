@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'package:logging/logging.dart';
 import '../models/knowledge_chunk.dart';
+import 'tools/herramientas.dart';
 import 'generation_trace.dart';
 import 'model_manager.dart';
 import 'prompt_builder.dart';
@@ -160,9 +161,18 @@ class LLMEngine {
   /// crece sin control con documentos densos (p. ej. Harrison) en gama baja.
   static String _buildFullMessage(
       String userMessage, List<KnowledgeChunk> ragContext) {
-    if (ragContext.isEmpty) return userMessage;
+    // Herramientas deterministas (cálculos, unidades, fecha): resultados
+    // exactos que el modelo solo tiene que usar.
+    final herramientas =
+        Herramientas.bloque(Herramientas.ejecutar(userMessage));
+    if (ragContext.isEmpty) {
+      return herramientas.isEmpty
+          ? userMessage
+          : '$herramientas\nPregunta: $userMessage';
+    }
 
     final buffer = StringBuffer();
+    if (herramientas.isNotEmpty) buffer.writeln(herramientas);
     buffer.writeln('CONTEXTO DE TUS DOCUMENTOS:');
     var usedChars = 0;
     var includedChunks = 0;
