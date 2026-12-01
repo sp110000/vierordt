@@ -29,6 +29,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift/wasm.dart';
 
+import '../../diagnostico/diagnostico_navegador.dart';
+
 /// Abre la base de datos con el backend WASM de drift.
 QueryExecutor openConnection() {
   return LazyDatabase(() async {
@@ -36,6 +38,13 @@ QueryExecutor openConnection() {
       databaseName: 'vierordt_v2',
       sqlite3Uri: Uri.parse('sqlite3.wasm'),
       driftWorkerUri: Uri.parse('drift_worker.js'),
+    );
+    // Qué almacenamiento eligió drift (OPFS, IndexedDB, memoria…) y qué le
+    // faltó: visible en «Diagnóstico del navegador».
+    anotarEnNavegador(
+      'base de datos (informativo)',
+      'implementación: ${result.chosenImplementation.name}; '
+          'faltan: ${result.missingFeatures.map((f) => f.name).join(', ')}',
     );
     return result.resolvedExecutor;
   });

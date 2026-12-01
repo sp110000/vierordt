@@ -27,3 +27,10 @@ Future<Map<String, dynamic>?> probarEscritura(int mb) async {
 }
 
 void borrarErroresAnotados() => vierordtGlue?.borrarErrores();
+
+/// Anota [mensaje] en «Últimos errores» del diagnóstico.
+void anotarEnNavegador(String contexto, String mensaje) {
+  try {
+    vierordtGlue?.anotar(contexto, mensaje);
+  } catch (_) {}
+}

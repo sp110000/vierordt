@@ -775,6 +775,7 @@ globalThis.vierordt = {
   diagnostico,
   probarEscritura,
   borrarErrores,
+  anotar: (contexto, mensaje) => anotarError(contexto, mensaje),
   // embeddings
   embedCached,
   embedLoad,

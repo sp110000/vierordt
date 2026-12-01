@@ -12,3 +12,5 @@ Future<Map<String, dynamic>?> leerDiagnostico() async => null;
 Future<Map<String, dynamic>?> probarEscritura(int mb) async => null;
 
 void borrarErroresAnotados() {}
+
+void anotarEnNavegador(String contexto, String mensaje) {}

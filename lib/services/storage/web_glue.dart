@@ -110,6 +110,9 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
 
   /// Borra los errores anotados.
   external void borrarErrores();
+
+  /// Anota un error de la app en la misma lista.
+  external void anotar(String contexto, String mensaje);
 }
 
 /// Devuelve el puente o lanza un error explicando qué falta.

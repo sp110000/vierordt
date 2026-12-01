@@ -17,6 +17,7 @@ import 'app_version.dart';
 import 'widgets/vierordt_logo.dart';
 import 'legal/licencias_terceros.dart';
 import 'services/database_service.dart';
+import 'services/diagnostico/diagnostico_navegador.dart';
 import 'services/diagnostics.dart';
 import 'services/generation_trace.dart';
 import 'services/model_manager.dart';
@@ -145,6 +146,11 @@ void _setupLogging() {
     final err = record.error != null ? ' | ${record.error}' : '';
     debugPrint('[${record.level.name}] ${record.loggerName}: '
         '${record.message}$err');
+    // En web, los errores graves también van a «Diagnóstico del navegador»
+    // (para investigar fallos de un navegador concreto con una captura).
+    if (record.level >= Level.SEVERE) {
+      anotarEnNavegador(record.loggerName, '${record.message}$err');
+    }
   });
 
   // Conecta la traza estructurada de generación con el sistema de logs.
