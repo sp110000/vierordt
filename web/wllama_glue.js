@@ -619,8 +619,12 @@ function embedLoad(url, onProgress) {
   return embedLoading;
 }
 
+// e5 tiene un contexto de 512 tokens: un texto más largo (una pregunta
+// pegada entera) puede devolver un embedding vacío. ~1400 caracteres caben.
+const EMBED_MAX_CHARS = 1400;
+
 async function embedRaw(w, text) {
-  const r = await w.createEmbedding({ input: text });
+  const r = await w.createEmbedding({ input: String(text).slice(0, EMBED_MAX_CHARS) });
   const v = r?.data?.[0]?.embedding ?? r?.embedding ?? r;
   if (!v || !v.length) throw new Error('wllama: embedding vacío');
   let n = 0;

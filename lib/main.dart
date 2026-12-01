@@ -149,7 +149,15 @@ void _setupLogging() {
     // En web, los errores graves también van a «Diagnóstico del navegador»
     // (para investigar fallos de un navegador concreto con una captura).
     if (record.level >= Level.SEVERE) {
-      anotarEnNavegador(record.loggerName, '${record.message}$err');
+      final pila = record.stackTrace
+              ?.toString()
+              .split('\n')
+              .where((l) => l.trim().isNotEmpty)
+              .take(4)
+              .join(' ← ') ??
+          '';
+      anotarEnNavegador(record.loggerName,
+          '${record.message}$err${pila.isEmpty ? '' : ' | en: $pila'}');
     }
   });
 

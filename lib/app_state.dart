@@ -591,6 +591,29 @@ class AppState extends ChangeNotifier {
     } catch (e, stackTrace) {
       _log.severe('Error general en sendMessage', e, stackTrace);
       trace.end('sendMessage.error', data: {'error': e.runtimeType});
+      // Que el fallo se vea en el chat: antes el mensaje se quedaba sin
+      // respuesta y sin ningún aviso.
+      final convId = activeConversationId;
+      if (convId != null) {
+        final idx = _activeAiMsgId == null
+            ? -1
+            : activeMessages.indexWhere((m) => m.id == _activeAiMsgId);
+        final aviso = '⚠️ No se pudo generar la respuesta: $e';
+        if (idx != -1) {
+          activeMessages[idx] =
+              activeMessages[idx].copyWith(content: aviso, isStreaming: false);
+        } else {
+          activeMessages.add(ChatMessage(
+            id: const Uuid().v4(),
+            conversationId: convId,
+            role: MessageRole.assistant,
+            content: aviso,
+            timestamp: DateTime.now(),
+          ));
+        }
+      }
+      _activeAiMsgId = null;
+      _activeConversation = null;
       _cleanupGenerationState();
     }
   }

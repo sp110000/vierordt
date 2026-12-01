@@ -108,8 +108,17 @@ class RagService {
     }
 
     // Búsqueda Híbrida: Combinamos semántica y palabras clave
-    final semanticResults =
-        await _retrieveOnnx(query, topK: topK * 2, category: category);
+    // Si el embedding de la pregunta falla (visto en Firefox Android:
+    // «wllama: embedding vacío»), la respuesta sigue solo con BM25 en vez de
+    // abortar el envío del mensaje.
+    var semanticResults = <KnowledgeChunk>[];
+    try {
+      semanticResults =
+          await _retrieveOnnx(query, topK: topK * 2, category: category);
+    } catch (e, st) {
+      _log.warning(
+          '[PIPE] búsqueda semántica fallida; se sigue solo con BM25', e, st);
+    }
     final keywordResults = await DatabaseService.instance
         .searchRelevantChunks(query, topK: topK * 2, category: category);
     _log.info('[PIPE] retrieve hibrido: semantico=${semanticResults.length} '
