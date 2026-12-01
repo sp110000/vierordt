@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
+import '../widgets/marca_autor.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
@@ -61,6 +62,8 @@ class SettingsScreen extends StatelessWidget {
 
             const _SectionHeader(label: 'MEMORIA, LEGAL Y SOPORTE'),
             const _LegalSection(),
+            const SizedBox(height: 16),
+            const MarcaAutor(color: AppColors.muted),
           ],
         ),
       ),

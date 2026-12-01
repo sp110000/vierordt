@@ -7,7 +7,10 @@
 // speechSynthesis SOLO con voces `localService` (las de red mandarían el
 // texto a un servidor).
 
+import 'dart:async';
 import 'dart:js_interop';
+
+import 'package:flutter/foundation.dart';
 
 @JS('vierordt.vozDisponible')
 external bool _vozDisponible();
@@ -17,6 +20,14 @@ external void _leer(String texto);
 
 @JS('vierordt.detenerVoz')
 external void _detener();
+
+@JS('vierordt.hablando')
+external bool _hablando();
+
+/// Texto que se está leyendo ahora (o `null`): el botón de la burbuja que lo
+/// lee se convierte en «Detener».
+final ValueNotifier<String?> textoLeyendo = ValueNotifier<String?>(null);
+Timer? _vigia;
 
 bool get vozDisponible {
   try {
@@ -29,10 +40,32 @@ bool get vozDisponible {
 void leerEnVozAlta(String texto) {
   try {
     _leer(texto);
-  } catch (_) {}
+  } catch (_) {
+    return;
+  }
+  textoLeyendo.value = texto;
+  // speechSynthesis no avisa a Dart al terminar: se comprueba cada medio
+  // segundo (con margen inicial: `speaking` tarda en ponerse a true).
+  _vigia?.cancel();
+  var ticks = 0;
+  _vigia = Timer.periodic(const Duration(milliseconds: 500), (t) {
+    ticks++;
+    bool sigue;
+    try {
+      sigue = _hablando();
+    } catch (_) {
+      sigue = false;
+    }
+    if (!sigue && ticks > 2) {
+      t.cancel();
+      if (textoLeyendo.value == texto) textoLeyendo.value = null;
+    }
+  });
 }
 
 void detenerVoz() {
+  _vigia?.cancel();
+  textoLeyendo.value = null;
   try {
     _detener();
   } catch (_) {}

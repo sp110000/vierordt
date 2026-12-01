@@ -12,6 +12,7 @@ import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 
 import 'app_colors.dart';
+import 'widgets/marca_autor.dart';
 import 'app_state.dart';
 import 'app_version.dart';
 import 'widgets/vierordt_logo.dart';
@@ -479,6 +480,7 @@ class _SideMenu extends StatelessWidget {
                 ),
               ),
             ),
+          const MarcaAutor(color: AppColors.onBlackText, fontSize: 12),
           const Spacer(),
           const Divider(color: AppColors.sidebarActive, height: 24),
           const Padding(

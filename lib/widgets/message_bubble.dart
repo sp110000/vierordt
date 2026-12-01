@@ -121,13 +121,26 @@ class MessageBubble extends StatelessWidget {
                         !message.isStreaming &&
                         message.content.isNotEmpty)
                       if (vozDisponible)
-                        IconButton(
-                          tooltip: 'Leer en voz alta (voz del dispositivo)',
-                          visualDensity: VisualDensity.compact,
-                          iconSize: 15,
-                          color: AppColors.textMuted,
-                          icon: const Icon(Icons.volume_up_outlined),
-                          onPressed: () => leerEnVozAlta(message.content),
+                        ValueListenableBuilder<String?>(
+                          valueListenable: textoLeyendo,
+                          builder: (context, leyendo, _) {
+                            final esta = leyendo == message.content;
+                            return IconButton(
+                              tooltip: esta
+                                  ? 'Detener la lectura'
+                                  : 'Leer en voz alta (voz del dispositivo)',
+                              visualDensity: VisualDensity.compact,
+                              iconSize: 15,
+                              color:
+                                  esta ? AppColors.orange : AppColors.textMuted,
+                              icon: Icon(esta
+                                  ? Icons.stop_circle_outlined
+                                  : Icons.volume_up_outlined),
+                              onPressed: () => esta
+                                  ? detenerVoz()
+                                  : leerEnVozAlta(message.content),
+                            );
+                          },
                         ),
                     if (!isUser &&
                         !message.isStreaming &&

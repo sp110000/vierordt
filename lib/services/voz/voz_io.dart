@@ -4,6 +4,9 @@
 // Nativo: aún sin lectura en voz alta (requiere un plugin de TTS por
 // plataforma que no se ha probado en Windows).
 
+import 'package:flutter/foundation.dart';
+
+final ValueNotifier<String?> textoLeyendo = ValueNotifier<String?>(null);
 bool get vozDisponible => false;
 void leerEnVozAlta(String texto) {}
 void detenerVoz() {}

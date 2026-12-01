@@ -844,11 +844,20 @@ function detenerVoz() {
   } catch (_) {}
 }
 
+function hablando() {
+  try {
+    return speechSynthesis.speaking || speechSynthesis.pending;
+  } catch (_) {
+    return false;
+  }
+}
+
 globalThis.vierordt = {
   // voz
   vozDisponible,
   leer,
   detenerVoz,
+  hablando,
   // diagnóstico
   diagnostico,
   probarEscritura,
