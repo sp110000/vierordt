@@ -247,6 +247,86 @@ async function disposeWllama() {
   wllama = null;
 }
 
+// ─────────────────────────── Descargas robustas ─────────────────────────────
+//
+// Probado en un móvil (Chrome Android): la descarga del modelo de embeddings
+// falló con «TypeError: Error in input stream» (la red o el navegador
+// cortaron el flujo) y la del modelo de chat terminó con «Model file not
+// found» (wllama no encontró en OPFS lo que acababa de bajar) mientras la otra
+// descarga corría a la vez. Por eso:
+//   · las descargas van de UNA en UNA (cola);
+//   · un corte de red se reintenta hasta 3 veces;
+//   · se pide almacenamiento persistente y se comprueba el espacio libre.
+
+let colaDescargas = Promise.resolve();
+
+function enCola(fn) {
+  const r = colaDescargas.then(fn, fn);
+  colaDescargas = r.catch(() => {});
+  return r;
+}
+
+function esErrorDeRed(e) {
+  return /input stream|Failed to fetch|NetworkError|network|Load failed|ERR_/i.test(
+    String(e?.message ?? e)
+  );
+}
+
+async function prepararAlmacen(url) {
+  try {
+    await navigator.storage?.persist?.();
+  } catch (_) {}
+  try {
+    const est = await navigator.storage?.estimate?.();
+    if (!est || !est.quota) return;
+    const r = await fetch(url, { method: 'HEAD' });
+    const tam = Number(
+      r.headers.get('x-linked-size') || r.headers.get('content-length') || 0
+    );
+    const libre = est.quota - (est.usage || 0);
+    if (tam > 0 && libre < tam * 1.05) {
+      const mb = (n) => Math.round(n / 1048576);
+      throw new Error(
+        `No hay espacio para el modelo: necesita ${mb(tam)} MB y el ` +
+          `navegador deja ${mb(libre)} MB. Libera espacio en el teléfono o ` +
+          `elige un modelo más pequeño.`
+      );
+    }
+  } catch (e) {
+    if (String(e?.message ?? '').startsWith('No hay espacio')) throw e;
+    // Sin HEAD o sin estimación: se intenta igual.
+  }
+}
+
+/// Descarga y carga con reintentos. [crear] devuelve una instancia NUEVA de
+/// wllama en cada intento (tras un fallo, la anterior puede quedar a medias).
+async function descargarYCargar(url, crear, params) {
+  return enCola(async () => {
+    await prepararAlmacen(url);
+    for (let intento = 1; ; intento++) {
+      const w = await crear();
+      try {
+        await w.loadModelFromUrl(url, params);
+        return w;
+      } catch (e) {
+        try {
+          await w.exit();
+        } catch (_) {}
+        const msg = String(e?.message ?? e);
+        const noGuardado = /Model file not found/.test(msg);
+        if (noGuardado && intento >= 2) {
+          throw new Error(
+            'El navegador no guardó el modelo descargado (¿falta espacio o es ' +
+              'una ventana privada?). Libera espacio y vuelve a intentarlo.'
+          );
+        }
+        if (!(esErrorDeRed(e) || noGuardado) || intento >= 3) throw e;
+        await new Promise((r) => setTimeout(r, 2000 * intento));
+      }
+    }
+  });
+}
+
 /// Carga el modelo de [locator]: una URL `local://` ya importada a OPFS, o una
 /// URL http servida junto a la app. Devuelve `true` si quedó cargado.
 // Las cargas van EN COLA: cada una descarta el modelo anterior, así que dos a la
@@ -311,8 +391,14 @@ async function loadNow(locator, nCtx) {
 
     await wllama.loadModel(model, params);
   } else {
-    // URL remota o servida junto a la app: wllama descarga y cachea en OPFS.
-    await wllama.loadModelFromUrl(locator, params);
+    // URL remota o servida junto a la app: wllama descarga y cachea en OPFS
+    // (en cola, con reintentos: ver «Descargas robustas»).
+    await disposeWllama();
+    wllama = await descargarYCargar(
+      new URL(locator, document.baseURI).href,
+      () => new Wllama(CONFIG_PATHS, { allowOffline: true }),
+      params
+    );
   }
 
   return typeof wllama.isModelLoaded === 'function'
@@ -417,8 +503,7 @@ function embedLoad(url, onProgress) {
   if (embedLoading) return embedLoading;
   embedLoading = (async () => {
     const abs = new URL(url, document.baseURI).href;
-    const w = new Wllama(CONFIG_PATHS, { allowOffline: true });
-    await w.loadModelFromUrl(abs, {
+    const w = await descargarYCargar(abs, () => new Wllama(CONFIG_PATHS, { allowOffline: true }), {
       n_ctx: 512,
       n_batch: 512,
       n_ubatch: 512,

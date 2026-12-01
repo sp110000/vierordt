@@ -1,37 +1,22 @@
 // lib/services/pdf/pdf_text_reader.dart
 //
-// Responsabilidad ÚNICA: **lectura/extracción del texto embebido** de un PDF.
-// Usa `syncfusion_flutter_pdf`, que es **Dart puro** (sin `dart:io`) y compila a
-// web, así que la lectura es **agnóstica de plataforma**: una sola
-// implementación sirve para nativo y web (a diferencia de OCR y rasterización,
-// que sí son solo-nativas).
+// Responsabilidad ÚNICA: **extracción del texto embebido** de un PDF, página a
+// página, SIN bloquear la interfaz:
+//   - nativo: syncfusion (Dart puro) en un isolate aparte;
+//   - web: pdf.js (ya vendorizado), que trabaja en su propio worker.
+// Con syncfusion en el hilo de la UI, un PDF grande dejaba la app congelada
+// (en el móvil, la PWA no respondía a nada).
 
 import 'dart:typed_data';
 
-import 'package:syncfusion_flutter_pdf/pdf.dart';
+export 'pdf_text_reader_io.dart'
+    if (dart.library.js_interop) 'pdf_text_reader_web.dart';
 
 abstract class PdfTextReader {
-  /// Devuelve el texto embebido de cada página (el índice de la lista es la
-  /// página, 0-based). Una página escaneada devolverá texto casi vacío.
-  Future<List<String>> extractPerPage(Uint8List bytes);
-}
-
-PdfTextReader createPdfTextReader() => SyncfusionPdfTextReader();
-
-class SyncfusionPdfTextReader implements PdfTextReader {
-  @override
-  Future<List<String>> extractPerPage(Uint8List bytes) async {
-    final document = PdfDocument(inputBytes: bytes);
-    try {
-      final extractor = PdfTextExtractor(document);
-      final pages = <String>[];
-      for (int i = 0; i < document.pages.count; i++) {
-        // Extrae con layout para intentar preservar columnas.
-        pages.add(extractor.extractText(startPageIndex: i, endPageIndex: i));
-      }
-      return pages;
-    } finally {
-      document.dispose();
-    }
-  }
+  /// Texto embebido de cada página (índice = página, 0-based). Una página
+  /// escaneada devuelve texto casi vacío. [onPagina] informa del avance.
+  Future<List<String>> extractPerPage(
+    Uint8List bytes, {
+    void Function(int hechas, int total)? onPagina,
+  });
 }

@@ -54,7 +54,11 @@ class PDFProcessor {
 
     try {
       // 1. Lectura del texto embebido de cada página (agnóstico de plataforma).
-      final pageTexts = await reader.extractPerPage(bytes);
+      final pageTexts = await reader.extractPerPage(
+        bytes,
+        onPagina: (hechas, total) =>
+            onStatus?.call('Leyendo página $hechas de $total…'),
+      );
 
       // 2. Solo abrimos el rasterizador si hay OCR y rasterización disponibles
       //    (páginas escaneadas): ML Kit en nativo, tesseract.js en web.
@@ -62,6 +66,9 @@ class PDFProcessor {
       if (canOcr) raster = await rasterizer.open(bytes);
 
       for (int i = 0; i < pageTexts.length; i++) {
+        // Cede el hilo entre páginas: el troceado de un PDF grande no debe
+        // congelar la interfaz (en web no hay otro hilo para la app).
+        if (i % 5 == 4) await Future<void>.delayed(Duration.zero);
         String pageText = pageTexts[i];
 
         // Heurística: si la extracción normal devuelve muy poco, la página

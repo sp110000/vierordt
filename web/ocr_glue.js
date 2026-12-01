@@ -77,6 +77,24 @@ async function pdfRenderPng(id, index) {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+/// Texto embebido de la página [index] (desde 0), con saltos de línea donde
+/// pdf.js los marca. Lo usa la importación en web: pdf.js trabaja en su
+/// worker, así que la interfaz no se congela con PDFs grandes.
+async function pdfPageText(id, index) {
+  const doc = docs.get(id);
+  if (!doc) throw new Error(`PDF ${id} no abierto`);
+  const page = await doc.getPage(index + 1);
+  const content = await page.getTextContent();
+  page.cleanup();
+  let texto = '';
+  for (const item of content.items) {
+    if (typeof item.str !== 'string') continue;
+    texto += item.str;
+    texto += item.hasEOL ? '\n' : (item.str.endsWith(' ') ? '' : ' ');
+  }
+  return texto;
+}
+
 async function pdfClose(id) {
   const doc = docs.get(id);
   docs.delete(id);
@@ -91,4 +109,4 @@ async function recognize(pngBytes) {
   return data?.text ?? '';
 }
 
-globalThis.vierordtOcr = { pdfOpen, pdfRenderPng, pdfClose, recognize };
+globalThis.vierordtOcr = { pdfOpen, pdfRenderPng, pdfPageText, pdfClose, recognize };

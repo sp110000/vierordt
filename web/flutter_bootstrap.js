@@ -3,4 +3,32 @@
 // hosts sin cabeceras COOP/COEP. No pueden convivir dos SW en el mismo ámbito.
 {{flutter_js}}
 {{flutter_build_config}}
-_flutter.loader.load();
+
+// Teclado en el móvil: con `interactive-widget=resizes-content` la página se
+// ENCOGE al abrir el teclado y Flutter recoloca el chat (mensajes arriba, caja
+// de texto sobre el teclado). Sin esto, Chrome Android desplazaba la app entera
+// hacia arriba y la cabecera y los mensajes desaparecían. El motor de Flutter
+// escribe su propia meta de viewport al arrancar, así que se añade después y se
+// vigila por si la reescribe.
+function vierordtAjustarViewport() {
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (!meta) return;
+  const c = meta.getAttribute('content') || '';
+  if (!c.includes('interactive-widget')) {
+    meta.setAttribute('content', c + ', interactive-widget=resizes-content');
+  }
+}
+new MutationObserver(vierordtAjustarViewport).observe(document.head, {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['content'],
+});
+
+_flutter.loader.load({
+  onEntrypointLoaded: async (engineInitializer) => {
+    const appRunner = await engineInitializer.initializeEngine();
+    await appRunner.runApp();
+    vierordtAjustarViewport();
+  },
+});

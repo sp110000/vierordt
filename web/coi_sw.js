@@ -21,7 +21,7 @@
 //
 // Sin red nueva: solo intercepta peticiones que la app ya hace.
 
-const CACHE = 'vierordt-shell-v1';
+const CACHE = 'vierordt-shell-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -68,6 +68,11 @@ self.addEventListener('fetch', (event) => {
   // Otros orígenes (p. ej. la descarga de un modelo de Hugging Face, que va con
   // CORS): el navegador los gestiona sin intervención.
   if (url.origin !== self.location.origin) return;
+  // Modelos (.gguf, cientos de MB) y peticiones por rango: directos, sin pasar
+  // por el SW. Reenviar un flujo tan largo a través del SW fallaba en Chrome
+  // Android («TypeError: Error in input stream») si el navegador lo detenía a
+  // mitad. Son del mismo origen: no necesitan cabeceras CORP.
+  if (url.pathname.endsWith('.gguf') || request.headers.has('range')) return;
 
   event.respondWith(
     (async () => {
