@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  flutter_tts
   pdfx
   sqlite3_flutter_libs
 )
