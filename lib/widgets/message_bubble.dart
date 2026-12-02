@@ -174,7 +174,7 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
-  Widget _avatar() => VierordtLogo(size: 30, animate: streaming);
+  Widget _avatar() => const VierordtLogo(size: 30);
 
   Widget _userAvatar() => Container(
         width: 30,
