@@ -40,7 +40,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: bash scripts/build_web.sh --base-href /
-      - name: Catálogo, modelo de embeddings, iconos y CSP
+      - name: Catálogo, modelo de embeddings y CSP
         run: |
           W=build/web
           rm -f $W/_headers
@@ -51,15 +51,6 @@ jobs:
           curl -fsSL -o $W/embed/multilingual-e5-small-q5_0.gguf \
             https://github.com/sp110000/vierordt/releases/download/modelos/multilingual-e5-small-q5_0.gguf \
             || echo "::warning::sin modelo de embeddings para la web"
-          # Pestaña con el icono de historiasclinicas.net (no el oso). Todos los
-          # tamaños: Firefox elige el más grande que declara la página.
-          I=https://raw.githubusercontent.com/sp110000/historiasclinicas_net/main/web/icons
-          curl -fsSL -o $W/favicon.png $I/logo-hc-48.png
-          curl -fsSL -o $W/icons/Icon-192.png $I/logo-hc-192.png
-          curl -fsSL -o $W/icons/Icon-512.png $I/logo-hc-512.png
-          curl -fsSL -o $W/icons/Icon-maskable-192.png $I/logo-hc-maskable-192.png
-          curl -fsSL -o $W/icons/Icon-maskable-512.png $I/logo-hc-maskable-512.png
-          sed -i 's|icons/Icon-192.png">|icons/Icon-192.png?v=2">|; s|manifest.json">|manifest.json?v=2">|' $W/index.html
           python3 scripts/csp_web.py $W/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
