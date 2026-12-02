@@ -7,6 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.5]
+
+- Logo nuevo: el oso con una V en cada lente de los anteojos, animado en las pantallas de la app.
+- Iconos de la app en Android y Windows, y pantalla de arranque, con el oso nuevo.
+
 ## [1.3.4]
 
 - Web: Vierordt se muda a su propio subdominio, vierordt.historiasclinicas.net, separado del consultorio, con política de seguridad (CSP) propia. Lo guardado en la dirección anterior no se traslada.
