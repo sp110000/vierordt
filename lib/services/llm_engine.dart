@@ -12,6 +12,7 @@ import '../models/knowledge_chunk.dart';
 import '../models/source_citation.dart';
 import 'memoria/memoria.dart';
 import 'tools/herramientas.dart';
+import 'chat_template.dart';
 import 'generation_trace.dart';
 import 'model_manager.dart';
 import 'prompt_builder.dart';
@@ -63,7 +64,6 @@ class LLMEngine {
     GenerationTrace? trace,
   }) async {
     final gtrace = trace ?? GenerationTrace.disabled();
-    final fullMessage = _buildFullMessage(userMessage, ragContext);
     final manager = ModelManager.instance;
 
     // Un único modelo activo. La selección entre varios modelos registrados es
@@ -95,18 +95,12 @@ class LLMEngine {
       // Memoria conversacional (T5): el historial reciente entra como turnos
       // previos, recortado por presupuesto en [PromptBuilder].
       // Historial a la medida del contexto real del modelo cargado.
-      final builder = PromptBuilder(
-          historyBudgetChars:
-              PromptBuilder.budgetForContext(manager.contextSize));
-      final prompt = builder.build(
-        // Instrucciones + lo que el usuario pidió recordar (memoria local).
-        systemPrompt: systemPrompt + Memoria.instance.bloque(),
-        history: [
-          for (final m in history)
-            ChatTurn(m['role'] ?? 'user', m['content'] ?? ''),
-        ],
-        userMessage: fullMessage,
-        currentUserMessage: userMessage,
+      final prompt = construirPrompt(
+        history: history,
+        userMessage: userMessage,
+        ragContext: ragContext,
+        memoria: Memoria.instance.bloque(),
+        contextSize: manager.contextSize,
         template: manager.activeTemplate,
       );
 
@@ -141,6 +135,37 @@ class LLMEngine {
     return _noModelStream(ragContext);
   }
 
+  /// Prompt completo (instrucciones + memoria + historial + herramientas +
+  /// contexto documental + pregunta) en la plantilla [template].
+  ///
+  /// Función pura: sin motor ni estado global, para poder congelar su salida en
+  /// tests (`test/prompt_golden_test.dart`). [ahora] fija la fecha que usan
+  /// las herramientas.
+  static String construirPrompt({
+    required List<Map<String, String>> history,
+    required String userMessage,
+    required List<KnowledgeChunk> ragContext,
+    required String memoria,
+    required int contextSize,
+    required ChatTemplate template,
+    DateTime? ahora,
+  }) {
+    final fullMessage = _buildFullMessage(userMessage, ragContext, ahora);
+    final builder = PromptBuilder(
+        historyBudgetChars: PromptBuilder.budgetForContext(contextSize));
+    return builder.build(
+      // Instrucciones + lo que el usuario pidió recordar (memoria local).
+      systemPrompt: systemPrompt + memoria,
+      history: [
+        for (final m in history)
+          ChatTurn(m['role'] ?? 'user', m['content'] ?? ''),
+      ],
+      userMessage: fullMessage,
+      currentUserMessage: userMessage,
+      template: template,
+    );
+  }
+
   /// Presupuesto máximo de caracteres del CONTEXTO RAG inyectado en el prompt.
   ///
   /// Acota el tiempo de **prefill** (evaluación del prompt) en gama baja. En un
@@ -163,11 +188,11 @@ class LLMEngine {
   /// presupuesto y, si un chunk cruza el límite, se trunca. Así el *prefill* no
   /// crece sin control con documentos densos (p. ej. Harrison) en gama baja.
   static String _buildFullMessage(
-      String userMessage, List<KnowledgeChunk> ragContext) {
+      String userMessage, List<KnowledgeChunk> ragContext, DateTime? ahora) {
     // Herramientas deterministas (cálculos, unidades, fecha): resultados
     // exactos que el modelo solo tiene que usar.
     final herramientas =
-        Herramientas.bloque(Herramientas.ejecutar(userMessage));
+        Herramientas.bloque(Herramientas.ejecutar(userMessage, ahora: ahora));
     if (ragContext.isEmpty) {
       return herramientas.isEmpty
           ? userMessage
