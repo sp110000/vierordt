@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:test/test.dart';
+import 'package:vierordt_core/evaluacion.dart';
 import 'package:vierordt_core/vierordt_core.dart';
 
 import 'motor_falso.dart';
