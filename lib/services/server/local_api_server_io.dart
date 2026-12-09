@@ -26,10 +26,10 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:logging/logging.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 
 import '../catalog/catalog_persistence.dart';
-import 'package:vierordt_core/vierordt_core.dart';
-import '../model_manager.dart';
+import '../core/nucleo_app.dart';
 
 class LocalApiServer {
   LocalApiServer._();
@@ -170,13 +170,13 @@ class LocalApiServer {
       return _error(res, 400, 'Faltan mensajes.');
     }
 
-    final manager = ModelManager.instance;
-    final ctx = await manager.getContext(ModelId.general);
-    if (ctx == null) {
+    // Generación «a secas» del núcleo: la conversación del cliente tal cual,
+    // en la plantilla del modelo. Sin instrucciones de Vierordt, sin los
+    // documentos del usuario y sin su memoria (no se filtran a terceros).
+    final stream = await NucleoApp.instance.generador.generar(mensajes);
+    if (stream == null) {
       return _error(res, 503, 'No hay ningún modelo cargado en Vierordt.');
     }
-    final prompt = formatChat(manager.activeTemplate, mensajes);
-    final stream = manager.generateStream(contextId: ctx, prompt: prompt);
 
     final id = 'chatcmpl-${DateTime.now().microsecondsSinceEpoch}';
     final creado = DateTime.now().millisecondsSinceEpoch ~/ 1000;
