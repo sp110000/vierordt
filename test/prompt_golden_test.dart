@@ -129,7 +129,12 @@ String promptActual(Map<String, dynamic> c) => LLMEngine.construirPrompt(
 void main() {
   test('el prompt actual coincide con las fixtures congeladas', () {
     final generados = [
-      for (final c in casos()) {...c, 'prompt': promptActual(c)},
+      for (final c in casos())
+        {
+          ...c,
+          'instrucciones': LLMEngine.systemPrompt,
+          'prompt': promptActual(c)
+        },
     ];
     final f = File(_fixture);
     if (Platform.environment['VIERORDT_GOLDEN_UPDATE'] == '1') {
