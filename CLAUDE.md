@@ -29,6 +29,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propós
   - `docs/12-analisis-smhea.md` · análisis/comparativa de la propuesta SMHEA y hoja de ruta por gamas (histórico, del producto clínico)
   - `docs/14-informe-timeout-generacion.md` · **investigación del `TimeoutException` de generación**: mapa del pipeline extremo a extremo, causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción en dispositivo, auditoría técnica y arquitectura de próxima generación
   - `docs/16-motor-web-wllama.md` · motor web (wllama/WASM): contrato, memoria y lo que no está verificado
+  - `docs/19-evaluacion.md` · **banco de evaluación (B1)**: qué mide, cómo ejecutarlo y la línea base; mide cualquier cambio de búsqueda, prompt o motor con él
   - `docs/18-despliegue-web.md` · build web, assets obligatorios, COOP/COEP, Cloudflare/GitHub Pages
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
@@ -170,6 +171,7 @@ flutter analyze                                          # lints/estático
 flutter analyze 2>&1 | grep -vE '\.g\.dart' | grep -cE '^\s*(error|warning|info) •'
 dart test test/fts_query_test.dart                       # tests de lógica pura (sin Flutter)
 (cd packages/vierordt_core && dart test)                 # núcleo (Dart puro)
+flutter test test/eval/banco_test.dart                   # banco de evaluación B1 (con modelo: docs/19)
 flutter test                                             # tests de widget (requiere backend nativo sqlite3)
 git lfs pull                                             # materializar librerías .so
 ```

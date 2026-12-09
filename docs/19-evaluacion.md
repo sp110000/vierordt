@@ -1,0 +1,117 @@
+# 19 · Banco de evaluación (bloque B1)
+
+Mide **cuánto acierta Vierordt** con una cifra reproducible, para que cada
+cambio posterior (búsqueda independiente del idioma, reranker, motor nuevo,
+modelos Gideon) se juzgue con números y no con impresiones.
+
+## Qué mide
+
+| Sección | Qué pone a prueba | Métricas |
+|---|---|---|
+| Búsqueda | `ConocimientoApp` (el mismo camino que usa el chat) sobre documentos de prueba | recall@3, MRR, por idioma y por tipo (`literal`, `morfologia`, `parafrasis`) |
+| Herramientas | `Herramientas.ejecutar` con fecha fija | aciertos por idioma |
+| Respuestas | El asistente completo (`Asistente.responder` con `configVierordt`) y un modelo real | correctas, repite instrucciones (Q1), fuente en el prompt, 1.er token, tokens/s |
+
+- **Correcta:** la respuesta contiene alguno de los valores esperados como
+  palabras completas, sin distinguir mayúsculas ni acentos («22» no casa con
+  «220»). Es un criterio deliberadamente simple: no juzga estilo ni idioma de la
+  respuesta.
+- **Repite instrucciones:** la respuesta comparte 8 palabras seguidas con las
+  instrucciones de sistema (el síntoma de Q1).
+- **Menciona la fuente:** solo informativo. La app muestra las citas en la
+  interfaz a partir de `AuditLogs`, no exige al modelo que las escriba; un 0 %
+  no es un fallo.
+- **1.er token y tokens/s** dependen de la máquina: compáralos solo entre
+  ejecuciones en el mismo equipo.
+
+## El banco
+
+`packages/vierordt_core/eval/banco_v1.json`: textos **originales y ficticios**
+escritos para la prueba (sin derechos de terceros) en español, portugués,
+inglés y francés: 12 documentos de 4 fragmentos con página, 33 casos de
+búsqueda, 16 de respuesta (4 sin documentos: obediencia básica) y 20 de
+herramientas.
+
+Es **dato**, no código: para añadir un idioma (p. ej. suajili, quechua, yoruba)
+basta con añadir documentos y casos con su código ISO 639 y pasar
+`dart test test/evaluacion_test.dart` en el núcleo, que valida referencias e
+identificadores. No cambies casos existentes de `banco_v1`: crea `banco_v2` para
+que las cifras sigan siendo comparables.
+
+## Cómo se ejecuta
+
+```bash
+# Búsqueda y herramientas (sin modelo, segundos):
+flutter test test/eval/banco_test.dart
+
+# Con modelo real y con informe (Linux/Windows/macOS con vierordt_llm compilado):
+VIERORDT_LLM_LIB=/ruta/libvierordt_llm.so \
+VIERORDT_TEST_MODEL=/ruta/modelo.gguf \
+VIERORDT_EVAL_OUT=/tmp/informe \
+flutter test test/eval/banco_test.dart
+```
+
+Escribe `informe.md` (legible) e `informe.json` (para comparar ejecuciones). El
+código del banco está en el núcleo (`packages/vierordt_core/lib/src/evaluacion/`)
+y no depende de Flutter: el mismo banco servirá para medir otros motores.
+
+Las aserciones del test son **suelos**, no objetivos de calidad: que los casos
+literales de búsqueda sigan ≥ 75 % y que la aritmética funcione en todos los
+idiomas. Si un cambio los rompe, es una regresión.
+
+## Línea base (09/12/2026, Linux x86-64, 4 núcleos, CPU)
+
+Informes completos en `packages/vierordt_core/eval/informes/`.
+
+### Búsqueda (BM25 de la app, sin embeddings)
+
+| Grupo | recall@3 |
+|---|---|
+| Total | 64 % |
+| es / pt / en / fr | 67 % / 50 % / 88 % / 50 % |
+| literal | **100 %** |
+| morfología | 64 % |
+| paráfrasis | **27 %** |
+
+Lectura: la búsqueda encuentra lo que se pregunta con las mismas palabras del
+documento, en cualquier idioma. Falla cuando cambian las formas de las palabras
+fuera del inglés (el `porter` de FTS5 solo sabe inglés: por eso `en` saca 88 %)
+y, sobre todo, con otras palabras para lo mismo. Es exactamente lo que ataca
+**A2** (búsqueda independiente del idioma, B2). Sin medir: la búsqueda híbrida
+con e5 (requiere el modelo de embeddings en la prueba; pendiente para A2).
+
+### Herramientas
+
+65 % en total: **es 100 %**, pt 60 %, en 60 %, fr 40 %. Fallan, por estar
+escritas solo en español: la raíz cuadrada fuera del español, la fecha fuera
+del español, «para» (pt) como conector de conversión y «livres» (fr) como
+unidad. Es el alcance de **A3** (B2).
+
+### Respuestas (asistente completo)
+
+| Modelo | correctas | repite instrucciones | fuente en el prompt | 1.er token (mediana) | tokens/s (mediana) |
+|---|---|---|---|---|---|
+| Qwen2.5 0.5B Q4_K_M | 88 % | 6 % (1/16) | 92 % | 515 ms | 25,5 |
+| **Qwen2.5 3B Q4_K_M** (catálogo, SHA verificado) | **94 %** | **0 %** | 92 % | 1.688 ms | 6,5 |
+
+Lectura:
+
+- Con el modelo de referencia (3B) el único fallo (`r-fr-14`) **no es del
+  modelo**: la búsqueda no recuperó el fragmento («préchauffer» frente a
+  «Préchauffez»), y el modelo hizo lo correcto, no inventar la temperatura.
+- **Q1** (repetir las instrucciones) aparece con 0.5B en 1 de 16 casos en el
+  motor nativo y en ninguno con 3B. Apunta al tamaño del modelo más que al
+  formato de las instrucciones; en web era sistemático con 0.5B, lo que deja
+  abierta la parte del muestreo de wllama (ver `docs/09` Q1).
+- 1.er token y tokens/s son de esta máquina de CI (CPU sin GPU), no de un
+  teléfono.
+
+## Lo que el banco NO mide todavía
+
+- Web (wllama) y Android/iOS: el banco corre hoy en la VM de Dart con
+  `vierordt_llm`. Medir en dispositivo requiere ejecutarlo allí.
+- Conversaciones de varios turnos y memoria («Recuerda que…»).
+- Calidad de redacción, idioma de la respuesta y alucinaciones sutiles: el
+  criterio de acierto solo comprueba que el dato esperado aparece.
+- Documentos reales (PDF): el banco inserta fragmentos ya troceados; el
+  troceado de PDF tiene sus propias pruebas.

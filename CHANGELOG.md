@@ -7,6 +7,19 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Banco de evaluación (bloque B1, sin cambios visibles)
+
+- **Nuevo banco de evaluación multilingüe** (`docs/19-evaluacion.md`): mide la
+  búsqueda en documentos (recall@3, MRR), las herramientas y las respuestas del
+  asistente completo con un modelo real, en español, portugués, inglés y
+  francés. Los casos son datos (`packages/vierordt_core/eval/banco_v1.json`,
+  textos originales) y el código vive en el núcleo, sin Flutter.
+- **Línea base medida** (Linux, CPU): búsqueda 64 % (literal 100 %, paráfrasis
+  27 %), herramientas 65 % (español 100 %), respuestas correctas 94 % con
+  Qwen2.5 3B y 88 % con 0.5B. Informes en `packages/vierordt_core/eval/informes/`.
+- Q1 (el modelo repite sus instrucciones) se mide por primera vez: 1/16 con
+  0.5B, 0/16 con 3B en el motor nativo.
+
 ### Núcleo de Vierordt (bloque B0, sin cambios visibles)
 
 - **Nuevo paquete `packages/vierordt_core`** (Dart puro, sin Flutter): la forma
