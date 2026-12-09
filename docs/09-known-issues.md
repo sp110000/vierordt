@@ -21,7 +21,7 @@
 | F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
 | T7 | `isDownloaded` valida por tamaño mínimo, no por la firma GGUF (`model_manager.dart:527-531`) | Confirmado por lectura. Mitigado: la descarga verifica SHA-256 y la importación web exige la firma `GGUF` | 🟢 Baja |
 | D1 | macOS sin motor de inferencia | Abierto (Android, Windows y Linux usan `packages/vierordt_llm`; iOS, `fllama`; web, wllama) | 🟡 Media |
-| V1 | **Sin verificar en dispositivo:** voz en Android y Windows (v1.3.2), «Ver y aplicar», servidor local, importar carpeta de código, GPU Vulkan en GPUs reales, «Null check» en Firefox (tablet) | Requiere dispositivo | 🟡 Media |
+| V1 | **Sin verificar en dispositivo:** voz en Android y Windows (v1.3.2), «Ver y aplicar», servidor local, importar carpeta de código, GPU Vulkan en GPUs reales, «Null check» en Firefox (tablet); y, del bloque B0, la generación completa a través del núcleo (`vierordt_core`) y ⏹ durante la carga del modelo (cubiertos por tests con motor falso y prompts congelados, no ejecutados con modelo real) | Requiere dispositivo | 🟡 Media |
 | A4 | Descarga cancelada al salir de la pantalla de modelos | No reproducido en el S22; la traza `[MODEL] … CANCELADA` dice quién la cancela | 🟢 Baja |
 
 ### Cerrados

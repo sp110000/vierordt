@@ -20,7 +20,8 @@
 | `ConversationExporter` | Exporta una consulta a PDF/texto (Fase 4C) | `conversation_exporter.dart` |
 | `FavoritesStore` | Favoritos de consultas en JSON propio (Fase 4D, sin esquema) | `favorites_store.dart` |
 | `ModelDownloader` | Descarga reanudable + checksum | `model_downloader.dart` |
-| `LLMEngine` | Clase con miembros `static` | `llm_engine.dart` |
+| `NucleoApp` | Singleton: `Asistente` + `Generador` del núcleo configurados para la app | `core/nucleo_app.dart` |
+| `MotorApp`, `ConocimientoApp`, `MemoriaApp` | Singletons: adaptadores de las interfaces del núcleo | `core/` |
 | `PDFProcessor` | Clase con miembros `static` | `pdf_processor.dart` |
 
 ## Responsabilidades
@@ -51,8 +52,10 @@ Fachada sobre Drift. Métodos principales:
 ### `ModelManager`
 - Descarga/carga/unload de GGUF; auto-unload; `generateStream`. Ver `docs/05-llm-system.md`.
 
-### `LLMEngine`
-- `chat(history, userMessage, ragContext, intent)`; selección de motor; *system prompt*; heurístico.
+### Núcleo (`packages/vierordt_core`) y `services/core/`
+- `NucleoApp.instance.asistente.responder(Entrada, conversación)` → fuentes + tokens + huella (lo usa `AppState.sendMessage`).
+- `NucleoApp.instance.generador.generar(mensajes)` → tokens sin instrucciones ni documentos (lo usa `LocalApiServer`).
+- Detalle en `docs/01-architecture.md` § Núcleo y `packages/vierordt_core/README.md`.
 
 ### `PDFProcessor`
 - `processFile(file, fileName)` → `ProcessingResult` (chunks).
@@ -64,12 +67,13 @@ Fachada sobre Drift. Métodos principales:
 flowchart LR
     AS[AppState] --> DBS[DatabaseService]
     AS --> RAG[RagService]
-    AS --> LLM[LLMEngine]
+    AS --> CORE[NucleoApp / Asistente]
     AS --> PDF[PDFProcessor]
     RAG --> DBS
     RAG --> OE[OnnxEmbedder]
     OE --> OT[OnnxTokenizer]
-    LLM --> MM[ModelManager]
+    CORE --> MM[ModelManager]
+    CORE --> RAG
     PDF --> DBS
     DBS --> DRIFT[(Drift)]
     MM --> FLLAMA[fllama]

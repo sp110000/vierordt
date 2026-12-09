@@ -51,7 +51,8 @@ lib/
    ├─ unigram_tokenizer.dart     Tokenizer SentencePiece/Unigram (NFKC + Viterbi)
    ├─ model_manager.dart         Ciclo de vida de modelos GGUF (fllama)
    ├─ model_downloader.dart      Descarga reanudable + checksum SHA-256
-   ├─ llm_engine.dart            Prompt de sistema + selección de motor + heurístico
+   ├─ core/                      Núcleo configurado para la app (NucleoApp) y adaptadores
+   │                             MotorApp · ConocimientoApp · MemoriaApp
    ├─ pdf_processor.dart         ETL de PDFs (extracción, OCR, chunking)
    └─ database/
       ├─ tables.dart             5 tablas Drift
@@ -59,6 +60,24 @@ lib/
       ├─ database.dart           AppDatabase, FTS5, triggers, migración
       ├─ database.g.dart         Generado por drift_dev (build_runner)
       └─ daos.g.dart             Generado por drift_dev (build_runner)
+```
+
+### Paquetes (`packages/`)
+
+```
+packages/
+├─ vierordt_llm/                 Motor llama.cpp por FFI (Android, Windows, Linux)
+└─ vierordt_core/                Núcleo en Dart puro (sin Flutter), bloque B0
+   ├─ lib/vierordt_core.dart     Exporta la API pública
+   ├─ lib/src/asistente.dart     Asistente.responder: memoria → conocimiento → prompt → motor
+   ├─ lib/src/generador.dart     Generación «a secas» (servidor local)
+   ├─ lib/src/motor.dart         Interfaz MotorTexto + Muestreo
+   ├─ lib/src/conocimiento.dart  Fragmento, Procedencia, FuenteConocimiento
+   ├─ lib/src/memoria.dart       FuenteMemoria, extraerRecuerdo
+   ├─ lib/src/entrada.dart       Entrada + OrigenEntrada
+   ├─ lib/src/huella.dart        Huella de cada generación
+   ├─ lib/src/prompt_builder.dart, chat_template.dart, herramientas.dart, generation_trace.dart
+   └─ test/                      dart test (motor falso + prompts congelados en fixtures/)
 ```
 
 ## Archivos importantes (detalle)

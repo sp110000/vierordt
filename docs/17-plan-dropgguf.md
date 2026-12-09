@@ -722,6 +722,12 @@ Future<List<ModelDescriptor>> listStored();
 
 ### 5.4 `ModelRouter`: extracción de `LLMEngine`
 
+> **Actualización (bloque B0):** `LLMEngine` ya se extrajo, pero no a
+> `ModelRouter`: su lógica vive en el núcleo `packages/vierordt_core`
+> (`Asistente`, `Generador`, `PromptBuilder`) detrás de la interfaz
+> `MotorTexto`. El `ModelRouter` (elegir entre varios modelos) sigue pendiente
+> y encajaría como implementación de `MotorTexto`. Ver `docs/01-architecture.md` § Núcleo.
+
 `LLMEngine` (static) se divide en dos piezas inyectables:
 
 ```dart

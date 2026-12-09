@@ -19,7 +19,8 @@ No es Clean Architecture estricta (no hay capa de casos de uso ni interfaces de 
 |------|-------------|-----------------|
 | Presentación | `screens/*`, `widgets/*`, `app_colors.dart` | Render, entrada de usuario, navegación |
 | Estado | `AppState` | Orquesta el flujo, expone estado observable, notifica a la UI |
-| Dominio / Servicios | `RagService`, `LLMEngine`, `ModelManager`, `ModelDownloader`, `PDFProcessor`, `OnnxEmbedder`, `OnnxTokenizer`, `UnigramTokenizer` | Lógica RAG, IA, procesamiento PDF, descargas |
+| Núcleo (`packages/vierordt_core`, Dart puro) | `Asistente`, `Generador`, `Huella`, `PromptBuilder`, `Herramientas` + interfaces `MotorTexto`, `FuenteConocimiento`, `FuenteMemoria` | Forma de responder: memoria → conocimiento → herramientas → prompt → motor. Sin Flutter; cada producto lo configura (ver sección «Núcleo») |
+| Dominio / Servicios | `RagService`, adaptadores del núcleo (`services/core/`), `ModelManager`, `ModelDownloader`, `PDFProcessor`, `OnnxEmbedder`, `OnnxTokenizer`, `UnigramTokenizer` | Lógica RAG, IA, procesamiento PDF, descargas |
 | Persistencia | `DatabaseService`, `services/database/*` | CRUD, FTS5, embeddings TF-IDF, similitud coseno |
 | Modelos | `models/*` | Entidades de dominio + mapeo a/desde Drift |
 
@@ -38,9 +39,41 @@ No es Clean Architecture estricta (no hay capa de casos de uso ni interfaces de 
 | `services/unigram_tokenizer.dart` | Tokenización SentencePiece/Unigram en Dart puro (NFKC + Viterbi) |
 | `services/model_manager.dart` | Ciclo de vida de modelos GGUF: estado, carga, unload, auto-unload, generación |
 | `services/model_downloader.dart` | Descarga reanudable (HTTP Range) + checksum SHA-256 + escritura atómica |
-| `services/llm_engine.dart` | *System prompt*, selección de modelo por intención, construcción de prompt, fallback heurístico |
+| `services/core/nucleo_app.dart` | Núcleo configurado para la app: instrucciones de Vierordt, mensaje «sin modelo», `Asistente` y `Generador` |
+| `services/core/{motor,conocimiento,memoria}_app.dart` | Adaptadores de las interfaces del núcleo sobre `ModelManager`, `RagService` y `Memoria` |
 | `services/pdf_processor.dart` | Extracción PDF, OCR, limpieza, chunking recursivo, categorización |
 | `models/*` | `Conversation`, `ChatMessage`, `KnowledgeChunk`, `KnowledgeDocument`, `ProcessingResult` |
+
+## Núcleo (`packages/vierordt_core`) — bloque B0
+
+Desde B0 la forma de responder vive en un paquete **Dart puro** que no conoce
+Flutter ni ninguna pantalla. Cada producto (la app, el servidor local y, más
+adelante, el agente o un dispositivo) lo **configura** e implementa sus
+interfaces:
+
+```
+Productos   AppState (chat con documentos) · LocalApiServer (OpenAI local)
+              │ adaptadores: lib/services/core/ (MotorApp, ConocimientoApp, MemoriaApp, NucleoApp)
+Núcleo      Asistente · Generador · Huella · Herramientas · PromptBuilder · chat_template
+              │ interfaces
+Runtime     MotorTexto → ModelManager → InferenceEngine (llama.cpp / fllama / wllama)
+            FuenteConocimiento → RagService (FTS5 + e5 + RRF) · FuenteMemoria → Memoria
+```
+
+- `Asistente.responder(Entrada, conversación)` hace memoria → búsqueda y
+  devuelve **ya** las fuentes (con procedencia: documento, página, líneas); la
+  carga del modelo y la generación empiezan al escuchar `Respuesta.tokens`.
+  Cancelar la suscripción la detiene, también durante la carga del modelo.
+- `Generador.generar(mensajes)` es la generación «a secas» del servidor local:
+  la conversación del cliente tal cual, **sin** instrucciones de Vierordt, sin
+  documentos y sin memoria del usuario.
+- Cada generación produce una `Huella` (versión del núcleo, modelo, plantilla,
+  contexto, SHA-256 del prompt, muestreo, origen de la entrada y fragmentos),
+  emitida en la traza `[GEN#n] huella …`.
+- El prompt está **congelado** por tests (`packages/vierordt_core/test/fixtures/prompts_b0.json`):
+  la extracción no cambió ni un byte.
+- Guardar mensajes, títulos y citas (`AuditLogs`) sigue en `AppState`: es del
+  producto, no del núcleo.
 
 ## Flujo de datos (envío de mensaje)
 
@@ -48,24 +81,24 @@ No es Clean Architecture estricta (no hay capa de casos de uso ni interfaces de 
 sequenceDiagram
     participant UI as ChatScreen
     participant AS as AppState
-    participant RAG as RagService
-    participant DB as DatabaseService
-    participant LLM as LLMEngine
-    participant MM as ModelManager
+    participant A as Asistente (núcleo)
+    participant K as ConocimientoApp → RagService
+    participant M as MotorApp → ModelManager
 
     UI->>AS: sendMessage(text)
-    AS->>DB: saveMessage(userMsg)
-    AS->>AS: _classifyIntent(text)
-    AS->>RAG: retrieve(text, topK, category)
-    RAG->>DB: searchCandidateChunksFTS / searchRelevantChunks
-    RAG->>RAG: Reciprocal Rank Fusion
-    RAG-->>AS: List<KnowledgeChunk>
-    AS->>LLM: chat(history, text, ragContext, intent)
-    LLM->>MM: getContext(modelId) + generateStream(prompt)
-    MM-->>LLM: Stream<String>
-    LLM-->>AS: Stream<String>
-    AS->>UI: notifyListeners() (token a token)
-    AS->>DB: saveMessage(final) + saveAuditLog
+    AS->>AS: saveMessage(userMsg) + historial
+    AS->>A: responder(Entrada(text), historial)
+    A->>A: «Recuerda que …» → MemoriaApp
+    A->>K: recuperar(text, topK=3)
+    K-->>A: List<Fragmento> (con procedencia)
+    A-->>AS: Respuesta(fuentes, tokens, huella)
+    AS->>UI: burbuja con fuentes
+    AS->>A: listen(tokens)
+    A->>M: preparar() (carga perezosa)
+    A->>A: prompt (instrucciones + memoria + historial + herramientas + contexto)
+    A->>M: generar(prompt)
+    M-->>AS: tokens (streamingText)
+    AS->>AS: saveMessage(final) + saveAuditLog (citas)
 ```
 
 ## Patrones utilizados (presentes en el código)
@@ -74,7 +107,7 @@ sequenceDiagram
 - **Observer / ChangeNotifier + Provider**: `AppState`, `ModelManager` extienden `ChangeNotifier`.
 - **DAO**: `ConversationsDao`, `KnowledgeDao`, `AuditDao` (`@DriftAccessor`).
 - **Facade**: `DatabaseService` envuelve la API de Drift.
-- **Strategy / Fallback**: `LLMEngine.chat` selecciona motor nativo o heurístico; `RagService` usa ONNX o TF-IDF.
+- **Puertos y adaptadores**: el núcleo define `MotorTexto`, `FuenteConocimiento` y `FuenteMemoria`; la app los implementa en `services/core/`. Un motor remoto sería otra implementación de `MotorTexto` (no existe ni está decidido).
 - **DTO / Mapper**: cada modelo implementa `fromDriftEntry` / `toDriftEntry|Companion`.
 - **State machine**: `ModelManager` con `enum ModelState` (7 estados).
 
@@ -93,13 +126,14 @@ flowchart LR
     SS --> AS
     MMS --> MM[ModelManager]
     AS --> RAG[RagService]
-    AS --> LLM[LLMEngine]
+    AS --> CORE[Asistente · vierordt_core]
     AS --> PDF[PDFProcessor]
     AS --> DBS[DatabaseService]
     RAG --> DBS
     RAG --> OE[OnnxEmbedder]
     OE --> OT[OnnxTokenizer]
-    LLM --> MM
+    CORE --> MM
+    CORE --> RAG
     PDF --> DBS
     DBS --> DRIFT[(Drift / SQLite / FTS5)]
 ```
@@ -108,4 +142,5 @@ flowchart LR
 
 - Acoplamiento fuerte por *singletons* concretos → dificulta el *testing* (mitigado con el flag `AppState.testMode`, `app_state.dart:40`).
 - El modelo de dominio `KnowledgeChunk` importa `package:drift` (`models/knowledge_chunk.dart:3`) → fuga de infraestructura hacia el dominio.
-- `AppState` concentra mucha lógica (orquestación + reglas de negocio médicas). Ver `docs/09-known-issues.md` y `docs/11-development-rules.md`.
+- `AppState` concentraba la orquestación de la respuesta; desde B0 delega en el núcleo (`Asistente`) y conserva la persistencia y el estado de la UI. Ver `docs/09-known-issues.md` y `docs/11-development-rules.md`.
+- El núcleo no usa `KnowledgeChunk` (que importa drift): trabaja con su propio `Fragmento`, y `ConocimientoApp.fragmentoDe` traduce.

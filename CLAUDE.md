@@ -19,7 +19,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propós
   - `docs/02-folder-structure.md` · mapa de carpetas/archivos
   - `docs/03-database.md` · Drift, tablas, FTS5, migraciones
   - `docs/04-rag-pipeline.md` · embeddings, recuperación híbrida, RRF
-  - `docs/05-llm-system.md` · ModelManager, LLMEngine, GGUF
+  - `docs/05-llm-system.md` · ModelManager, núcleo (Asistente), GGUF
   - `docs/06-services.md` · servicios y dependencias
   - `docs/07-state-management.md` · Provider / AppState
   - `docs/08-navigation.md` · pantallas y flujo
@@ -119,9 +119,10 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **GPU (Vulkan, experimental):** `GpuSettings` (`lib/services/gpu/`), desactivada por defecto; se decide al arrancar con `llamaConfigure` ANTES de cargar nada (solo cuenta la primera inicialización del proceso). Marca `gpu_pending` contra cierres del driver. El módulo `ggml-vulkan` se compila con `VLLM_VULKAN=1` en el entorno (workflows de release y Windows) y **no se abre** si la GPU no está permitida. Solo verificado con Mesa llvmpipe: no lo presentes como probado en GPUs reales. Test: `packages/vierordt_llm/test/gpu_e2e_test.dart` (`GGML_VK_VISIBLE_DEVICES=0` para llvmpipe).
 - **Variantes de CPU x86 (Windows y Linux):** módulos `ggml-cpu-*` que `vierordt_llm.cpp` puntúa y carga desde la carpeta de la propia librería. En Linux se quitan las versiones del nombre (`libllama.so`) y el RUNPATH es `$ORIGIN`: Flutter copia los ficheros sin los enlaces de versión.
 - **Embeddings (búsqueda por significado):** multilingual-e5-small en GGUF (ABI 3 de `vierordt_llm`: `vllm_embed_*`; en web, segunda instancia de wllama). Opcional, se descarga desde Gestión de modelos. ONNX/MiniLM se retiró. Usa los prefijos `query: `/`passage: ` y umbral de coseno 0,78 (`EmbeddingModel`). Los vectores se marcan con el SHA del modelo: al cambiarlo se re-indexan. ⚠️ Los GGUF de e5 de Hugging Face traen el tokenizador mal: conviértelo con `modelos.yml`.
-- **T5 resuelto:** memoria conversacional. `PromptBuilder` (`lib/services/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `test/prompt_builder_test.dart`.
-- Identidad: el prompt de sistema (`LLMEngine.systemPrompt`) presenta al asistente como **Vierordt**.
-- **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `lib/services/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.
+- **T5 resuelto:** memoria conversacional. `PromptBuilder` (`packages/vierordt_core/lib/src/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `packages/vierordt_core/test/prompt_builder_test.dart`.
+- Identidad: las instrucciones de sistema (`instruccionesVierordt`, `lib/services/core/nucleo_app.dart`) presentan al asistente como **Vierordt**.
+- **Núcleo (`packages/vierordt_core`, bloque B0):** Dart puro, **sin Flutter**. `Asistente.responder` (memoria → conocimiento → herramientas → prompt → motor, con procedencia y `Huella`) y `Generador` (servidor local: sin instrucciones ni documentos). La app solo lo configura y lo adapta en `lib/services/core/`. Toda capacidad nueva (reranker, agente, herramientas, evaluación) va en el núcleo, nunca acoplada a una pantalla. El prompt está **congelado** en `packages/vierordt_core/test/fixtures/prompts_b0.json`: si lo cambias a propósito, regenera con `VIERORDT_GOLDEN_UPDATE=1 dart test test/asistente_prompt_test.dart` (en `packages/vierordt_core`; si cambian las instrucciones, actualiza antes su campo en el JSON), revisa el diff y sube `versionNucleo`. Tests: `cd packages/vierordt_core && dart test`.
+- **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `packages/vierordt_core/lib/src/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.
 - **Catálogo:** `ModelCatalog.bundled` (`lib/services/catalog/model_catalog.dart`). Toda entrada nueva lleva URL, tamaño y SHA-256 verificados y una arquitectura que el llama.cpp de **ambos** motores soporte (hoy `fllama` 0.0.1 no tiene `gemma3`).
 - Fuente de verdad del estado: `CHANGELOG.md` y la tabla en `docs/09-known-issues.md`.
 
@@ -168,6 +169,7 @@ flutter analyze                                          # lints/estático
 # '• (error|warning|info) •' NO casa nunca y da un falso 0. Contar así:
 flutter analyze 2>&1 | grep -vE '\.g\.dart' | grep -cE '^\s*(error|warning|info) •'
 dart test test/fts_query_test.dart                       # tests de lógica pura (sin Flutter)
+(cd packages/vierordt_core && dart test)                 # núcleo (Dart puro)
 flutter test                                             # tests de widget (requiere backend nativo sqlite3)
 git lfs pull                                             # materializar librerías .so
 ```

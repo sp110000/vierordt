@@ -27,7 +27,7 @@ plataformas, y ni `fllama` ni `onnxruntime` compilan a web.
               ┌─────────────────┴──────────────────┐
               ▼ contexto                           ▼ generación
 ┌──────────────────────────────┐      ┌────────────────────────────┐
-│         RagService           │      │        LLMEngine           │
+│         RagService           │      │  Asistente (vierordt_core) │
 │  BM25 (FTS5) + embeddings    │      │  prompt = sistema +        │
 │  fusionados con RRF          │      │  contexto + pregunta       │
 └──────────────┬───────────────┘      └─────────────┬──────────────┘

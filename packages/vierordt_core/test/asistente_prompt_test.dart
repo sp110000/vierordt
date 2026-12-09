@@ -7,6 +7,9 @@
 // (`test/fixtures/prompts_b0.json`, congelado desde `LLMEngine`). Si este test
 // falla, el modelo respondería distinto y se perdería la reutilización de la
 // caché KV del prefijo.
+//
+// Si el cambio del prompt es INTENCIONADO, regenera y revisa el diff:
+//   VIERORDT_GOLDEN_UPDATE=1 dart test test/asistente_prompt_test.dart
 
 import 'dart:convert';
 import 'dart:io';
@@ -23,6 +26,13 @@ void main() {
           .cast<Map<String, dynamic>>();
 
   test('hay casos congelados', () => expect(casos, hasLength(15)));
+
+  final actualizar = Platform.environment['VIERORDT_GOLDEN_UPDATE'] == '1';
+  final nuevos = <Map<String, dynamic>>[];
+  if (actualizar) {
+    tearDownAll(() => File('test/fixtures/prompts_b0.json').writeAsStringSync(
+        '${const JsonEncoder.withIndent('  ').convert(nuevos)}\n'));
+  }
 
   for (final c in casos) {
     test('prompt idéntico: ${c['nombre']}', () {
@@ -54,6 +64,7 @@ void main() {
         plantilla: ChatTemplate.values.byName(c['plantilla'] as String),
         ahora: DateTime.parse(c['ahora'] as String),
       );
+      if (actualizar) nuevos.add({...c, 'prompt': prompt});
       expect(prompt, c['prompt']);
     });
   }

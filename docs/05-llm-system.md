@@ -1,13 +1,14 @@
 # 05 · Sistema LLM
 
-> Fuente: `lib/services/model_manager.dart`, `lib/services/llm_engine.dart`.
+> Fuente: `lib/services/model_manager.dart`, `packages/vierordt_core/`, `lib/services/core/`.
 
 ## Componentes
 
 | Componente | Responsabilidad |
 |-----------|-----------------|
 | `ModelManager` | Ciclo de vida de modelos GGUF: descarga, carga en memoria, unload, auto-unload, generación (fllama) |
-| `LLMEngine` | *System prompt*, selección de modelo por intención, construcción de prompt, motor de respaldo heurístico |
+| `Asistente` / `Generador` (`packages/vierordt_core`) | Prompt (instrucciones + memoria + historial + herramientas + contexto), carga perezosa y generación a través de `MotorTexto`; huella de cada generación |
+| `NucleoApp` (`lib/services/core/`) | Configuración de Vierordt (instrucciones, mensaje «sin modelo») y adaptadores |
 
 ## Modelos (GGUF vía `fllama`)
 
@@ -29,7 +30,7 @@ Cada modelo se describe con un `ModelConfig` que lleva su **`url`** y su
 > cuantización ya presente (incluida una cargada a mano). La **plantilla de chat**
 > (ChatML) y las **secuencias de parada** están afinadas para **Qwen2.5**
 > (`<|im_start|>`/`<|im_end|>`, `<|endoftext|>`), no para Phi-3 (`<|end|>`) ni
-> TinyLlama (`</s>`) — ver `LLMEngine`. Qwen2.5 1.5B (~1 GB en Q4_K_M) es ligero y
+> TinyLlama (`</s>`) — ver `chat_template.dart` en `packages/vierordt_core`. Qwen2.5 1.5B (~1 GB en Q4_K_M) es ligero y
 > apto para gama media (Samsung A24), a diferencia de Phi-3 Mini (3.8B).
 
 - Las URLs y checksums son **configurables**: editando `_defaultModels` o en
@@ -107,39 +108,30 @@ responsable único de la descarga robusta:
 - `Timer.periodic` cada **5 minutos**.
 - Descarga de memoria los modelos **no requeridos**, `ready`, no generando y con última utilización anterior a **10 minutos** (`markUsed` registra el último uso).
 
-## Selección de motor por intención
+## Del mensaje a los tokens (núcleo, bloque B0)
 
-`LLMEngine.chat` (`llm_engine.dart:46-90`):
+`LLMEngine` se retiró en B0. Hoy:
 
-```mermaid
-flowchart TD
-    I[intent] --> MAP[_intentToModelId]
-    MAP --> TARGET{estado del modelo objetivo}
-    TARGET -->|ready o downloaded| USE[usar modelo objetivo]
-    TARGET -->|otro| FB[fallback a general]
-    USE --> CTX[getContext + generateStream]
-    FB --> CTX
-    CTX -->|excepción| HEUR[_offlineDemoStream heurístico]
-```
+- `MotorApp.preparar` (`lib/services/core/motor_app.dart`) traza
+  `modelo.contexto.inicio/listo`, llama a `ModelManager.getContext(ModelId.general)`
+  (carga perezosa) y marca el modelo como usado. Un único modelo activo: la
+  elección entre varios es del futuro `ModelRouter` (`docs/17` §5.4).
+- `Asistente` construye el prompt, traza `prompt` (chars, `estTokens`,
+  fragmentos, turnos, plantilla) y `huella`, y genera con
+  `ModelManager.generateStream`.
+- Si no hay modelo (o su carga lanza), devuelve `mensajeSinModeloVierordt`:
+  explica qué falta, **no** simula una respuesta.
+- El servidor local usa `Generador`: la conversación del cliente en la
+  plantilla del modelo, sin instrucciones de Vierordt ni documentos.
+- `Muestreo` (temperatura, máximo de tokens, top-p) ya viaja por el núcleo, pero
+  los motores **aún usan sus valores fijos** (P3).
 
-Mapeo `_intentToModelId` (`llm_engine.dart:110-122`):
-| intent | ModelId |
-|--------|---------|
-| diagnostico | diagnostico |
-| tratamiento | tratamiento |
-| protocolo | protocolo |
-| general / otro | general |
+## Instrucciones de sistema
 
-## System prompt
-
-Constante `_systemPrompt` (`llm_engine.dart:21-38`): define a Vierordt como asistente de atención primaria rural, respuestas en español, uso de protocolos basados en evidencia (OMS, MSPS Colombia), indicación de derivación, dosis/vías/contraindicaciones, y la advertencia de que el médico tiene la decisión final.
-
-## Motor de respaldo heurístico
-
-`_offlineDemoStream` / `_buildOfflineResponse` (`llm_engine.dart:129-275`):
-- Si hay contexto RAG, devuelve el contenido de los fragmentos.
-- Si no, responde con textos médicos **predefinidos** por palabra clave (malaria, sepsis, fiebre pediátrica, parto/eclampsia, dengue) o un mensaje genérico.
-- Simula streaming emitiendo grupos de 4 caracteres con `Future.delayed(5ms)`.
+`instruccionesVierordt` (`lib/services/core/nucleo_app.dart`): presenta al
+asistente como Vierordt, IA general local; responder en el idioma de la persona,
+usar el contexto documental si es pertinente, no inventar datos ni fuentes. Sin
+contenido de dominio (médico, legal…).
 
 ## Etiqueta de motor activo
 

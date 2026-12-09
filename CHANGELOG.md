@@ -7,6 +7,26 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Núcleo de Vierordt (bloque B0, sin cambios visibles)
+
+- **Nuevo paquete `packages/vierordt_core`** (Dart puro, sin Flutter): la forma
+  de responder deja de estar repartida entre `AppState.sendMessage` y
+  `LLMEngine`. `Asistente.responder` hace memoria → búsqueda en documentos →
+  herramientas → prompt → motor y devuelve las fuentes con su procedencia
+  (documento, página, líneas), los tokens y una **huella** de la generación
+  (versión del núcleo, modelo, plantilla, contexto, SHA-256 del prompt,
+  muestreo, origen de la entrada y fragmentos), visible en la traza
+  `[GEN#n] huella`. `Generador` atiende al servidor local sin instrucciones ni
+  documentos del usuario. Se retira `LLMEngine`.
+- **El prompt no cambia ni un byte:** 15 casos congelados antes de la
+  extracción (`packages/vierordt_core/test/fixtures/prompts_b0.json`) se
+  comprueban en el núcleo y con la configuración real de la app.
+- **Botón ⏹ durante la carga del modelo:** ahora detiene la petición. Antes no
+  había nada que cancelar hasta que el modelo terminaba de cargar y la
+  respuesta empezaba igualmente.
+- El servidor local marca el modelo como usado (la descarga automática por
+  inactividad ya no lo descarga mientras se usa desde VS Code).
+
 ## [1.3.5]
 
 - Logo nuevo: el oso con una V en cada lente de los anteojos, animado en las pantallas de la app.

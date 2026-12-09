@@ -13,7 +13,7 @@
 | 02 | [Estructura de carpetas](02-folder-structure.md) | Mapa comentado de carpetas y archivos importantes |
 | 03 | [Base de datos](03-database.md) | Drift, SQLite, tablas, relaciones, índices, FTS5, migraciones, persistencia |
 | 04 | [Pipeline RAG](04-rag-pipeline.md) | Embeddings, ONNX, recuperación híbrida, Reciprocal Rank Fusion, prompt final |
-| 05 | [Sistema LLM](05-llm-system.md) | ModelManager, LLMEngine, GGUF, descarga, streaming, gestión de modelos |
+| 05 | [Sistema LLM](05-llm-system.md) | ModelManager, núcleo (Asistente), GGUF, descarga, streaming, gestión de modelos |
 | 06 | [Servicios](06-services.md) | Inventario, responsabilidades, dependencias y flujos entre servicios |
 | 07 | [Gestión de estado](07-state-management.md) | Provider, AppState, flujo de eventos, `notifyListeners`, estado global |
 | 08 | [Navegación](08-navigation.md) | Pantallas, mapa de navegación, flujo de usuario |

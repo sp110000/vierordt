@@ -1,6 +1,6 @@
 # 04 · Pipeline RAG
 
-> Fuente: `lib/services/rag_service.dart`, `onnx_embedder.dart`, `onnx_tokenizer.dart`, `database_service.dart`, `llm_engine.dart`.
+> Fuente: `lib/services/rag_service.dart`, `onnx_embedder.dart`, `onnx_tokenizer.dart`, `database_service.dart`, `packages/vierordt_core/lib/src/asistente.dart`.
 
 ## Visión general
 
@@ -114,27 +114,21 @@ score(chunk) = Σ_listas  1 / (k + rank_en_lista)
 
 ## Prompt final
 
-Construcción del mensaje enviado al LLM (`llm_engine.dart`):
+Desde B0 lo construye el núcleo: `Asistente.construirPrompt`
+(`packages/vierordt_core/lib/src/asistente.dart`). El mensaje del usuario se
+arma así:
 
-1. `_buildFullMessage(userMessage, ragContext)` (`llm_engine.dart:93-107`) antepone un bloque:
-   ```
-   CONTEXTO MÉDICO DE APOYO:
-   Fragmento 1: ...
-   Fragmento 2: ...
-   FIN DEL CONTEXTO.
-   Instrucción: Basado en el contexto anterior (si es relevante) ...
-   Consulta médica: <userMessage>
-   ```
-2. Se envuelve con el *system prompt* y marcadores de rol (`llm_engine.dart:74`):
-   ```
-   <|system|>
-   <SYSTEM_PROMPT>
-   <|user|>
-   <fullMessage>
-   <|assistant|>
-   ```
+1. Resultados de las herramientas deterministas (`Herramientas`), si aplican.
+2. `CONTEXTO DE TUS DOCUMENTOS:` con cada fragmento como
+   `Fragmento N (documento, pág. P): texto`, acotado a 2000 caracteres
+   (`ConfigAsistente.maxContextoChars`) en orden de relevancia; `FIN DEL CONTEXTO.`
+3. Si hay código, la convención `// archivo: ruta` para «Ver y aplicar».
+4. `Pregunta: <texto>`.
 
-> Nota: `RagService.buildContext` (`rag_service.dart:209-220`) existe con un formato alternativo pero **no es la ruta usada** por `LLMEngine`, que arma el contexto en `_buildFullMessage`.
+Las instrucciones de Vierordt (`instruccionesVierordt`, en
+`lib/services/core/nucleo_app.dart`) + la memoria van como turno de sistema, y
+`PromptBuilder` añade el historial recortado en la plantilla del modelo. El
+resultado exacto está congelado en `packages/vierordt_core/test/fixtures/prompts_b0.json`.
 
 ## Flujo Mermaid completo
 
@@ -144,7 +138,7 @@ sequenceDiagram
     participant RAG as RagService
     participant OE as OnnxEmbedder
     participant DB as DatabaseService
-    participant LLM as LLMEngine
+    participant LLM as Asistente (vierordt_core)
 
     AS->>RAG: retrieve(text, topK=3, category)
     alt ONNX activo
