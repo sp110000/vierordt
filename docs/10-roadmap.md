@@ -74,6 +74,65 @@ el RAG ni la UI.
 > sección solo **deja constancia** de la dirección estratégica; su implementación
 > se planifica cuando exista la infraestructura y se aborde la Fase 4F.
 
+## Control del hardware y de los parámetros de inferencia (CUDA, elección de dispositivo)
+
+> **Requisito de producto (dirección, 10/12/2026).** Vierordt debe poder usar
+> **CUDA** y el usuario debe poder decidir **CPU o GPU, qué GPU** y todos los
+> parámetros de carga y generación que ofrecen los competidores directos.
+> Referencia de paridad: **LM Studio** (aplicación local, como Vierordt).
+> NotebookLM es un servicio en la nube de Google: no ofrece elegir hardware; su
+> referencia es la experiencia sobre documentos (fuentes y citas), no esta.
+
+**Estado actual (confirmado por lectura):**
+- Un solo interruptor de GPU, experimental y apagado por defecto
+  (`lib/services/gpu/gpu_settings.dart`), que solo cuenta al arrancar la app.
+- Solo **Vulkan** (`packages/vierordt_llm/src/CMakeLists.txt:38-56`); **no hay
+  CUDA** ni ROCm. macOS sin motor (D1; Metal va en B7).
+- Con GPU se envían **todas** las capas (`nGpuLayers: -1`,
+  `lib/services/engine/llama_cpp_engine.dart:54`) a los dispositivos que elija
+  ggml: el usuario **no** elige GPU ni cuántas capas.
+- Hilos automáticos (`nThreads: 0`), contexto fijado por la RAM
+  (`model_manager.dart:103-111`), `mmap` siempre, caché KV en f16 y muestreo
+  fijo del motor (`Muestreo` del núcleo aún no se aplica: P3).
+- La ABI 3 ya transporta `n_threads`, `n_gpu_layers` y `use_mmap`
+  (`packages/vierordt_llm/src/vierordt_llm.h:35-40`); falta elegir dispositivo,
+  KV, batch, flash attention, etc.
+
+**Parámetros objetivo (lista de trabajo; confirmar contra la versión vigente de
+LM Studio antes de cerrar B3):**
+
+| Grupo | Parámetros |
+|---|---|
+| Hardware | Backend (CPU, Vulkan, **CUDA**; ROCm y Metal según plataforma) · **qué GPU** y orden/reparto entre varias · capas a GPU (0…todas) · caché KV en GPU sí/no · límite de VRAM |
+| CPU y memoria | Hilos · `mmap` · `mlock` (mantener en RAM) · descargar por inactividad |
+| Contexto | Longitud de contexto · tamaño de batch · **cuantización de la caché KV** (f16, q8_0, q4_0) · flash attention · RoPE (base y escala) · expertos activos en MoE |
+| Generación | Temperatura, top-k, top-p, min-p, penalización de repetición/presencia, semilla, máximo de tokens, secuencias de parada, salida estructurada (GBNF/JSON) |
+| Perfiles | Ajustes guardados **por modelo** · valores recomendados automáticos según el equipo · restaurar valores por defecto |
+
+**Dónde entra en el plan por bloques:**
+- **B3 (motor, ABI 4)** se amplía: además de GBNF (10), cuantización KV (17) y
+  contexto (13), expone **todos** los parámetros de la tabla en la ABI,
+  enumeración de dispositivos con su memoria, elección de dispositivo y capas, y
+  una pantalla «Hardware y parámetros» con perfiles por modelo. El muestreo del
+  usuario llega al motor (P3) por `Muestreo`, que ya existe en el núcleo.
+- **B3b · CUDA** (nuevo sub-bloque, tras B3): módulo `ggml-cuda` cargado como
+  el de Vulkan (`GGML_BACKEND_DL`: solo se abre si hay GPU NVIDIA y driver),
+  Windows y Linux x86-64; compilación en CI con el CUDA Toolkit; protección
+  contra cierres del driver como la actual (`gpu_pending`); medición con el
+  banco B1 (CPU vs Vulkan vs CUDA, mismo modelo).
+
+**Riesgos y decisiones abiertas de B3b:**
+- **Tamaño y licencia:** las bibliotecas de ejecución de CUDA (cuBLAS, cudart)
+  pesan cientos de MB y se rigen por la licencia de NVIDIA para redistribución.
+  Opciones: incluirlas, ofrecerlas como **descarga aparte** (como hace LM Studio
+  con sus *runtimes*) o exigir el toolkit instalado. Decisión de producto y
+  legal: se consultará a dirección con recomendación antes de implementar.
+- **Verificación:** este entorno de desarrollo no tiene GPU NVIDIA. CUDA no se
+  presentará como soportado hasta probarlo en hardware real (mismo criterio que
+  Vulkan, hoy solo verificado con llvmpipe).
+- Android, iOS y web no usan CUDA: allí la elección es CPU/GPU del propio
+  dispositivo (Vulkan/Metal/WebGPU, B7).
+
 ## Prioridad global
 
 ```mermaid
