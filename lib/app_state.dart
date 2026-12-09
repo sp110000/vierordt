@@ -12,7 +12,6 @@ import 'models/message.dart';
 import 'models/knowledge_chunk.dart';
 import 'services/database_service.dart';
 import 'services/model_manager.dart'; // Importar el nuevo gestor
-import 'services/llm_engine.dart';
 import 'services/rag_service.dart';
 import 'services/gpu/gpu_settings.dart';
 import 'services/conversation_exporter.dart';
@@ -20,6 +19,7 @@ import 'services/conversation_exporter_factory.dart';
 import 'services/import/document_importer.dart';
 import 'services/server/local_api_server.dart';
 import 'services/memoria/memoria.dart';
+import 'services/core/nucleo_app.dart';
 import 'services/import/document_importer_factory.dart';
 import 'services/favorites_store.dart';
 import 'services/diagnostics.dart';
@@ -495,54 +495,26 @@ class AppState extends ChangeNotifier {
 
       _log.info('[PIPE] sendMessage query="$text"');
 
-      // «Recuerda que …»: se guarda en la memoria local antes de responder.
-      final recuerdo = Memoria.extraer(text);
-      if (recuerdo != null) await Memoria.instance.agregar(recuerdo);
-
-      // Recuperación sobre TODOS los documentos del usuario. Antes se filtraba
-      // por categoría clínica (`IntentClassifier`), lo que descartaba fragmentos
-      // relevantes cuya categoría no coincidía con la intención adivinada.
-      trace.phase('rag.inicio', data: {
-        'onnx': RagService.instance.isOnnxActive,
-        'rssMb': currentRssMb(),
-      });
-      final ragChunks = await RagService.instance.retrieve(text, topK: 3);
-      trace.phase('rag.fin', data: {
-        'chunks': ragChunks.length,
-        'chars': ragChunks.fold<int>(0, (a, c) => a + c.content.length),
-      });
-
-      // DEBUG: Ver qué está recuperando el RAG
-      _log.info(
-          '[PIPE] sendMessage: RAG devolvió ${ragChunks.length} chunk(s); '
-          'fuentes=${ragChunks.isNotEmpty ? RagService.instance.getSources(ragChunks) : '[]'}');
-      for (final chunk in ragChunks) {
-        _log.finer(
-            '[RAG] - ${chunk.documentName} | preview: ${chunk.content.substring(0, 80.clamp(0, chunk.content.length))}...');
-      }
-      if (ragChunks.isEmpty) {
-        // No es un error: sin documentos importados, Vierordt responde en modo
-        // conversacional normal.
-        _log.info('[RAG] Sin contexto documental — respuesta conversacional.');
-      }
-
-      // Historial
+      // Historial: TODA la conversación (hasta 200 mensajes). PromptBuilder
+      // recorta por presupuesto y alinea el inicio para que el prefijo del
+      // prompt se reutilice entre mensajes.
       final history = activeMessages
           .where((m) => m.role != MessageRole.system && !m.isStreaming)
-          // TODA la conversación (hasta 200 mensajes): PromptBuilder recorta
-          // por presupuesto y alinea el inicio para que el prefijo del prompt
-          // se reutilice entre mensajes. Antes se tomaban los 10 últimos y el
-          // prefijo cambiaba en cada turno.
           .toList()
           .reversed
           .take(200)
           .toList()
           .reversed
-          .map((m) => {
-                'role': m.role == MessageRole.user ? 'user' : 'assistant',
-                'content': m.content,
-              })
+          .map((m) => ChatTurn(
+              m.role == MessageRole.user ? 'user' : 'assistant', m.content))
           .toList();
+
+      // Núcleo (`packages/vierordt_core`): memoria («Recuerda que …») →
+      // búsqueda en los documentos. Devuelve ya las fuentes; la carga del
+      // modelo y la generación empiezan al escuchar `respuesta.tokens`.
+      final respuesta = await NucleoApp.instance.asistente
+          .responder(Entrada(text), history, traza: trace);
+      final fuentes = respuesta.fuentes;
 
       // Placeholder
       final aiMsgId = uuid.v4();
@@ -553,9 +525,7 @@ class AppState extends ChangeNotifier {
         content: '',
         timestamp: DateTime.now(),
         isStreaming: true,
-        sources: ragChunks.isNotEmpty
-            ? RagService.instance.getSources(ragChunks)
-            : null,
+        sources: fuentes.isNotEmpty ? Asistente.fuentesDe(fuentes) : null,
       );
       activeMessages.add(aiMsg);
       _activeAiMsgId = aiMsgId;
@@ -565,14 +535,8 @@ class AppState extends ChangeNotifier {
       streamingText.value = '';
       notifyListeners();
 
-      // 3. Llamar a LLMEngine con la intención
       logMemory('generacion:antes-de-LLM');
-      final stream = await LLMEngine.chat(
-        history: history,
-        userMessage: text,
-        ragContext: ragChunks,
-        trace: trace,
-      );
+      final stream = respuesta.tokens;
 
       String accumulated = '';
       _currentStreamSubscription = stream.listen(
@@ -615,7 +579,7 @@ class AppState extends ChangeNotifier {
                 messageId: aiMsgId,
                 userQuery: text,
                 aiResponse: accumulated,
-                chunks: ragChunks,
+                fragmentos: fuentes,
               );
             }
           } catch (e, stackTrace) {
@@ -713,9 +677,9 @@ class AppState extends ChangeNotifier {
     required String messageId,
     required String userQuery,
     required String aiResponse,
-    required List<KnowledgeChunk> chunks,
+    required List<Fragmento> fragmentos,
   }) async {
-    final ragChunksIds = chunks.map((c) => c.id).join(',');
+    final ragChunksIds = fragmentos.map((c) => c.id).join(',');
     final logEntry = {
       'id': const Uuid().v4(),
       'message_id': messageId,
@@ -726,7 +690,7 @@ class AppState extends ChangeNotifier {
       'timestamp': DateTime.now().toIso8601String(),
     };
     _log.info('[PIPE] citas: messageId=$messageId '
-        'ragChunksIds="$ragChunksIds" (${chunks.length} chunk(s)) '
+        'ragChunksIds="$ragChunksIds" (${fragmentos.length} chunk(s)) '
         '-> determina si aparecen las citas');
     await DatabaseService.instance.saveAuditLog(logEntry);
   }

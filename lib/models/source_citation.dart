@@ -3,6 +3,8 @@
 //
 // lib/models/source_citation.dart
 
+import 'package:vierordt_core/vierordt_core.dart';
+
 /// Cita de una fuente que respalda una respuesta del asistente.
 ///
 /// **No duplica** el fragmento: es una vista de solo lectura que se resuelve al
@@ -29,15 +31,11 @@ class SourceCitation {
     this.ubicacion,
   });
 
-  /// Ubicación legible a partir de los metadatos de un fragmento.
-  static String? ubicacionDe(Map<String, dynamic>? m) {
-    if (m == null) return null;
-    if (m['tipo'] == 'codigo' && m['ruta'] != null) {
-      return '${m['ruta']} · líneas ${m['lineaInicio']}–${m['lineaFin']}';
-    }
-    if (m['pagina'] != null) return 'pág. ${m['pagina']}';
-    return null;
-  }
+  /// Ubicación legible a partir de los metadatos de un fragmento. La define
+  /// el núcleo ([Procedencia.ubicacionDe]): es el mismo texto que entra en el
+  /// prompt.
+  static String? ubicacionDe(Map<String, dynamic>? m) =>
+      Procedencia.ubicacionDe(m);
 
   @override
   bool operator ==(Object other) =>

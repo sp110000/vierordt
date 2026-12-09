@@ -131,7 +131,7 @@ class ModelManager extends ChangeNotifier {
       id: ModelId.general,
       fileName: 'general.gguf',
       // Qwen2.5-1.5B-Instruct (GGUF). La plantilla ChatML y los stops del motor
-      // están afinados para Qwen (ver LLMEngine). Modelo ligero (~1 GB en
+      // están afinados para Qwen (ver `lib/services/core/nucleo_app.dart`). Modelo ligero (~1 GB en
       // Q4_K_M): apto para gama media (p. ej. Samsung A24), a diferencia de
       // Phi-3 Mini (3.8B) que saturaba la memoria. Es solo el modelo POR DEFECTO
       // para quien no aporte uno propio; el uso primario de Vierordt es cargar
@@ -185,6 +185,9 @@ class ModelManager extends ChangeNotifier {
 
   /// Nombre del modelo activo para la UI (`null` si no hay ninguno cargado).
   String? get activeModelName => _activeModel?.name;
+
+  /// Modelo cargado (nombre y tamaño), o `null`. Lo usa la huella del núcleo.
+  StoredModel? get activeModel => _activeModel;
 
   /// Motor de inferencia activo, **seleccionado por plataforma** por el factory
   /// (`engine/engine_factory.dart`): `FllamaEngine` (llama.cpp nativo) en

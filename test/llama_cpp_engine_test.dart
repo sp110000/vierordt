@@ -9,7 +9,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt_core/vierordt_core.dart';
 import 'package:vierordt/services/engine/llama_cpp_engine.dart';
-import 'package:vierordt/services/llm_engine.dart';
+import 'package:vierordt/services/core/nucleo_app.dart';
 
 void main() {
   final model = Platform.environment['VIERORDT_TEST_MODEL'];
@@ -30,7 +30,7 @@ void main() {
     expect(template, ChatTemplate.chatml); // detectado del GGUF, no del nombre
 
     final prompt = const PromptBuilder().build(
-      systemPrompt: LLMEngine.systemPrompt,
+      systemPrompt: instruccionesVierordt,
       history: const [
         ChatTurn('user', 'Me llamo Lucía y vivo en Bogotá.'),
         ChatTurn('assistant', 'Encantado, Lucía.'),

@@ -14,6 +14,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 
 import '../catalog/catalog_persistence.dart';
 
@@ -96,18 +97,7 @@ class Memoria extends ChangeNotifier {
         'sea pertinente):\n${elegidos.map((t) => '- $t').join('\n')}';
   }
 
-  static final RegExp _pide = RegExp(
-      r'^\s*(?:por\s+favor,?\s+)?recuerda(?:\s+que|:)\s+(.+)$',
-      caseSensitive: false,
-      dotAll: true);
-
   /// Lo que hay que recordar en [mensaje] («Recuerda que …»), o `null`.
-  static String? extraer(String mensaje) {
-    final m = _pide.firstMatch(mensaje);
-    if (m == null) return null;
-    var t = m.group(1)!.trim();
-    t = t.replaceFirst(RegExp(r'[.!]+$'), '');
-    if (t.length < 3 || t.length > 400) return null;
-    return t[0].toUpperCase() + t.substring(1);
-  }
+  /// La regla vive en el núcleo ([extraerRecuerdo]).
+  static String? extraer(String mensaje) => extraerRecuerdo(mensaje);
 }
