@@ -17,7 +17,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt/models/knowledge_chunk.dart';
-import 'package:vierordt/services/chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'package:vierordt/services/llm_engine.dart';
 
 const _fixture = 'packages/vierordt_core/test/fixtures/prompts_b0.json';

@@ -23,7 +23,7 @@ import 'services/memoria/memoria.dart';
 import 'services/import/document_importer_factory.dart';
 import 'services/favorites_store.dart';
 import 'services/diagnostics.dart';
-import 'services/generation_trace.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'services/storage/model_file_ref.dart';
 import 'services/storage/model_source_picker_factory.dart';
 

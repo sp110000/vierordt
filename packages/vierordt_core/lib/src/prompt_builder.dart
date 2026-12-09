@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// lib/services/prompt_builder.dart
+// packages/vierordt_core/lib/src/prompt_builder.dart
 //
 // Construcción del prompt en formato ChatML a partir del prompt de sistema, el
 // historial de la conversación y el mensaje actual. Lógica pura (sin Flutter ni
-// motor), probada en `test/prompt_builder_test.dart`.
+// motor), probada en `packages/vierordt_core/test/prompt_builder_test.dart`.
 
 import 'chat_template.dart';
 

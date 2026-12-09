@@ -12,7 +12,7 @@
 // `newerThan` dejan lista la actualización desde un manifiesto JSON sin
 // publicar una versión nueva de la app.
 
-import '../chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 
 /// Un modelo del catálogo.
 class CatalogEntry {

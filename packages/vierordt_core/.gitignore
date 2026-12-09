@@ -1,0 +1,3 @@
+# Paquete (no app): el lock lo fija la app en la raíz.
+pubspec.lock
+.dart_tool/

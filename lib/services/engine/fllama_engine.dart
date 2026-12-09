@@ -14,7 +14,7 @@
 
 import 'dart:io';
 
-import '../chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';

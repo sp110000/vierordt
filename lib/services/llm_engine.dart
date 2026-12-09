@@ -11,11 +11,8 @@ import 'package:logging/logging.dart';
 import '../models/knowledge_chunk.dart';
 import '../models/source_citation.dart';
 import 'memoria/memoria.dart';
-import 'tools/herramientas.dart';
-import 'chat_template.dart';
-import 'generation_trace.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'model_manager.dart';
-import 'prompt_builder.dart';
 
 /// Motor de inferencia lógico.
 ///

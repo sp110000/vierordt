@@ -5,8 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/prompt_builder.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 
 const _turns = [
   TemplateTurn('system', 'SYS'),

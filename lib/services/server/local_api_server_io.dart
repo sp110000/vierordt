@@ -28,7 +28,7 @@ import 'dart:math';
 import 'package:logging/logging.dart';
 
 import '../catalog/catalog_persistence.dart';
-import '../chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import '../model_manager.dart';
 
 class LocalApiServer {

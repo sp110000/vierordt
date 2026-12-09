@@ -27,7 +27,7 @@
 //   - No hay `TokenBus` (el streaming llega por callback JS directo), de modo que
 //     `tokenBusStats` devuelve contadores en cero.
 
-import '../chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'dart:js_interop';
 import 'dart:typed_data';
 

@@ -7,10 +7,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'package:vierordt/services/engine/llama_cpp_engine.dart';
 import 'package:vierordt/services/llm_engine.dart';
-import 'package:vierordt/services/prompt_builder.dart';
 
 void main() {
   final model = Platform.environment['VIERORDT_TEST_MODEL'];

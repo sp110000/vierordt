@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/prompt_builder.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 
 void main() {
   const builder = PromptBuilder(historyBudgetChars: 20);

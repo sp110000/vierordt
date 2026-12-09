@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:vierordt/services/catalog/model_catalog.dart';
-import 'package:vierordt/services/chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'package:vierordt/services/platform/device_info_io.dart'
     show parseMemTotalMb;
 

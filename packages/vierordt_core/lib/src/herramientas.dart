@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// lib/services/tools/herramientas.dart
+// packages/vierordt_core/lib/src/herramientas.dart
 //
 // HERRAMIENTAS DETERMINISTAS. Los modelos pequeños calculan mal: la app
 // detecta en la pregunta operaciones, conversiones de unidades y consultas de

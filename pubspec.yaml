@@ -29,6 +29,10 @@ dependencies:
   # `git submodule update --init --recursive`. Ver packages/vierordt_llm/README.md.
   vierordt_llm:
     path: packages/vierordt_llm
+  # Núcleo de Vierordt (Dart puro): orquestación de respuestas. Ver
+  # packages/vierordt_core/README.md.
+  vierordt_core:
+    path: packages/vierordt_core
 
   # Base de datos local
   path: ^1.9.0

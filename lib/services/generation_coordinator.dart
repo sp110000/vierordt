@@ -16,7 +16,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'generation_trace.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'token_bus.dart';
 
 /// Motor de inferencia abstracto: el **único** punto por el que el resto de la

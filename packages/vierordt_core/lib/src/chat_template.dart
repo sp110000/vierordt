@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// lib/services/chat_template.dart
+// packages/vierordt_core/lib/src/chat_template.dart
 //
 // Plantillas de chat por familia de modelo, detección automática y lectura de
 // la plantilla incrustada en la cabecera de un GGUF. Lógica pura (sin Flutter
-// ni E/S), probada en `test/chat_template_test.dart`.
+// ni E/S), probada en `packages/vierordt_core/test/chat_template_test.dart`.
 //
 // Por qué: cada familia de modelos espera su propio formato de turnos. Con el
 // formato equivocado el modelo no distingue dónde termina su turno y divaga o

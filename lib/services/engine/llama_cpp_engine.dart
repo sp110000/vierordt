@@ -12,7 +12,7 @@ import 'dart:typed_data';
 import 'package:logging/logging.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
-import '../chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import '../generation_coordinator.dart';
 import '../gpu/gpu_settings.dart';
 import '../token_bus.dart';

@@ -3,7 +3,7 @@
 //
 // lib/services/model_manager.dart
 
-import 'chat_template.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'catalog/catalog_persistence.dart';
 import 'catalog/model_catalog.dart';
 import 'platform/device_info.dart';
@@ -17,7 +17,6 @@ import 'package:logging/logging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'generation_coordinator.dart';
-import 'generation_trace.dart';
 import 'diagnostics.dart';
 import 'token_bus.dart';
 // Selección del motor de inferencia por plataforma (nativo vs. web).

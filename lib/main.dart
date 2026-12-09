@@ -20,7 +20,7 @@ import 'legal/licencias_terceros.dart';
 import 'services/database_service.dart';
 import 'services/diagnostico/diagnostico_navegador.dart';
 import 'services/diagnostics.dart';
-import 'services/generation_trace.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 import 'services/model_manager.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';

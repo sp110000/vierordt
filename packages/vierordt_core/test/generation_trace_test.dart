@@ -8,7 +8,7 @@
 // pueda tumbar la generación que observa.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/generation_trace.dart';
+import 'package:vierordt_core/vierordt_core.dart';
 
 void main() {
   group('GenerationTrace', () {
