@@ -429,7 +429,13 @@ class _IdiomaSection extends StatelessWidget {
           value: idioma.elegido,
           underline: const SizedBox.shrink(),
           dropdownColor: AppColors.surface,
-          style: const TextStyle(color: AppColors.text, fontSize: 14),
+          // Del tema: `style` sustituye al estilo por defecto y, con un
+          // TextStyle suelto, se perdían la familia y su respaldo; en web el
+          // motor iba a buscar una fuente a fonts.gstatic.com.
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: AppColors.text, fontSize: 14),
           items: [
             for (final e in opciones.entries)
               DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
