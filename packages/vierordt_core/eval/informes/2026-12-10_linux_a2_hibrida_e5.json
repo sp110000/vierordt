@@ -1,0 +1,450 @@
+{
+  "banco": "banco_v1",
+  "fecha": "2026-12-10T00:08:45.585630",
+  "entorno": {
+    "plataforma": "linux",
+    "busqueda": "ConocimientoApp · híbrida (BM25 + e5 por RRF), como en la app"
+  },
+  "k": 3,
+  "resumen": {
+    "busqueda": {
+      "total": {
+        "n": 33,
+        "recall": 0.9696969696969697,
+        "mrr": 0.9545454545454546
+      },
+      "porIdioma": {
+        "es": {
+          "n": 9,
+          "recall": 0.8888888888888888,
+          "mrr": 0.8888888888888888
+        },
+        "pt": {
+          "n": 8,
+          "recall": 1.0,
+          "mrr": 0.9375
+        },
+        "en": {
+          "n": 8,
+          "recall": 1.0,
+          "mrr": 1.0
+        },
+        "fr": {
+          "n": 8,
+          "recall": 1.0,
+          "mrr": 1.0
+        }
+      },
+      "porTipo": {
+        "literal": {
+          "n": 11,
+          "recall": 1.0,
+          "mrr": 1.0
+        },
+        "morfologia": {
+          "n": 11,
+          "recall": 1.0,
+          "mrr": 1.0
+        },
+        "parafrasis": {
+          "n": 11,
+          "recall": 0.9090909090909091,
+          "mrr": 0.8636363636363636
+        }
+      }
+    }
+  },
+  "busqueda": [
+    {
+      "id": "b-es-01",
+      "idioma": "es",
+      "tipo": "literal",
+      "devueltos": [
+        "es-d1-f1",
+        "es-d1-f2",
+        "es-d1-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-02",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d1-f2",
+        "pt-d1-f2",
+        "pt-d1-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-03",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "es-d1-f4",
+        "pt-d1-f4",
+        "pt-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-04",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d2-f2",
+        "es-d2-f1",
+        "es-d2-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-05",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d2-f3",
+        "pt-d2-f4",
+        "pt-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-06",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "es-d2-f2",
+        "es-d2-f1",
+        "es-d2-f3"
+      ],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-es-07",
+      "idioma": "es",
+      "tipo": "literal",
+      "devueltos": [
+        "es-d3-f1",
+        "es-d3-f4",
+        "es-d3-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-08",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d3-f2",
+        "pt-d1-f2",
+        "pt-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-09",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "es-d3-f3",
+        "pt-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-10",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d1-f1",
+        "pt-d1-f2",
+        "pt-d1-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-11",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "devueltos": [
+        "pt-d1-f2",
+        "pt-d1-f3",
+        "pt-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-12",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "pt-d1-f1",
+        "pt-d1-f3",
+        "pt-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 0.5
+    },
+    {
+      "id": "b-pt-13",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "devueltos": [
+        "pt-d2-f2",
+        "pt-d2-f1",
+        "pt-d2-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-14",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "pt-d2-f3",
+        "pt-d2-f1",
+        "pt-d1-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-15",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d2-f4",
+        "pt-d2-f2",
+        "pt-d2-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-16",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d3-f1",
+        "pt-d3-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-17",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "pt-d3-f2",
+        "pt-d3-f4",
+        "pt-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-18",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d1-f1",
+        "en-d1-f2",
+        "en-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-19",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "devueltos": [
+        "en-d1-f2",
+        "en-d1-f1",
+        "en-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-20",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "en-d1-f3",
+        "en-d1-f4",
+        "en-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-21",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "devueltos": [
+        "en-d2-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-22",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d2-f3",
+        "en-d2-f1",
+        "en-d2-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-23",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "en-d2-f4",
+        "en-d2-f2",
+        "en-d2-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-24",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-25",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "en-d3-f2",
+        "en-d3-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-26",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d1-f1",
+        "fr-d1-f2",
+        "fr-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-27",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d1-f2",
+        "pt-d1-f3",
+        "fr-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-28",
+      "idioma": "fr",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "fr-d1-f3",
+        "fr-d1-f1",
+        "fr-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-29",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d1-f4",
+        "fr-d1-f1",
+        "pt-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-30",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d2-f2",
+        "pt-d1-f3",
+        "pt-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-31",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d2-f3",
+        "fr-d2-f2",
+        "fr-d2-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-32",
+      "idioma": "fr",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "fr-d2-f4",
+        "fr-d2-f1",
+        "fr-d2-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-33",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d3-f1",
+        "fr-d3-f2",
+        "es-d3-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    }
+  ],
+  "respuestas": [],
+  "herramientas": []
+}

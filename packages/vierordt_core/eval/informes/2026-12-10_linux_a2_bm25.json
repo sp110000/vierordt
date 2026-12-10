@@ -1,0 +1,559 @@
+{
+  "banco": "banco_v1",
+  "fecha": "2026-12-10T00:07:44.378907",
+  "entorno": {
+    "plataforma": "linux",
+    "busqueda": "ConocimientoApp · BM25 (FTS5), sin embeddings"
+  },
+  "k": 3,
+  "resumen": {
+    "busqueda": {
+      "total": {
+        "n": 33,
+        "recall": 0.8181818181818182,
+        "mrr": 0.803030303030303
+      },
+      "porIdioma": {
+        "es": {
+          "n": 9,
+          "recall": 0.8888888888888888,
+          "mrr": 0.8333333333333334
+        },
+        "pt": {
+          "n": 8,
+          "recall": 0.75,
+          "mrr": 0.75
+        },
+        "en": {
+          "n": 8,
+          "recall": 0.875,
+          "mrr": 0.875
+        },
+        "fr": {
+          "n": 8,
+          "recall": 0.75,
+          "mrr": 0.75
+        }
+      },
+      "porTipo": {
+        "literal": {
+          "n": 11,
+          "recall": 1.0,
+          "mrr": 1.0
+        },
+        "morfologia": {
+          "n": 11,
+          "recall": 1.0,
+          "mrr": 1.0
+        },
+        "parafrasis": {
+          "n": 11,
+          "recall": 0.45454545454545453,
+          "mrr": 0.4090909090909091
+        }
+      }
+    },
+    "herramientas": {
+      "total": {
+        "n": 20,
+        "aciertos": 0.65
+      },
+      "porIdioma": {
+        "es": {
+          "n": 5,
+          "aciertos": 1.0
+        },
+        "pt": {
+          "n": 5,
+          "aciertos": 0.6
+        },
+        "en": {
+          "n": 5,
+          "aciertos": 0.6
+        },
+        "fr": {
+          "n": 5,
+          "aciertos": 0.4
+        }
+      }
+    }
+  },
+  "busqueda": [
+    {
+      "id": "b-es-01",
+      "idioma": "es",
+      "tipo": "literal",
+      "devueltos": [
+        "es-d1-f1",
+        "es-d1-f3",
+        "es-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-02",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-03",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "pt-d1-f4",
+        "es-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 0.5
+    },
+    {
+      "id": "b-es-04",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d2-f2",
+        "es-d2-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-05",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d2-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-06",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-es-07",
+      "idioma": "es",
+      "tipo": "literal",
+      "devueltos": [
+        "es-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-08",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d3-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-09",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "es-d3-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-10",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d1-f1",
+        "pt-d1-f2",
+        "es-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-11",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "devueltos": [
+        "pt-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-12",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-pt-13",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "devueltos": [
+        "pt-d2-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-14",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "pt-d2-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-15",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d2-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-16",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-17",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-en-18",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d1-f1",
+        "en-d1-f2",
+        "en-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-19",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "devueltos": [
+        "en-d1-f2",
+        "en-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-20",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "en-d1-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-21",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "devueltos": [
+        "en-d2-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-22",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d2-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-23",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-en-24",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-25",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "en-d3-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-26",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-27",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-28",
+      "idioma": "fr",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-fr-29",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-30",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d2-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-31",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d2-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-32",
+      "idioma": "fr",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-fr-33",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    }
+  ],
+  "respuestas": [],
+  "herramientas": [
+    {
+      "id": "h-es-01",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 12*7 + 3 = 87"
+      ]
+    },
+    {
+      "id": "h-es-02",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 15% de 80 = 12"
+      ]
+    },
+    {
+      "id": "h-es-03",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: raíz cuadrada de 144 = 12"
+      ]
+    },
+    {
+      "id": "h-es-04",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "conversión: 70 kg a libras = 154.3236"
+      ]
+    },
+    {
+      "id": "h-es-05",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "reloj del dispositivo: fecha y hora actuales = miércoles 9 de diciembre de 2026, 10:30"
+      ]
+    },
+    {
+      "id": "h-pt-06",
+      "idioma": "pt",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 12*7 + 3 = 87"
+      ]
+    },
+    {
+      "id": "h-pt-07",
+      "idioma": "pt",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 15% de 80 = 12"
+      ]
+    },
+    {
+      "id": "h-pt-08",
+      "idioma": "pt",
+      "acierto": false,
+      "obtenido": []
+    },
+    {
+      "id": "h-pt-09",
+      "idioma": "pt",
+      "acierto": false,
+      "obtenido": []
+    },
+    {
+      "id": "h-pt-10",
+      "idioma": "pt",
+      "acierto": true,
+      "obtenido": [
+        "reloj del dispositivo: fecha y hora actuales = miércoles 9 de diciembre de 2026, 10:30"
+      ]
+    },
+    {
+      "id": "h-en-11",
+      "idioma": "en",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 12*7 + 3 = 87"
+      ]
+    },
+    {
+      "id": "h-en-12",
+      "idioma": "en",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 15% de 80 = 12"
+      ]
+    },
+    {
+      "id": "h-en-13",
+      "idioma": "en",
+      "acierto": false,
+      "obtenido": []
+    },
+    {
+      "id": "h-en-14",
+      "idioma": "en",
+      "acierto": true,
+      "obtenido": [
+        "conversión: 70 kg a lb = 154.3236"
+      ]
+    },
+    {
+      "id": "h-en-15",
+      "idioma": "en",
+      "acierto": false,
+      "obtenido": []
+    },
+    {
+      "id": "h-fr-16",
+      "idioma": "fr",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 12*7 + 3 = 87"
+      ]
+    },
+    {
+      "id": "h-fr-17",
+      "idioma": "fr",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 15% de 80 = 12"
+      ]
+    },
+    {
+      "id": "h-fr-18",
+      "idioma": "fr",
+      "acierto": false,
+      "obtenido": []
+    },
+    {
+      "id": "h-fr-19",
+      "idioma": "fr",
+      "acierto": false,
+      "obtenido": []
+    },
+    {
+      "id": "h-fr-20",
+      "idioma": "fr",
+      "acierto": false,
+      "obtenido": []
+    }
+  ]
+}

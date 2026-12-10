@@ -8,7 +8,8 @@
 // verdad (Drift + FTS5) y se mide:
 //
 //  1. Búsqueda: `ConocimientoApp` (el mismo camino que usa el chat). Sin el
-//     modelo de embeddings cargado es BM25 puro.
+//     modelo de embeddings es BM25 puro; con VIERORDT_EMBED_MODEL (GGUF de
+//     e5) es la búsqueda híbrida de la app.
 //  2. Herramientas deterministas.
 //  3. Respuestas del asistente completo con un modelo REAL, solo si están
 //     definidas VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL (como
@@ -30,6 +31,7 @@ import 'package:vierordt/services/core/conocimiento_app.dart';
 import 'package:vierordt/services/core/nucleo_app.dart';
 import 'package:vierordt/services/database_service.dart';
 import 'package:vierordt/services/engine/llama_cpp_engine.dart';
+import 'package:vierordt/services/rag_service.dart';
 import 'package:vierordt_core/evaluacion.dart';
 import 'package:vierordt_core/vierordt_core.dart';
 
@@ -106,6 +108,21 @@ void main() {
           metadata: {if (f.pagina != null) 'page': f.pagina},
         ));
       }
+    }
+
+    // Búsqueda por significado (híbrida, como en la app con e5 instalado): si
+    // VIERORDT_EMBED_MODEL apunta al GGUF de e5 (y VIERORDT_LLM_LIB al motor),
+    // se coloca donde lo busca la app, se carga y se indexan los fragmentos.
+    final e5 = Platform.environment['VIERORDT_EMBED_MODEL'];
+    if (e5 != null && Platform.environment['VIERORDT_LLM_LIB'] != null) {
+      final destino = Directory('${tmp.path}/VierordtEmbed')
+        ..createSync(recursive: true);
+      await File(e5).copy('${destino.path}/${e5.split('/').last}');
+      await RagService.instance.init();
+      expect(RagService.instance.isOnnxActive, isTrue);
+      await RagService.instance.migrateEmbeddings();
+      entorno['busqueda'] =
+          'ConocimientoApp · híbrida (BM25 + e5 por RRF), como en la app';
     }
   });
 
