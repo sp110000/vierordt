@@ -155,6 +155,12 @@ responsable único de la descarga robusta:
   historial `budgetForContext`); por encima, documentos ×f (tope ×4),
   fragmentos +2 desde 8192 y +5 desde 16 384, y el historial cede lo que
   crecen los documentos.
+- **Con contexto automático el prompt NO crece** (`contextoParaPrompt`): el
+  núcleo reparte como mucho para 4096 aunque el motor cargue 8192 (margen para
+  la respuesta). Medido en este entorno (Qwen2.5 3B Q4_K_M, 4 núcleos, CPU): un
+  prompt de ~6000 tokens a 8192 tarda **217 s** hasta el primer token, más que
+  el vigilante de 180 s. El reparto mayor solo se usa si el usuario fija el
+  contexto a propósito.
 - **Caché KV cuantizada:** q8_0 necesita flash attention. Si no se puede crear
   el contexto, el motor nativo (`kv_respaldo`) y el puente web reintentan en
   f16: pedir menos memoria nunca deja sin modelo.

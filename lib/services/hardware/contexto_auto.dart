@@ -112,3 +112,12 @@ int contextoAuto({
   }
   return math.min(ctx, entrenado);
 }
+
+/// Tope del contexto con el que se reparte el prompt cuando el contexto es
+/// automático (ver `ModelManager.contextoPrompt`).
+const int contextoPromptAuto = 4096;
+
+/// Contexto para repartir el prompt: el [real] si el usuario lo eligió; si
+/// no, como mucho [contextoPromptAuto] (el prompt no crece solo).
+int contextoParaPrompt(int real, {required bool elegidoPorUsuario}) =>
+    elegidoPorUsuario ? real : math.min(real, contextoPromptAuto);

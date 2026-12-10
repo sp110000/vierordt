@@ -50,8 +50,9 @@ class MotorApp implements MotorTexto {
   @override
   ChatTemplate get plantilla => _manager.activeTemplate;
 
+  /// Contexto con el que el núcleo reparte el prompt (`contextoPrompt`).
   @override
-  int get contexto => _manager.contextSize;
+  int get contexto => _manager.contextoPrompt;
 
   /// Nombre y tamaño del fichero. El SHA-256 del modelo cargado no se conoce
   /// hoy (hashear varios GB en cada carga no es aceptable): llegará cuando el

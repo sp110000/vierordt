@@ -108,6 +108,15 @@ class ModelManager extends ChangeNotifier {
       _contextoCargado ?? contextoLegado(deviceProfile?.totalRamMb);
   int? _contextoCargado;
 
+  /// Contexto con el que el núcleo reparte el prompt. Con contexto
+  /// AUTOMÁTICO se acota a `contextoPromptAuto`: el motor guarda margen, pero
+  /// el prompt no crece. Medido (B3, 3B Q4_K_M, 4 núcleos): ~6000 tokens de
+  /// prompt tardan 217 s hasta el primer token, más que el vigilante de 180 s.
+  /// Si el usuario fija el contexto a propósito, se usa entero (y la pantalla
+  /// le avisa de que tarda más en empezar a responder).
+  int get contextoPrompt => contextoParaPrompt(contextSize,
+      elegidoPorUsuario: ajustesCargados?.contexto != null);
+
   /// Nombre del modelo cuyo perfil de ajustes se usa (el último cargado).
   String? claveAjustes;
 

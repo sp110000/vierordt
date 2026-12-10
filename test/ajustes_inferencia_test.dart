@@ -96,6 +96,12 @@ void main() {
     });
   });
 
+  test('prompt: con contexto automático no pasa de 4096', () {
+    expect(contextoParaPrompt(8192, elegidoPorUsuario: false), 4096);
+    expect(contextoParaPrompt(2048, elegidoPorUsuario: false), 2048);
+    expect(contextoParaPrompt(8192, elegidoPorUsuario: true), 8192);
+  });
+
   group('ajustes', () {
     test('vacíos = automáticos, y su muestreo es el del motor', () {
       expect(AjustesInferencia.automaticos.esAutomatico, isTrue);
