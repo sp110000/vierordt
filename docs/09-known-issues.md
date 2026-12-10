@@ -26,6 +26,9 @@
 | I1 | **Traducciones sin revisión nativa:** portugués, francés e inglés de la interfaz (`lib/l10n/app_*.arb`, 214 claves) los redactó el equipo de ingeniería. Siguen en español el aviso legal, la pantalla de diagnóstico web y las instrucciones internas del modelo | Pendiente de revisión por hablantes nativos antes de anunciar los idiomas | 🟡 Media |
 | M1 | **Migración v2→v3 en web sin verificar:** la reconstrucción del índice FTS5 al actualizar (`database.dart`, `onUpgrade` `from < 3`) se probó con una base v2 real en nativo (`test/migracion_v3_test.dart`), no sobre la base IndexedDB de un navegador que ya tuviera documentos | Requiere una instalación web previa con documentos | 🟡 Media |
 | P0 | **Identificadores de publicación provisionales:** Android `com.example.vierordt_software_1` (`android/app/build.gradle:26,48`), iOS `com.example.vierordtSoftware1` (`ios/Runner.xcodeproj/project.pbxproj:371,387`), macOS/Linux `com.vierordt.app`, Windows `CompanyName "com.example"` (`windows/runner/Runner.rc:92`) | **Aplazado por decisión de dirección (09/12/2026)**: se unificarán con los nombres definitivos. **Preguntar de nuevo antes de cualquier publicación en tiendas**; cambiarlos después rompe actualizaciones | 🟡 Media |
+| H1 | **B3 sin verificar en dispositivo:** caché q8_0 y flash attention en Android (ARM), contexto automático y «Recargar el modelo» en Android y Windows (verificado en Linux por pruebas y en web en Chromium), elección de dispositivo GPU (aquí no hay GPU), y que wllama **fuerce** flash attention (su log sigue diciendo `auto`; la caché q8_0 sí se aplica, verificado) | Requiere dispositivo | 🟡 Media |
+| H2 | **Ajustes de la lista objetivo de B3 sin implementar:** RoPE (base y escala), expertos activos en MoE, límite de VRAM, caché KV en GPU sí/no, secuencias de parada del usuario y descarga por inactividad configurable (`docs/10`) | Pendiente; no bloquean | 🟢 Baja |
+| H3 | **RSS mayor que el modelo:** con Qwen2.5 3B Q4_K_M (2,0 GB) el proceso ocupa ~3,8 GB tras cargar, con cualquier caché. `contextoQueCabe` reserva por el tamaño del fichero, no por el RSS real | Medido (`docs/19`, tras B3); causa sin verificar | 🟡 Media |
 | A4 | Descarga cancelada al salir de la pantalla de modelos | No reproducido en el S22; la traza `[MODEL] … CANCELADA` dice quién la cancela | 🟢 Baja |
 
 ### Cerrados
@@ -46,6 +49,8 @@
 | D1 (Linux, Windows) | Motor `vierordt_llm`; Windows verificado por el usuario (v1.1.3) |
 | B1a | Búsqueda independiente del idioma (B2 · A2, esquema v3): recall@3 sin embeddings 64 % → 82 % (morfología 100 %; es 89 %, en 88 %, pt y fr 75 %); conjunto de control escrito después del ajuste 85 % → 90 %. Verificado por ejecución, también en web (Chromium, pt y fr). La causa no eran las tildes (el `unicode61` anterior ya las quitaba) sino el `porter` solo inglés y el filtro de términos |
 | B1b | Herramientas y memoria en pt, fr y en (B2 · A3): 65 % → 100 % en el banco |
+| P3 | Muestreo del usuario en los motores (B3): llega del chat al motor nativo y a wllama (antes valores fijos; en web se ignoraba). Verificado por ejecución (nativo: pruebas con modelo; web: Chromium, release y debug) |
+| C1 | Contexto oculto (B3): en escritorio el motor duplicaba el contexto sin que el núcleo lo supiera (`llama_cpp_engine.dart`, antes de `c8c7560`). `ModelManager` es ahora la única fuente del contexto real |
 | B1c | Paráfrasis sin embeddings (45 %): la búsqueda por significado (e5) se activa **por defecto** (decisión de dirección, 10/12/2026), descarga automática al arrancar con ≥ 3 GB de RAM (`EmbeddingModel.debeAutoInstalar`). Verificado en web (Chromium, release y debug); la descarga nativa al arrancar queda **pendiente de dispositivo** (en este entorno GitHub responde 401 por el proxy) |
 
 ---

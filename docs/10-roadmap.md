@@ -142,6 +142,13 @@ LM Studio antes de cerrar B3):**
 | Generación | Temperatura, top-k, top-p, min-p, penalización de repetición/presencia, semilla, máximo de tokens, secuencias de parada, salida estructurada (GBNF/JSON) |
 | Perfiles | Ajustes guardados **por modelo** · valores recomendados automáticos según el equipo · restaurar valores por defecto |
 
+**Estado de B3 (10/12/2026): implementado.** GBNF (10), caché KV (17), contexto
+automático (13), ABI 4 con dispositivos, pantalla «Hardware y parámetros» con
+perfiles por modelo y muestreo del usuario (P3). Quedan de la lista: RoPE, MoE,
+límite de VRAM, KV en GPU, paradas del usuario y descarga por inactividad
+configurable (`docs/09` H2). Medido (`docs/19`): en CPU la caché q8_0 **frena**
+la lectura del prompt un 47–68 %; no va por defecto.
+
 **Dónde entra en el plan por bloques:**
 - **B3 (motor, ABI 4)** se amplía (aprobado el 10/12/2026; la **visión (14) pasa
   a B6**): además de GBNF (10), cuantización KV (17) y contexto (13), expone **todos** los parámetros de la tabla en la ABI,

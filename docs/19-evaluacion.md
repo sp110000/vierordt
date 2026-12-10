@@ -59,6 +59,9 @@ Variables opcionales:
 - `VIERORDT_EMBED_MODEL=/ruta/multilingual-e5-small-q5_0.gguf` (con
   `VIERORDT_LLM_LIB`): mide la búsqueda **híbrida** (BM25 + e5), la que usa la
   app cuando el usuario activa la búsqueda por significado.
+- `VIERORDT_CTX` (por defecto 2048) y `VIERORDT_KV` (`f16`, `q8_0`, `q4_0`;
+  por defecto `f16`): contexto y caché KV del motor (B3). El informe anota el
+  contexto real y la caché.
 
 Escribe `informe.md` (legible) e `informe.json` (para comparar ejecuciones). El
 código del banco está en el núcleo (`packages/vierordt_core/lib/src/evaluacion/`)
@@ -157,6 +160,45 @@ trente», correcto pero en letras, y el criterio exige «230») y de 3B + e5
 («Tokio» frente a «Tokyo»; «six semaines» por un fragmento que distrae) son
 casos sueltos, no un patrón. **Hace falta un banco de respuestas más grande**
 (`banco_v2`) antes de sacar conclusiones finas sobre respuestas.
+
+## Tras B3 (10/12/2026, misma máquina)
+
+Desde B3 el banco carga **exactamente** 2048 de contexto: antes el motor de
+escritorio lo duplicaba a escondidas (4096), así que las cifras anteriores son
+con 4096.
+
+| Qwen2.5 3B, contexto 2048 | correctas | repite instrucciones | fuente en el prompt | 1.er token | tokens/s |
+|---|---|---|---|---|---|
+| Caché KV f16 | **100 %** | 0 % | 100 % | 1.790 ms | 6,1 |
+| Caché KV q8_0 | **100 %** | 0 % | 100 % | 2.143 ms | 5,8 |
+
+Memoria y velocidad fuera del banco (`packages/vierordt_llm/tool/medir.dart`,
+un proceso por configuración, prompt de relleno, 35 tokens de respuesta):
+
+| Contexto | Caché | Prompt | RSS tras cargar | 1.er token | tokens/s |
+|---|---|---|---|---|---|
+| 4096 | f16 | ~1000 tokens | 3.827 MB | 21,6 s | 4,4 |
+| 4096 | q8_0 | ~1000 tokens | 3.763 MB | 36,4 s | 4,6 |
+| 8192 | f16 | ~1000 tokens | 3.976 MB | 23,2 s | 4,8 |
+| 8192 | q8_0 | ~1000 tokens | 3.844 MB | 33,9 s | 4,0 |
+| 8192 | f16 | ~6000 tokens | 3.971 MB | **216,9 s** | 3,2 |
+
+Lectura:
+- **q8_0 no mejora la calidad ni la velocidad en CPU: la empeora al leer el
+  prompt** (+47–68 %); la generación queda igual dentro del ruido. Ahorra
+  memoria de caché (~130 MB a 8192 con este modelo, ~1,1 GB a 32 k según el
+  cálculo). Por eso no va por defecto en CPU.
+- Un prompt largo a 8192 supera el vigilante de 180 s: con contexto automático
+  el prompt se reparte como mucho para 4096 (`contextoParaPrompt`).
+- El RSS (~3,8 GB) es mayor que el fichero (2,0 GB). Hipótesis sin verificar:
+  pesos reorganizados para la CPU además de los mapeados; no cambia con la
+  caché. Hay que medirlo antes de ajustar la reserva de `contextoQueCabe`.
+- El primer token del banco (1,8 s) es mucho menor que el de la tabla (21 s).
+  Explicación probable, sin aislar: el banco reutiliza la caché KV entre
+  preguntas (P1: las instrucciones, comunes a todas, ya están evaluadas) y la
+  herramienta mide siempre en frío, con un relleno de ~4.800 caracteres. El
+  número que importa para el usuario es el **frío**: la primera pregunta tras
+  cargar o cambiar de conversación.
 
 ## Lo que el banco NO mide todavía
 

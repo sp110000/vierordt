@@ -7,6 +7,46 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Motor: formato garantizado, caché KV, contexto y ajustes (bloque B3)
+
+- **Nueva pantalla «Hardware y parámetros»** (Ajustes), en los cuatro idiomas,
+  con un perfil general y otro por modelo, como en LM Studio.
+  - Básico: contexto, caché KV, temperatura y longitud máxima de la respuesta,
+    con la memoria estimada de la caché y un aviso si no cabe.
+  - «Avanzado» (plegado): flash attention, hilos, lotes, capas y dispositivo
+    GPU, mlock, mmap, top-k/p, min-p, penalizaciones y semilla.
+  - Todo vacío = automático (el comportamiento de antes); «Restaurar
+    recomendados» vuelve a él.
+  - Los ajustes de carga se aplican con «Recargar el modelo», el muestreo en la
+    siguiente respuesta. En web se ocultan los ajustes que el navegador no tiene.
+- **Formato garantizado (GBNF)** en el motor nativo y en web: el núcleo puede
+  exigir, por ejemplo, un JSON con campos fijos. Garantiza la forma, no que el
+  contenido sea correcto.
+- **Caché KV cuantizada (q8_0, q4_0)** en nativo y web. Si el equipo no la
+  admite, se carga en f16 en vez de fallar. Medido en CPU con el modelo de
+  referencia (Qwen2.5 3B): la caché ocupa casi la mitad, pero leer el prompt
+  tarda un **47–68 % más**. Por eso **no se activa por defecto**: sirve cuando
+  falta memoria.
+- **Contexto automático:**
+  - en escritorio, el que cabe en la memoria (entre 4096 y 8192);
+  - en móvil y web, la regla de siempre, rebajada si no cabe;
+  - nunca más que el del entrenamiento del modelo.
+
+  Corrige un fallo: en escritorio el motor usaba el doble de contexto del que
+  creía el resto de la app.
+- Con el contexto automático **el prompt no crece**: medido, ~6000 tokens de
+  prompt a 8192 tardan 217 s hasta la primera palabra en una CPU de 4 núcleos.
+  Si el usuario fija más contexto, se usan más documentos (5 fragmentos y el
+  doble de texto a 8192) y más historial.
+- **El muestreo del usuario llega al motor** en todas las plataformas (antes los
+  motores usaban valores fijos; en web se ignoraba). Queda en la huella de cada
+  respuesta.
+- Motor `vierordt_llm` **ABI 4**: `vllm_devices`, `vllm_model_info`,
+  `vllm_gguf_info`, opciones de carga y de muestreo nuevas (README del paquete).
+  Núcleo `0.2.0`.
+- Banco B1 con Qwen2.5 3B: **16/16 correctas** con caché f16 y con q8_0, sin
+  repetir instrucciones; primer token (mediana) 1,8 s con f16 y 2,1 s con q8_0.
+
 ### Cuatro idiomas (bloque B2)
 
 - **La interfaz habla español, portugués, francés e inglés.** Sigue el idioma
