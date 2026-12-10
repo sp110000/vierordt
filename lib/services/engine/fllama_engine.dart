@@ -22,6 +22,8 @@ import 'package:logging/logging.dart';
 import 'package:fllama/fllama.dart';
 
 import '../generation_coordinator.dart';
+import '../hardware/ajustes_inferencia.dart';
+import '../hardware/contexto_auto.dart';
 import '../token_bus.dart';
 
 /// Adaptador de `fllama` a la interfaz [InferenceEngine] del coordinador.
@@ -85,7 +87,8 @@ class FllamaEngine implements InferenceEngine {
   Future<double?> loadContext(String path,
       {required int nCtx,
       required int nThreads,
-      required bool useMlock}) async {
+      required bool useMlock,
+      AjustesInferencia ajustes = AjustesInferencia.automaticos}) async {
     final context = await Fllama.instance()?.initContext(
       path,
       nCtx: nCtx,
@@ -97,6 +100,13 @@ class FllamaEngine implements InferenceEngine {
     final id = context?['contextId'];
     return (id as num?)?.toDouble();
   }
+
+  /// Sin lector de cabecera propio: el contexto queda en la regla anterior.
+  @override
+  Future<PerfilKv?> leerPerfil(String path) async => null;
+
+  @override
+  int? contextoCargado(double contextId) => null;
 
   @override
   Future<double?> loadContextFromBytes(Uint8List bytes,

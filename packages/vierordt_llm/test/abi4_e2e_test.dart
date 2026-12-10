@@ -39,6 +39,26 @@ void main() {
     }
   }, skip: skip);
 
+  test('cabecera del GGUF sin cargar: coincide con el modelo cargado',
+      () async {
+    final g = (await llamaGgufInfo(model!))!;
+    // ignore: avoid_print
+    print(g);
+    expect(g.tamanoBytes, File(model).lengthSync());
+    final m = await LlamaModel.load(model, nCtx: 512);
+    try {
+      expect(g.nLayer, m.info.nLayer);
+      expect(g.nHeadKv, m.info.nHeadKv);
+      expect(g.nHead, m.info.nHead);
+      expect(g.nEmbd, m.info.nEmbd);
+      expect(g.nCtxTrain, m.info.nCtxTrain);
+      expect(g.keyLength, greaterThan(0));
+    } finally {
+      await m.dispose();
+    }
+    expect(await llamaGgufInfo('/no/existe.gguf'), isNull);
+  }, skip: skip);
+
   test('datos del modelo y carga por defecto (f16, como ABI 3)', () async {
     final m = await LlamaModel.load(model!, nCtx: 1024);
     try {

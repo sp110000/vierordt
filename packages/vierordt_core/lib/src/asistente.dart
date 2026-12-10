@@ -25,6 +25,7 @@ import 'herramientas.dart';
 import 'huella.dart';
 import 'memoria.dart';
 import 'motor.dart';
+import 'presupuesto.dart';
 import 'prompt_builder.dart';
 
 /// Lo que cada producto decide del asistente.
@@ -111,9 +112,11 @@ class Asistente {
     final recuerdo = extraerRecuerdo(texto);
     if (recuerdo != null) await memoria?.recordar(recuerdo);
 
-    final fragmentos = await conocimiento?.recuperar(texto,
-            topK: config.topK, traza: gtrace) ??
-        const <Fragmento>[];
+    // Cuántos fragmentos caben depende del contexto real del motor.
+    final topK = presupuesto(motor.contexto).topK;
+    final fragmentos =
+        await conocimiento?.recuperar(texto, topK: topK, traza: gtrace) ??
+            const <Fragmento>[];
     _log.info('[PIPE] Asistente: ${fragmentos.length} fragmento(s); '
         'fuentes=${fuentesDe(fragmentos)}');
     if (fragmentos.isEmpty) {
@@ -231,6 +234,11 @@ class Asistente {
     return salida.stream;
   }
 
+  /// Reparto del prompt para un motor de [contexto] tokens.
+  PresupuestoPrompt presupuesto(int contexto) =>
+      PresupuestoPrompt.para(contexto,
+          topKBase: config.topK, documentosBase: config.maxContextoChars);
+
   /// Prompt completo en la plantilla [plantilla]. Función pura: sus salidas
   /// están congeladas en `test/fixtures/prompts_b0.json`.
   String construirPrompt({
@@ -242,13 +250,14 @@ class Asistente {
     required ChatTemplate plantilla,
     required DateTime ahora,
   }) {
-    final builder = PromptBuilder(
-        historyBudgetChars: PromptBuilder.budgetForContext(contexto));
+    final p = presupuesto(contexto);
+    final builder = PromptBuilder(historyBudgetChars: p.historialChars);
     return builder.build(
       // Instrucciones + lo que el usuario pidió recordar.
       systemPrompt: config.instrucciones + memoria,
       history: conversacion,
-      userMessage: _mensajeCompleto(texto, fragmentos, ahora),
+      userMessage:
+          _mensajeCompleto(texto, fragmentos, ahora, p.documentosChars),
       currentUserMessage: texto,
       template: plantilla,
     );
@@ -257,10 +266,11 @@ class Asistente {
   /// Pregunta + resultados de herramientas + contexto documental acotado.
   ///
   /// El contexto respeta el orden de relevancia: entran los fragmentos mejor
-  /// clasificados hasta agotar [ConfigAsistente.maxContextoChars] y, si uno
-  /// cruza el límite, se trunca.
+  /// clasificados hasta agotar [max] caracteres (`PresupuestoPrompt`; con
+  /// contexto ≤ 4096, [ConfigAsistente.maxContextoChars]) y, si uno cruza el
+  /// límite, se trunca.
   String _mensajeCompleto(
-      String texto, List<Fragmento> fragmentos, DateTime ahora) {
+      String texto, List<Fragmento> fragmentos, DateTime ahora, int max) {
     // Herramientas deterministas (cálculos, unidades, fecha): resultados
     // exactos que el modelo solo tiene que usar.
     final herramientas =
@@ -269,7 +279,6 @@ class Asistente {
       return herramientas.isEmpty ? texto : '$herramientas\nPregunta: $texto';
     }
 
-    final max = config.maxContextoChars;
     final b = StringBuffer();
     if (herramientas.isNotEmpty) b.writeln(herramientas);
     b.writeln('CONTEXTO DE TUS DOCUMENTOS:');

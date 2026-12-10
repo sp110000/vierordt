@@ -103,6 +103,14 @@ VLLM_API int32_t vllm_n_ctx(vllm_model *m);
 // llamada.
 VLLM_API const char *vllm_devices(void);
 
+// JSON con la forma del modelo leída de la CABECERA del GGUF, sin cargar los
+// pesos (para calcular la memoria de la caché KV antes de elegir contexto):
+//   {"arquitectura","n_layer","n_head","n_head_kv","n_embd","key_length",
+//    "value_length","n_ctx_train","tamano_bytes"}
+// Campos ausentes valen 0. Devuelve NULL si el fichero no es un GGUF legible.
+// Válida hasta la siguiente llamada en el mismo hilo.
+VLLM_API const char *vllm_gguf_info(const char *path);
+
 // JSON con los datos del modelo y de cómo se cargó:
 //   {"descripcion","n_params","tamano_bytes","n_ctx_train","n_layer","n_head",
 //    "n_head_kv","n_embd","n_ctx","n_batch","n_ubatch","type_k","type_v",

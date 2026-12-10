@@ -29,6 +29,7 @@
 #endif
 #endif
 #include "ggml-backend.h"
+#include "gguf.h"
 
 struct vllm_model {
   llama_model *model = nullptr;
@@ -319,6 +320,86 @@ const char *vllm_devices(void) {
            json_str(ggml_backend_dev_description(d)) + buf;
   }
   out += "]";
+  return out.c_str();
+}
+
+// Entero de una clave GGUF (u32/i32/u64…), o el MÁXIMO si es un array por capa
+// (algunos modelos declaran head_count_kv distinto en cada capa).
+static long long gguf_int(const gguf_context *g, const std::string &key) {
+  const int64_t id = gguf_find_key(g, key.c_str());
+  if (id < 0) return 0;
+  auto scalar = [](gguf_type t, const void *p) -> long long {
+    switch (t) {
+      case GGUF_TYPE_UINT8: return *(const uint8_t *)p;
+      case GGUF_TYPE_INT8: return *(const int8_t *)p;
+      case GGUF_TYPE_UINT16: return *(const uint16_t *)p;
+      case GGUF_TYPE_INT16: return *(const int16_t *)p;
+      case GGUF_TYPE_UINT32: return *(const uint32_t *)p;
+      case GGUF_TYPE_INT32: return *(const int32_t *)p;
+      case GGUF_TYPE_UINT64: return (long long)*(const uint64_t *)p;
+      case GGUF_TYPE_INT64: return (long long)*(const int64_t *)p;
+      default: return 0;
+    }
+  };
+  const gguf_type t = gguf_get_kv_type(g, id);
+  if (t == GGUF_TYPE_ARRAY) {
+    const gguf_type at = gguf_get_arr_type(g, id);
+    const size_t n = gguf_get_arr_n(g, id);
+    size_t sz = 0;
+    switch (at) {
+      case GGUF_TYPE_UINT8: case GGUF_TYPE_INT8: sz = 1; break;
+      case GGUF_TYPE_UINT16: case GGUF_TYPE_INT16: sz = 2; break;
+      case GGUF_TYPE_UINT32: case GGUF_TYPE_INT32: sz = 4; break;
+      case GGUF_TYPE_UINT64: case GGUF_TYPE_INT64: sz = 8; break;
+      default: return 0;  // no es un array de enteros
+    }
+    const char *data = (const char *)gguf_get_arr_data(g, id);
+    long long mx = 0;
+    for (size_t i = 0; i < n; ++i) mx = std::max(mx, scalar(at, data + i * sz));
+    return mx;
+  }
+  return scalar(t, gguf_get_val_data(g, id));
+}
+
+const char *vllm_gguf_info(const char *path) {
+  thread_local std::string out;
+  if (!path) return nullptr;
+  gguf_init_params ip = {/*no_alloc=*/true, /*ctx=*/nullptr};
+  gguf_context *g = gguf_init_from_file(path, ip);
+  if (!g) return nullptr;
+  std::string arch;
+  const int64_t a = gguf_find_key(g, "general.architecture");
+  if (a >= 0 && gguf_get_kv_type(g, a) == GGUF_TYPE_STRING) {
+    arch = gguf_get_val_str(g, a);
+  }
+  const long long n_head = gguf_int(g, arch + ".attention.head_count");
+  long long n_head_kv = gguf_int(g, arch + ".attention.head_count_kv");
+  if (n_head_kv == 0) n_head_kv = n_head;  // sin GQA: tantas como de atención
+  const long long n_embd = gguf_int(g, arch + ".embedding_length");
+  long long klen = gguf_int(g, arch + ".attention.key_length");
+  long long vlen = gguf_int(g, arch + ".attention.value_length");
+  if (klen == 0 && n_head > 0) klen = n_embd / n_head;
+  if (vlen == 0) vlen = klen;
+  long long size = 0;
+  if (FILE *f = fopen(path, "rb")) {
+#ifdef _WIN32
+    _fseeki64(f, 0, SEEK_END);
+    size = _ftelli64(f);
+#else
+    fseeko(f, 0, SEEK_END);
+    size = (long long)ftello(f);
+#endif
+    fclose(f);
+  }
+  char buf[512];
+  snprintf(buf, sizeof(buf),
+           ",\"n_layer\":%lld,\"n_head\":%lld,\"n_head_kv\":%lld,\"n_embd\":%lld,"
+           "\"key_length\":%lld,\"value_length\":%lld,\"n_ctx_train\":%lld,"
+           "\"tamano_bytes\":%lld}",
+           gguf_int(g, arch + ".block_count"), n_head, n_head_kv, n_embd, klen,
+           vlen, gguf_int(g, arch + ".context_length"), size);
+  gguf_free(g);
+  out = "{\"arquitectura\":" + json_str(arch.c_str()) + buf;
   return out.c_str();
 }
 

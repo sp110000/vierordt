@@ -32,6 +32,8 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import '../generation_coordinator.dart';
+import '../hardware/ajustes_inferencia.dart';
+import '../hardware/contexto_auto.dart';
 import '../storage/web_glue.dart';
 import '../token_bus.dart';
 
@@ -66,7 +68,8 @@ class WebLlamaEngine implements InferenceEngine {
   Future<double?> loadContext(String path,
       {required int nCtx,
       required int nThreads,
-      required bool useMlock}) async {
+      required bool useMlock,
+      AjustesInferencia ajustes = AjustesInferencia.automaticos}) async {
     // `path` es el localizador de `WebModelStore` (URL `local://` en OPFS, o
     // http). `useMlock` no aplica en el navegador y se ignora. `nThreads` no se
     // propaga: wllama decide según `hardwareConcurrency` y el soporte real de
@@ -75,6 +78,13 @@ class WebLlamaEngine implements InferenceEngine {
     _loaded = ok;
     return ok ? _webContextId : null;
   }
+
+  /// Sin lector de cabecera propio: el contexto queda en la regla anterior.
+  @override
+  Future<PerfilKv?> leerPerfil(String path) async => null;
+
+  @override
+  int? contextoCargado(double contextId) => null;
 
   @override
   Future<double?> loadContextFromBytes(Uint8List bytes,

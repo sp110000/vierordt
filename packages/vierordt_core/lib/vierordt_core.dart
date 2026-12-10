@@ -16,6 +16,7 @@ export 'src/herramientas.dart';
 export 'src/huella.dart';
 export 'src/memoria.dart';
 export 'src/motor.dart';
+export 'src/presupuesto.dart';
 export 'src/prompt_builder.dart';
 export 'src/salida/json_schema.dart';
 export 'src/salida/structured_output.dart';

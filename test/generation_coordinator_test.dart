@@ -10,6 +10,8 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:vierordt/services/generation_coordinator.dart';
+import 'package:vierordt/services/hardware/ajustes_inferencia.dart';
+import 'package:vierordt/services/hardware/contexto_auto.dart';
 import 'package:vierordt_core/vierordt_core.dart' show Muestreo;
 import 'package:vierordt/services/token_bus.dart';
 
@@ -25,8 +27,15 @@ mixin _NoLifecycleEngine implements InferenceEngine {
   Future<double?> loadContext(String path,
           {required int nCtx,
           required int nThreads,
-          required bool useMlock}) async =>
+          required bool useMlock,
+          AjustesInferencia ajustes = AjustesInferencia.automaticos}) async =>
       1.0;
+
+  @override
+  Future<PerfilKv?> leerPerfil(String path) async => null;
+
+  @override
+  int? contextoCargado(double contextId) => null;
 
   @override
   Future<double?> loadContextFromBytes(Uint8List bytes,

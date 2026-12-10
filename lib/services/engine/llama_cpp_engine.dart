@@ -6,7 +6,6 @@
 // Motor llama.cpp **actual** (Android, Linux, Windows) a través del paquete
 // `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo). Sustituye a
 // `fllama` 0.0.1 (llama.cpp antiguo, sin `gemma3`), que queda solo para iOS.
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -16,6 +15,8 @@ import 'package:vierordt_llm/vierordt_llm.dart';
 import 'package:vierordt_core/vierordt_core.dart';
 import '../generation_coordinator.dart';
 import '../gpu/gpu_settings.dart';
+import '../hardware/ajustes_inferencia.dart';
+import '../hardware/contexto_auto.dart';
 import '../token_bus.dart';
 
 class LlamaCppEngine implements InferenceEngine {
@@ -57,41 +58,83 @@ class LlamaCppEngine implements InferenceEngine {
   Future<double?> loadContext(String path,
       {required int nCtx,
       required int nThreads,
-      required bool useMlock}) async {
+      required bool useMlock,
+      AjustesInferencia ajustes = AjustesInferencia.automaticos}) async {
     try {
-      // nThreads=0: la librería elige (mitad de núcleos: en móvil big.LITTLE
-      // evita los núcleos lentos). En escritorio hay más RAM: el doble de
-      // contexto. En móvil se respeta el tope de ModelManager (memoria del KV).
-      final desktop =
-          Platform.isLinux || Platform.isWindows || Platform.isMacOS;
-      final ctx = desktop ? nCtx * 2 : nCtx;
+      // nCtx llega ya decidido por ModelManager (contexto automático o el del
+      // usuario): antes de B3 aquí se duplicaba en escritorio sin que el núcleo
+      // lo supiera. nThreads=0: la librería elige (mitad de núcleos: en móvil
+      // big.LITTLE evita los núcleos lentos).
+      final opciones = opcionesCarga(ajustes, useMlock: useMlock);
+      final hilos = ajustes.hilos ?? 0;
       final gpu = GpuSettings.instance;
+      final capas = ajustes.capasGpu ?? (gpu.useForThisRun ? -1 : 0);
       LlamaModel model;
-      if (gpu.useForThisRun) {
+      if (capas != 0 && gpu.useForThisRun) {
         await gpu.beginLoad();
         try {
           model = await LlamaModel.load(path,
-              nCtx: ctx, nThreads: 0, nGpuLayers: -1);
-          _log.info('[MODEL] GPU: ${gpu.devices}');
+              nCtx: nCtx,
+              nThreads: hilos,
+              nGpuLayers: capas,
+              options: opciones);
+          _log.info('[MODEL] GPU: ${gpu.devices} capas=$capas '
+              'dispositivo=${opciones.gpuDevice}');
         } on LlamaException catch (e) {
           // Sin cierre pero con error (memoria de vídeo, driver): a CPU.
           _log.warning('[MODEL] falló con GPU ($e); se reintenta en CPU');
-          model = await LlamaModel.load(path, nCtx: ctx, nThreads: 0);
+          model = await LlamaModel.load(path,
+              nCtx: nCtx, nThreads: hilos, options: opciones);
         }
         await gpu.markLoaded();
       } else {
-        model = await LlamaModel.load(path, nCtx: ctx, nThreads: 0);
+        model = await LlamaModel.load(path,
+            nCtx: nCtx, nThreads: hilos, options: opciones);
       }
       final id = _nextId++;
       _models[id] = model;
       _templates[path] = model.chatTemplate;
-      _log.info('[MODEL] llama.cpp ${llamaCppBuild()} nCtx=${model.nCtx}');
+      _log.info('[MODEL] llama.cpp ${llamaCppBuild()} nCtx=${model.nCtx} '
+          'kv=${opciones.typeK.name}/${opciones.typeV.name} '
+          'flash=${opciones.flashAttn ?? "auto"}');
       return id;
     } on LlamaException catch (e) {
       _log.severe('No se pudo cargar $path: $e');
       return null;
     }
   }
+
+  /// Ajustes de carga del usuario → opciones de `vierordt_llm`.
+  @visibleForTesting
+  static LlamaLoadOptions opcionesCarga(AjustesInferencia a,
+          {bool useMlock = false}) =>
+      LlamaLoadOptions(
+        useMmap: a.mmap ?? true,
+        useMlock: a.mlock ?? useMlock,
+        nBatch: a.lote ?? 0,
+        nUbatch: a.loteFisico ?? 0,
+        typeK: KvCacheType.values[(a.tipoK ?? TipoKv.f16).index],
+        typeV: KvCacheType.values[(a.tipoV ?? TipoKv.f16).index],
+        flashAttn: a.flashAttn,
+        gpuDevice: a.dispositivoGpu ?? -1,
+        nThreadsBatch: a.hilosPrefill ?? 0,
+      );
+
+  @override
+  Future<PerfilKv?> leerPerfil(String path) async {
+    final g = await llamaGgufInfo(path);
+    if (g == null) return null;
+    return PerfilKv(
+        nLayer: g.nLayer,
+        nHeadKv: g.nHeadKv,
+        keyLength: g.keyLength,
+        valueLength: g.valueLength,
+        nCtxTrain: g.nCtxTrain,
+        modeloBytes: g.tamanoBytes);
+  }
+
+  @override
+  int? contextoCargado(double contextId) => _models[contextId]?.nCtx;
 
   @override
   Future<double?> loadContextFromBytes(Uint8List bytes,

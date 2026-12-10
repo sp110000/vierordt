@@ -20,7 +20,8 @@ import 'entrada.dart';
 import 'motor.dart';
 
 /// Versión del núcleo. Súbela con cada cambio que altere las respuestas.
-const String versionNucleo = '0.1.0';
+const String versionNucleo =
+    '0.2.0'; // B3: muestreo del usuario y presupuesto por contexto
 
 class Huella {
   final String nucleo;

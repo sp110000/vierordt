@@ -60,6 +60,17 @@ void main() {
     expect(r.fuentes, hasLength(2));
   });
 
+  test('con más contexto se recuperan más fragmentos (B3)', () async {
+    final conocimiento = ConocimientoFalso(List.filled(8, _frag));
+    final a = Asistente(
+      motor: MotorFalso(contexto: 8192),
+      conocimiento: conocimiento,
+      config: ConfigAsistente(instrucciones: '', mensajeSinModelo: (_) => ''),
+    );
+    await a.responder(const Entrada('x'), const []);
+    expect(conocimiento.ultimoTopK, 5);
+  });
+
   test('sin conocimiento ni memoria responde en modo conversacional', () async {
     final motor = MotorFalso();
     final a = Asistente(

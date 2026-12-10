@@ -17,6 +17,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:vierordt_core/vierordt_core.dart';
+import 'hardware/ajustes_inferencia.dart';
+import 'hardware/contexto_auto.dart';
 import 'token_bus.dart';
 
 /// Motor de inferencia abstracto: el **único** punto por el que el resto de la
@@ -37,8 +39,23 @@ abstract class InferenceEngine {
   /// [nCtx] es el tamaño de contexto en tokens. [nThreads] y [useMlock] son
   /// ajustes de tipo llama.cpp (hilos de CPU y fijar los pesos en RAM); una
   /// implementación que no los soporte —p. ej. un backend WASM— puede ignorarlos.
+  ///
+  /// [ajustes] son los de carga del usuario (caché KV, flash attention, GPU,
+  /// lotes…); los `null` quedan en automático. Un motor que no los soporte los
+  /// ignora.
   Future<double?> loadContext(String path,
-      {required int nCtx, required int nThreads, required bool useMlock});
+      {required int nCtx,
+      required int nThreads,
+      required bool useMlock,
+      AjustesInferencia ajustes = AjustesInferencia.automaticos});
+
+  /// Datos de la cabecera GGUF de [path] para calcular la memoria de la caché
+  /// KV (contexto automático), o `null` si el motor no sabe leerlos.
+  Future<PerfilKv?> leerPerfil(String path);
+
+  /// Contexto (tokens) con el que quedó cargado [contextId], si el motor lo
+  /// sabe (puede diferir del pedido: tope de entrenamiento).
+  int? contextoCargado(double contextId);
 
   /// Carga un modelo desde sus **bytes** en memoria (p. ej. un `.gguf` elegido
   /// por el usuario en web, donde no hay descarga a disco) y devuelve el

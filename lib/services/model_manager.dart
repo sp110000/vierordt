@@ -17,6 +17,9 @@ import 'package:logging/logging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'generation_coordinator.dart';
+import 'hardware/ajustes_inferencia.dart';
+import 'hardware/ajustes_store.dart';
+import 'hardware/contexto_auto.dart';
 import 'diagnostics.dart';
 import 'token_bus.dart';
 // Selección del motor de inferencia por plataforma (nativo vs. web).
@@ -97,19 +100,53 @@ class ModelManager extends ChangeNotifier {
 
   final _log = Logger('ModelManager');
 
-  /// Tamaño de contexto (tokens) al cargar el modelo. Acotado a 2048 para
-  /// contener la memoria del KV cache en móvil (2048 cubre el prompt RAG
-  /// ~1.1k tokens + la respuesta 512). Con Qwen2.5 1.5B (~1 GB) hay holgura de
-  /// sobra en gama media; el límite se mantiene por prudencia de memoria.
-  static const int _contextSizeBase = 2048;
+  /// Contexto (tokens) REAL del modelo cargado, o —sin modelo— el que tendría
+  /// por la regla anterior (2048; 4096 con ≥ 7,5 GB). Desde B3 es la única
+  /// fuente: el motor ya no lo duplica a escondidas en escritorio, así que el
+  /// núcleo escala historial y documentos con el valor verdadero.
+  int get contextSize =>
+      _contextoCargado ?? contextoLegado(deviceProfile?.totalRamMb);
+  int? _contextoCargado;
 
-  /// Contexto (tokens) con el que se cargan los modelos: 2048 por defecto y
-  /// 4096 si el equipo tiene 8 GB de RAM o más (la memoria del KV crece con
-  /// él). En escritorio nativo el motor lo duplica (`llama_cpp_engine.dart`).
-  /// Sin medida de RAM (navegador) se queda en 2048.
-  int get contextSize {
-    final ram = deviceProfile?.totalRamMb;
-    return ram != null && ram >= 7500 ? _contextSizeBase * 2 : _contextSizeBase;
+  /// Decide el contexto con el que cargar [ruta]: el que fije el usuario o el
+  /// automático (`contextoAuto`), según la memoria y la cabecera del modelo.
+  Future<int> _contextoPara(String ruta, AjustesInferencia ajustes) async {
+    if (ajustes.contexto != null) return ajustes.contexto!;
+    PerfilKv? perfil;
+    try {
+      perfil = await _engine.leerPerfil(ruta);
+    } catch (e) {
+      _log.warning('[MODEL] cabecera GGUF ilegible ($e): contexto por RAM');
+    }
+    return contextoAuto(
+        plataforma: deviceProfile?.platform ?? (kIsWeb ? 'web' : 'android'),
+        ramMb: deviceProfile?.totalRamMb,
+        perfil: perfil,
+        tipoK: ajustes.tipoK ?? TipoKv.f16,
+        tipoV: ajustes.tipoV ?? TipoKv.f16);
+  }
+
+  /// Carga [ruta] con los ajustes efectivos de [nombre] y deja anotado el
+  /// contexto real.
+  Future<double?> _cargarContexto(String ruta, String nombre) async {
+    final ajustes = AjustesStore.instance.efectivos(nombre);
+    final nCtx = await _contextoPara(ruta, ajustes);
+    _log.info('[MODEL] contexto=$nCtx '
+        '(${ajustes.contexto == null ? "auto" : "usuario"}) '
+        'kv=${ajustes.tipoK?.name ?? "f16"}/${ajustes.tipoV?.name ?? "f16"}');
+    final id = await _engine.loadContext(ruta,
+        nCtx: nCtx,
+        nThreads: 4,
+        // `useMlock=false` (no fijar los pesos en RAM) + `nCtx` acotado evitan
+        // el OOM que provocaba un modelo pesado como Phi-3 Mini (~2.3 GB
+        // fijados + ~1.5 GB de KV a 4096 → Android mataba el proceso). Solo el
+        // usuario puede activarlo, desde Hardware y parámetros.
+        useMlock: false,
+        ajustes: ajustes);
+    if (id != null) {
+      _contextoCargado = _engine.contextoCargado(id) ?? nCtx;
+    }
+    return id;
   }
 
   /// URL (relativa al origen de la app) desde la que **web** intenta auto-cargar
@@ -348,6 +385,8 @@ class ModelManager extends ChangeNotifier {
   /// modelo recomendado si no hay ni selección previa ni modelo en disco:
   /// nunca sustituye un modelo que el usuario ya tiene.
   Future<void> _applyCatalogRecommendation() async {
+    // Antes de cualquier carga: los ajustes deciden contexto y caché KV.
+    await AjustesStore.instance.cargar();
     try {
       deviceProfile = await readDeviceProfile();
       recommendedModel = catalog.recommend(deviceProfile!);
@@ -657,22 +696,11 @@ class ModelManager extends ChangeNotifier {
       // emulado por FUSE. Los fallos de página del prefill a través de FUSE son
       // mucho más caros que sobre el almacenamiento interno, así que el tiempo
       // hasta el primer token depende de dónde esté el fichero.
-      _log.info('[MODEL] Cargando ${id.name} (${sizeMb}MB) nCtx=$contextSize '
-          'useMlock=false ruta=$path');
+      _log.info('[MODEL] Cargando ${id.name} (${sizeMb}MB) ruta=$path');
       logMemory('antes-de-cargar:${id.name}');
       final sw = Stopwatch()..start();
 
-      final contextId = await _engine.loadContext(
-        path,
-        nCtx: contextSize,
-        nThreads: 4,
-        // `useMlock=false` (no fijar los pesos en RAM) + `nCtx` acotado evitan el
-        // OOM que sí provocaba un modelo pesado como Phi-3 Mini (~2.3 GB fijados
-        // + ~1.5 GB de KV cache a 4096 → ~4.5 GB → Android mataba el proceso).
-        // Con Qwen2.5 1.5B (~1 GB) hay holgura, pero la política se mantiene por
-        // prudencia (permite paginar mmap bajo presión de memoria).
-        useMlock: false,
-      );
+      final contextId = await _cargarContexto(path, fileName);
 
       sw.stop();
       logMemory('tras-cargar:${id.name}');
@@ -719,6 +747,7 @@ class ModelManager extends ChangeNotifier {
         await _engine.releaseContext(contextId);
       }
       _contexts.remove(id);
+      if (_contexts.isEmpty) _contextoCargado = null;
       _setState(id, ModelState.downloaded);
       _log.info('Modelo ${id.name} descargado de memoria.');
     } catch (e, stackTrace) {
@@ -764,12 +793,7 @@ class ModelManager extends ChangeNotifier {
   /// Carga en memoria un modelo ya presente en el almacén.
   Future<void> _loadFromLocator(ModelId id, StoredModel stored) async {
     final sw = Stopwatch()..start();
-    final contextId = await _engine.loadContext(
-      stored.locator,
-      nCtx: contextSize,
-      nThreads: 4,
-      useMlock: false,
-    );
+    final contextId = await _cargarContexto(stored.locator, stored.name);
     sw.stop();
     if (contextId == null) {
       throw Exception(t.mmFalloContexto);

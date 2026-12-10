@@ -89,6 +89,8 @@ class VllmBindings {
             Pointer<Utf8> Function()>('vllm_devices'),
         modelInfo = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
             Pointer<Utf8> Function(Pointer<Void>)>('vllm_model_info'),
+        ggufInfo = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Utf8>),
+            Pointer<Utf8> Function(Pointer<Utf8>)>('vllm_gguf_info'),
         generate = lib.lookupFunction<
             Int32 Function(
                 Pointer<Void>,
@@ -135,6 +137,7 @@ class VllmBindings {
   final int Function(Pointer<Void>) nCtx;
   final Pointer<Utf8> Function() devices;
   final Pointer<Utf8> Function(Pointer<Void>) modelInfo;
+  final Pointer<Utf8> Function(Pointer<Utf8>) ggufInfo;
   final int Function(
       Pointer<Void>,
       Pointer<Utf8>,

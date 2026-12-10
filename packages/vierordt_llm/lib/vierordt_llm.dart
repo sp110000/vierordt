@@ -156,6 +156,63 @@ class LlamaModelInfo {
   String toString() => jsonEncode(raw);
 }
 
+/// Forma de un modelo leída de la cabecera del GGUF, SIN cargar los pesos:
+/// basta para calcular cuánta memoria ocupa la caché KV por token.
+class GgufInfo {
+  final String arquitectura;
+  final int nLayer;
+  final int nHead;
+  final int nHeadKv;
+  final int nEmbd;
+  final int keyLength;
+  final int valueLength;
+  final int nCtxTrain;
+  final int tamanoBytes;
+
+  const GgufInfo({
+    required this.arquitectura,
+    required this.nLayer,
+    required this.nHead,
+    required this.nHeadKv,
+    required this.nEmbd,
+    required this.keyLength,
+    required this.valueLength,
+    required this.nCtxTrain,
+    required this.tamanoBytes,
+  });
+
+  factory GgufInfo.fromJson(Map<String, dynamic> j) => GgufInfo(
+        arquitectura: j['arquitectura'] as String? ?? '',
+        nLayer: j['n_layer'] as int? ?? 0,
+        nHead: j['n_head'] as int? ?? 0,
+        nHeadKv: j['n_head_kv'] as int? ?? 0,
+        nEmbd: j['n_embd'] as int? ?? 0,
+        keyLength: j['key_length'] as int? ?? 0,
+        valueLength: j['value_length'] as int? ?? 0,
+        nCtxTrain: j['n_ctx_train'] as int? ?? 0,
+        tamanoBytes: j['tamano_bytes'] as int? ?? 0,
+      );
+
+  @override
+  String toString() => '$arquitectura capas=$nLayer kv=$nHeadKv×'
+      '$keyLength/$valueLength ctxTrain=$nCtxTrain ${tamanoBytes ~/ 1048576}MB';
+}
+
+/// Lee la cabecera de [path] en un isolate aparte (la del vocabulario puede
+/// ocupar decenas de MB). `null` si no es un GGUF legible o no hay librería.
+Future<GgufInfo?> llamaGgufInfo(String path) => Isolate.run(() {
+      try {
+        final p = path.toNativeUtf8();
+        final r = VllmBindings.open().ggufInfo(p);
+        calloc.free(p);
+        if (r == nullptr) return null;
+        return GgufInfo.fromJson(
+            jsonDecode(r.toDartString()) as Map<String, dynamic>);
+      } catch (_) {
+        return null;
+      }
+    });
+
 /// Dispositivos de cálculo (respeta [llamaConfigure]: sin GPU permitida solo
 /// aparece la CPU). Inicializa los backends. Lista vacía si la librería no
 /// está disponible.
