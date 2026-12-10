@@ -427,6 +427,10 @@ class TextosEn extends Textos {
       'On. Finds the passages in your PDFs related to the question even when they use other words.';
 
   @override
+  String get modSemanticaDesactivada =>
+      'Turned off by you. Vierordt only finds passages in your documents that share words with the question. The model stays downloaded: turn it back on whenever you like.';
+
+  @override
   String modSemanticaInactiva(Object displayName, Object sizeMb) {
     return 'Without it, Vierordt only finds the passages in your PDFs that share words with the question. Download the $displayName model ($sizeMb MB, once; it then works offline).';
   }

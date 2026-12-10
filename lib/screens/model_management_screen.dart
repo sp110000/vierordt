@@ -56,75 +56,83 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
 
   // ── Búsqueda por significado (embeddings) ───────────────────────────────
 
-  bool _semBusy = false;
-  String _semPhase = '';
-  double? _semProgress;
-
+  // La instalación (manual o la automática del arranque) la publica
+  // `RagService.instalacion`: la tarjeta solo la refleja.
   Widget _buildSemanticCard() {
-    final active = RagService.instance.isOnnxActive;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(active ? Icons.check_circle : Icons.manage_search,
-                  color: active ? Colors.green : null),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(t.modSemanticaTitulo,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            Text(active
-                ? t.modSemanticaActiva
-                : t.modSemanticaInactiva(
-                    EmbeddingModel.displayName, EmbeddingModel.sizeMb)),
-            if (_semBusy) ...[
-              const SizedBox(height: 12),
-              Text(_semPhase),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(value: _semProgress),
-            ] else if (!active) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: ElevatedButton.icon(
-                  onPressed: _installSemantic,
-                  icon: const Icon(Icons.download),
-                  label: Text(t.modActivar(EmbeddingModel.sizeMb)),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return ValueListenableBuilder<(String, double)?>(
+      valueListenable: RagService.instance.instalacion,
+      builder: (context, progreso, _) {
+        final rag = RagService.instance;
+        final active = rag.isOnnxActive;
+        final String texto;
+        if (progreso != null) {
+          texto = t.modSemanticaInactiva(
+              EmbeddingModel.displayName, EmbeddingModel.sizeMb);
+        } else if (rag.modeloCargado) {
+          texto = active ? t.modSemanticaActiva : t.modSemanticaDesactivada;
+        } else {
+          texto = t.modSemanticaInactiva(
+              EmbeddingModel.displayName, EmbeddingModel.sizeMb);
+        }
+        return Card(
+          margin: const EdgeInsets.only(bottom: 16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(active ? Icons.check_circle : Icons.manage_search,
+                      color: active ? Colors.green : null),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(t.modSemanticaTitulo,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  if (rag.modeloCargado && progreso == null)
+                    Switch(
+                      value: active,
+                      onChanged: (v) async {
+                        await rag.setActiva(v);
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                Text(texto),
+                if (progreso != null) ...[
+                  const SizedBox(height: 12),
+                  Text('${progreso.$1}… ${(progreso.$2 * 100).round()}%'),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(value: progreso.$2),
+                ] else if (!rag.modeloCargado) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: ElevatedButton.icon(
+                      onPressed: _installSemantic,
+                      icon: const Icon(Icons.download),
+                      label: Text(t.modActivar(EmbeddingModel.sizeMb)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
   Future<void> _installSemantic() async {
-    setState(() {
-      _semBusy = true;
-      _semPhase = t.modDescargandoModelo;
-      _semProgress = null;
-    });
     String? error;
     try {
-      await RagService.instance.installSemantic(onProgress: (phase, p) {
-        if (!mounted) return;
-        setState(() {
-          _semPhase = '$phase… ${(p * 100).round()}%';
-          _semProgress = p;
-        });
-      });
+      await RagService.instance.installSemantic();
     } catch (e) {
       error = '$e';
     }
     if (!mounted) return;
-    setState(() => _semBusy = false);
+    setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(error == null
             ? t.modSemanticaActivada

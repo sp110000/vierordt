@@ -433,6 +433,10 @@ class TextosFr extends Textos {
       'Activée. Trouve dans vos PDF les passages liés à la question même s\'ils utilisent d\'autres mots.';
 
   @override
+  String get modSemanticaDesactivada =>
+      'Désactivée par vous. Vierordt ne cherche dans vos documents que les passages qui partagent des mots avec la question. Le modèle reste téléchargé : réactivez-la quand vous voulez.';
+
+  @override
   String modSemanticaInactiva(Object displayName, Object sizeMb) {
     return 'Sans elle, Vierordt ne trouve dans vos PDF que les passages qui partagent des mots avec la question. Téléchargez le modèle $displayName ($sizeMb Mo, une seule fois ; ensuite il fonctionne hors ligne).';
   }

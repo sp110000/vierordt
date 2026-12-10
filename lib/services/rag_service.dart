@@ -17,6 +17,7 @@
 // (`_indexMarker`); al cambiar de modelo se re-indexan (`migrateEmbeddings`).
 
 import '../models/knowledge_chunk.dart';
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import '../services/database_service.dart';
 import 'embedding/embedder.dart';
@@ -44,11 +45,32 @@ class RagService {
   /// Indica si el motor de embeddings semántico está cargado y listo.
   bool _onnxReady = false;
 
+  /// Elección del usuario (`null` = nunca eligió: activada por defecto).
+  bool? _preferencia;
+
+  /// Se usa la búsqueda por significado: modelo cargado y no desactivada.
+  bool get _usar => _onnxReady && _preferencia != false;
+
+  /// Progreso de la instalación en curso (fase, 0..1); `null` si no hay ninguna.
+  /// Lo escucha Gestión de modelos, también para la descarga automática.
+  final ValueNotifier<(String, double)?> instalacion = ValueNotifier(null);
+
+  /// Instalación en vuelo: el botón y el arranque no descargan dos veces.
+  Future<void>? _instalando;
+
+  static const _prefFile = 'busqueda_semantica';
+
   // ─── Inicialización ─────────────────────────────────────────
 
   /// Llama a init() en AppState.init() después de DatabaseService.initialize().
   /// Carga el modelo de embeddings si ya está descargado (sin red).
   Future<void> init() async {
+    try {
+      final pref = (await readCatalogFile(_prefFile))?.trim();
+      _preferencia = pref == 'si' ? true : (pref == 'no' ? false : null);
+    } catch (_) {
+      _preferencia = null;
+    }
     try {
       await _embedder.init();
       _onnxReady = _embedder.isAvailable;
@@ -63,7 +85,45 @@ class RagService {
   }
 
   /// ¿Está activa la búsqueda por significado?
-  bool get isOnnxActive => _onnxReady;
+  bool get isOnnxActive => _usar;
+
+  /// ¿Está el modelo cargado aunque el usuario la haya desactivado?
+  bool get modeloCargado => _onnxReady;
+
+  /// ¿La desactivó el usuario?
+  bool get desactivada => _preferencia == false;
+
+  /// Activa o desactiva la búsqueda por significado y lo recuerda. Desactivar
+  /// no borra el modelo: deja de usarse y de descargarse solo. Al reactivarla
+  /// con el modelo ya cargado se completan los vectores de lo importado
+  /// mientras estaba apagada.
+  Future<void> setActiva(bool activa) async {
+    _preferencia = activa;
+    await writeCatalogFile(_prefFile, activa ? 'si' : 'no');
+    _log.info('Búsqueda por significado ${activa ? "activada" : "desactivada"} '
+        'por el usuario');
+    if (activa && _onnxReady) await migrateEmbeddings();
+  }
+
+  /// Arranque: descarga y activa e5 si procede (activada por defecto, RAM
+  /// suficiente, aún no instalada). Sin conexión o con error, sigue con BM25 y
+  /// lo reintenta en el siguiente arranque. No lanza.
+  Future<void> autoInstalar({required int ramMb}) async {
+    try {
+      final instalado = await isSemanticInstalled();
+      if (!EmbeddingModel.debeAutoInstalar(
+          preferencia: _preferencia, instalado: instalado, ramMb: ramMb)) {
+        return;
+      }
+      _log.info('Búsqueda por significado activada por defecto: descargando '
+          '${EmbeddingModel.displayName} (${EmbeddingModel.sizeMb} MB)');
+      await installSemantic();
+      _log.info('Búsqueda por significado lista');
+    } catch (e) {
+      _log.warning('No se pudo activar la búsqueda por significado al '
+          'arrancar; se sigue con BM25 y se reintentará: $e');
+    }
+  }
 
   /// ¿Está descargado el modelo de embeddings?
   Future<bool> isSemanticInstalled() => _embedder.isInstalled();
@@ -71,13 +131,28 @@ class RagService {
   /// Descarga y activa la búsqueda por significado; después re-indexa los
   /// documentos ya importados. `onProgress(fase, 0..1)`.
   Future<void> installSemantic(
-      {void Function(String phase, double progress)? onProgress}) async {
-    await _embedder.install(
-        onProgress: (p) => onProgress?.call(t.ragDescargando, p));
+      {void Function(String phase, double progress)? onProgress}) {
+    return _instalando ??= _instalar(onProgress).whenComplete(() {
+      _instalando = null;
+      instalacion.value = null;
+    });
+  }
+
+  Future<void> _instalar(
+      void Function(String phase, double progress)? onProgress) async {
+    void avisar(String fase, double p) {
+      instalacion.value = (fase, p);
+      onProgress?.call(fase, p);
+    }
+
+    avisar(t.ragDescargando, 0);
+    await _embedder.install(onProgress: (p) => avisar(t.ragDescargando, p));
     _onnxReady = _embedder.isAvailable;
+    // Instalarla a mano equivale a elegirla.
+    if (_preferencia == false) await setActiva(true);
     await migrateEmbeddings(
         onProgress: (d, total) =>
-            onProgress?.call(t.ragIndexando, total == 0 ? 1 : d / total));
+            avisar(t.ragIndexando, total == 0 ? 1 : d / total));
   }
 
   static const _indexMarker = 'embedding_index';
@@ -95,10 +170,10 @@ class RagService {
     int topK = 3,
     String? category,
   }) async {
-    _log.info('[PIPE] retrieve query="$query" onnxReady=$_onnxReady '
+    _log.info('[PIPE] retrieve query="$query" onnxReady=$_usar '
         'topK=$topK category=$category');
 
-    if (!_onnxReady) {
+    if (!_usar) {
       // El método legacy de DB también debe ser actualizado para soportar categorías.
       // Por ahora, lo llamamos sin categoría.
       final r = await DatabaseService.instance
@@ -209,7 +284,7 @@ class RagService {
   /// Genera embedding para un texto usando el motor activo.
   /// Usado por pdf_processor.dart al insertar nuevos chunks.
   Future<List<double>> encodeText(String text) async {
-    if (_onnxReady) {
+    if (_usar) {
       return _embedder.encode(text);
     }
     // Sin modelo de embeddings no hay vector. Se almacena vacío: la recuperación
@@ -257,5 +332,5 @@ class RagService {
   }
 
   /// Etiqueta descriptiva del motor de búsqueda activo para la UI.
-  String get engineLabel => _onnxReady ? t.ragSemantica : t.ragPalabras;
+  String get engineLabel => _usar ? t.ragSemantica : t.ragPalabras;
 }

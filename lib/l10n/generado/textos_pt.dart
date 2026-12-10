@@ -431,6 +431,10 @@ class TextosPt extends Textos {
       'Ativa. Encontra nos seus PDF os trechos relacionados à pergunta mesmo que usem outras palavras.';
 
   @override
+  String get modSemanticaDesactivada =>
+      'Desativada por você. O Vierordt só busca nos seus documentos os trechos que compartilham palavras com a pergunta. O modelo continua baixado: ative-a de novo quando quiser.';
+
+  @override
   String modSemanticaInactiva(Object displayName, Object sizeMb) {
     return 'Sem ela, o Vierordt só encontra nos seus PDF os trechos que compartilham palavras com a pergunta. Baixe o modelo $displayName ($sizeMb MB, uma única vez; depois funciona sem conexão).';
   }

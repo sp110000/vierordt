@@ -834,6 +834,12 @@ abstract class Textos {
   /// **'Activa. Encuentra en tus PDF los fragmentos relacionados con la pregunta aunque usen otras palabras.'**
   String get modSemanticaActiva;
 
+  /// No description provided for @modSemanticaDesactivada.
+  ///
+  /// In es, this message translates to:
+  /// **'Desactivada por ti. Vierordt solo busca en tus documentos los fragmentos que comparten palabras con la pregunta. El modelo sigue descargado: actívala de nuevo cuando quieras.'**
+  String get modSemanticaDesactivada;
+
   /// No description provided for @modSemanticaInactiva.
   ///
   /// In es, this message translates to:

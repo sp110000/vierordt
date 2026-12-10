@@ -6,7 +6,9 @@
 // Modelo de EMBEDDINGS de la búsqueda por significado: multilingual-e5-small
 // (intfloat, MIT) en GGUF, lo ejecuta el mismo llama.cpp que el chat. Lo genera
 // `.github/workflows/modelos.yml` (los GGUF de terceros traían el tokenizador
-// mal) y se descarga bajo demanda desde Gestión de modelos.
+// mal). Activado por defecto (decisión de dirección, 10/12/2026): se descarga
+// solo al arrancar si el equipo tiene memoria suficiente (ver
+// [EmbeddingModel.debeAutoInstalar]); si no, se ofrece en Gestión de modelos.
 
 /// Datos fijos del modelo de embeddings.
 abstract final class EmbeddingModel {
@@ -34,4 +36,23 @@ abstract final class EmbeddingModel {
   /// valores altos incluso a textos ajenos (~0,72); los relevantes, ≥ ~0,80
   /// (medido con `packages/vierordt_llm/test/embed_e2e_test.dart`).
   static const double minSimilarity = 0.78;
+
+  /// RAM mínima para descargarlo solo al arrancar. Por debajo (gama baja) se
+  /// ofrece en Gestión de modelos en vez de imponerlo: ocupa ~150 MB de RAM
+  /// además del modelo de chat. Si la plataforma no deja leer la RAM se usa
+  /// `DeviceProfile.assumedRamMb` (4 GB), que la supera.
+  static const int ramMinimaAutoMb = 3072;
+
+  /// ¿Hay que descargarlo solo al arrancar?
+  ///
+  /// - [preferencia]: lo que eligió el usuario en Gestión de modelos
+  ///   (`null` = nunca eligió: vale el valor por defecto, activado).
+  /// - [instalado]: el fichero ya está en el equipo (entonces solo se carga).
+  /// - [ramMb]: RAM total efectiva del dispositivo.
+  static bool debeAutoInstalar({
+    required bool? preferencia,
+    required bool instalado,
+    required int ramMb,
+  }) =>
+      preferencia != false && !instalado && ramMb >= ramMinimaAutoMb;
 }

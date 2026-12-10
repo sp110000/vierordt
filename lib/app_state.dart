@@ -27,6 +27,7 @@ import 'package:vierordt_core/vierordt_core.dart';
 import 'services/storage/model_file_ref.dart';
 import 'services/storage/model_source_picker_factory.dart';
 import 'services/idioma/idioma.dart';
+import 'services/platform/device_info.dart';
 
 /// Gestor de estado global de la aplicación.
 ///
@@ -148,6 +149,11 @@ class AppState extends ChangeNotifier {
       unawaited(_migrateEmbeddingsInBackground());
     }
 
+    // Búsqueda por significado activada por defecto: si aún no está, se
+    // descarga en segundo plano (en paralelo con el modelo de chat) cuando el
+    // equipo tiene memoria suficiente. Mientras tanto, y si falla, BM25.
+    if (!AppState.testMode) unawaited(_autoSemantica());
+
     if (!AppState.testMode) {
       _log.info('Inicializando ModelManager...');
       // Escuchar ANTES de inicializar: la descarga automática del modelo
@@ -158,6 +164,16 @@ class AppState extends ChangeNotifier {
       _log.info('Motor general nativo disponible: $nativeModelAvailable');
     } else {
       nativeModelAvailable = false;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _autoSemantica() async {
+    try {
+      final perfil = await readDeviceProfile();
+      await RagService.instance.autoInstalar(ramMb: perfil.effectiveRamMb);
+    } catch (e) {
+      _log.warning('Búsqueda por significado automática: $e');
     }
     notifyListeners();
   }

@@ -33,6 +33,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   15/16), sin repetir las instrucciones. Con 0.5B, 13/16 (antes 14/16): la
   diferencia son casos sueltos de un modelo pequeño y el banco de respuestas
   es todavía chico para concluir (`docs/19`).
+- **Búsqueda por significado activada por defecto.** Al arrancar, si no está,
+  Vierordt descarga en segundo plano el modelo multilingual-e5-small (92 MB, una
+  sola vez) y lo usa: encuentra en los documentos lo que se pregunta con otras
+  palabras (paráfrasis del 45 % al 91 % en el banco). En equipos de menos de
+  3 GB de RAM no se impone: se ofrece en Gestión de modelos. Se puede apagar
+  ahí con un interruptor (el modelo no se borra y deja de descargarse solo).
+  Sin conexión, o si la descarga falla, sigue la búsqueda por palabras y se
+  reintenta en el siguiente arranque.
 - Web: el selector de idioma ya no hace que el navegador pida una fuente a
   fonts.gstatic.com (la app no sale a internet al abrir Ajustes).
 

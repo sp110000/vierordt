@@ -431,6 +431,10 @@ class TextosEs extends Textos {
       'Activa. Encuentra en tus PDF los fragmentos relacionados con la pregunta aunque usen otras palabras.';
 
   @override
+  String get modSemanticaDesactivada =>
+      'Desactivada por ti. Vierordt solo busca en tus documentos los fragmentos que comparten palabras con la pregunta. El modelo sigue descargado: actívala de nuevo cuando quieras.';
+
+  @override
   String modSemanticaInactiva(Object displayName, Object sizeMb) {
     return 'Sin ella, Vierordt solo encuentra en tus PDF los fragmentos que comparten palabras con la pregunta. Descarga el modelo $displayName ($sizeMb MB, una sola vez; después funciona sin conexión).';
   }

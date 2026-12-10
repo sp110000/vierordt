@@ -122,6 +122,7 @@
   "modGestion": "Gestão de modelos",
   "modSemanticaTitulo": "Busca por significado nos documentos",
   "modSemanticaActiva": "Ativa. Encontra nos seus PDF os trechos relacionados à pergunta mesmo que usem outras palavras.",
+  "modSemanticaDesactivada": "Desativada por você. O Vierordt só busca nos seus documentos os trechos que compartilham palavras com a pergunta. O modelo continua baixado: ative-a de novo quando quiser.",
   "modSemanticaInactiva": "Sem ela, o Vierordt só encontra nos seus PDF os trechos que compartilham palavras com a pergunta. Baixe o modelo {displayName} ({sizeMb} MB, uma única vez; depois funciona sem conexão).",
   "modActivar": "Ativar ({sizeMb} MB)",
   "modDescargandoModelo": "Baixando modelo…",
