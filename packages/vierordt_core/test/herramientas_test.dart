@@ -53,4 +53,45 @@ void main() {
     expect(b, contains('calculadora: 12*7 = 84'));
     expect(Herramientas.bloque(const []), isEmpty);
   });
+
+  group('otros idiomas (B2 · A3)', () {
+    final ahora = DateTime(2026, 12, 9, 10, 30); // miércoles
+    String r(String q) =>
+        Herramientas.ejecutar(q, ahora: ahora).map((x) => '$x').join(' | ');
+
+    test('raíz cuadrada en pt, fr, en y sqrt', () {
+      expect(r('Qual é a raiz quadrada de 144?'), contains('= 12'));
+      expect(r('Quelle est la racine carrée de 144 ?'), contains('= 12'));
+      expect(r('What is the square root of 144?'), contains('= 12'));
+      expect(r('sqrt(2)'), contains('= 1.4142'));
+    });
+
+    test('porcentaje con «do», «du»', () {
+      expect(r('20% do 50'), contains('= 10'));
+      expect(r('20 % du 50'), contains('= 10'));
+    });
+
+    test('conversiones con conectores y unidades de pt, fr, en', () {
+      expect(r('Converta 10 milhas para km'), contains('= 16.0934'));
+      expect(r('Convertis 70 kg en livres'), contains('= 154.3236'));
+      expect(r('Convert 3 feet into inches'), contains('= 36'));
+      expect(r('2 heures en minutes'), contains('= 120'));
+    });
+
+    test('la fecha se escribe en el idioma de la pregunta', () {
+      expect(r('¿Qué día es hoy?'),
+          contains('miércoles 9 de diciembre de 2026, 10:30'));
+      expect(r('Que dia é hoje?'),
+          contains('quarta-feira, 9 de dezembro de 2026, 10:30'));
+      expect(r("Quel jour sommes-nous aujourd'hui ?"),
+          contains('mercredi 9 décembre 2026, 10:30'));
+      expect(r('What day is it today?'),
+          contains('Wednesday, December 9, 2026, 10:30'));
+    });
+
+    test('sin petición no hay resultado', () {
+      expect(r('Bonjour, comment allez-vous ?'), isEmpty);
+      expect(r('I walked 5 km yesterday'), isEmpty);
+    });
+  });
 }

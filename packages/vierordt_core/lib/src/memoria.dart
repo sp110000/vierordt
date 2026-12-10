@@ -18,14 +18,20 @@ abstract interface class FuenteMemoria {
   Future<void> recordar(String texto);
 }
 
+// «Recuerda que …» en es, pt, fr y en (B2 · A3). Para un idioma nuevo, añade
+// su fórmula de cortesía y su verbo aquí, con un caso en los tests.
 final RegExp _pide = RegExp(
-    r'^\s*(?:por\s+favor,?\s+)?recuerda(?:\s+que|:)\s+(.+)$',
+    r'^\s*(?:(?:por\s+favor|please|s.il\s+(?:te|vous)\s+pla[iî]t),?\s+)?'
+    r'(?:recuerda|lembre(?:-se)?|lembra|souviens-toi|rappelle-toi|'
+    r'remember|n.oublie\s+pas)'
+    r'(?:\s+(?:que|de\s+que|that)|:)\s+(.+)$',
     caseSensitive: false,
     dotAll: true);
 
 /// Lo que hay que recordar en [mensaje] («Recuerda que …»), o `null`.
 ///
-/// Hoy solo reconoce español (A3 lo ampliará a más idiomas).
+/// Reconoce español, portugués, francés e inglés («Lembre que…»,
+/// «Souviens-toi que…», «Remember that…»).
 String? extraerRecuerdo(String mensaje) {
   final m = _pide.firstMatch(mensaje);
   if (m == null) return null;

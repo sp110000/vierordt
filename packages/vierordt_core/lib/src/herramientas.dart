@@ -53,10 +53,14 @@ class Herramientas {
   static final RegExp _expr = RegExp(
       r'[\(\-]?\d[\d.,]*\s*(?:[\+\-\*/x×÷\^]\s*[\(\-]?\d[\d.,]*\s*\)*\s*)+');
   static final RegExp _porcentaje = RegExp(
-      r'(\d[\d.,]*)\s*%\s*(?:de|of)\s*(\d[\d.,]*)',
+      r'(\d[\d.,]*)\s*%\s*(?:de|of|do|da|du|des)\s*(\d[\d.,]*)',
       caseSensitive: false);
+  // es «raíz (cuadrada) de», pt «raiz (quadrada) de», fr «racine (carrée)
+  // de», en «square root of», y `sqrt(…)`/`√`.
   static final RegExp _raiz = RegExp(
-      r'ra[ií]z(?:\s+cuadrada)?\s+de\s+(\d[\d.,]*)',
+      r'(?:ra[ií]z(?:\s+(?:cuadrada|quadrada))?\s+de|'
+      r'racine(?:\s+carr[ée]e)?\s+de|square\s+root\s+of|sqrt\s*\(?|√)'
+      r'\s*(\d[\d.,]*)',
       caseSensitive: false);
 
   static List<ResultadoHerramienta> _calculos(String s) {
@@ -167,11 +171,33 @@ class Herramientas {
     'h': ('tiempo', 3600), 'horas': ('tiempo', 3600), 'min': ('tiempo', 60),
     'minutos': ('tiempo', 60), 's': ('tiempo', 1), 'segundos': ('tiempo', 1),
     'días': ('tiempo', 86400), 'dias': ('tiempo', 86400),
+    // portugués, francés e inglés (B2 · A3)
+    'milhas': ('longitud', 1609.344), 'miles': ('longitud', 1609.344),
+    'milles': ('longitud', 1609.344), 'pés': ('longitud', 0.3048),
+    'feet': ('longitud', 0.3048), 'pieds': ('longitud', 0.3048),
+    'polegadas': ('longitud', 0.0254), 'inches': ('longitud', 0.0254),
+    'pouces': ('longitud', 0.0254), 'metros': ('longitud', 1),
+    'meters': ('longitud', 1), 'metres': ('longitud', 1),
+    'mètres': ('longitud', 1), 'quilômetros': ('longitud', 1000),
+    'kilometers': ('longitud', 1000), 'kilomètres': ('longitud', 1000),
+    'livres': ('masa', 0.45359237), 'pounds': ('masa', 0.45359237),
+    'lbs': ('masa', 0.45359237), 'quilos': ('masa', 1), 'kilos': ('masa', 1),
+    'kilograms': ('masa', 1), 'gramas': ('masa', 0.001),
+    'grams': ('masa', 0.001), 'grammes': ('masa', 0.001),
+    'ounces': ('masa', 0.028349523125), 'onces': ('masa', 0.028349523125),
+    'galões': ('volumen', 3.785411784), 'gallons': ('volumen', 3.785411784),
+    'liters': ('volumen', 1), 'litres': ('volumen', 1),
+    'hours': ('tiempo', 3600), 'heures': ('tiempo', 3600),
+    'minutes': ('tiempo', 60), 'seconds': ('tiempo', 1),
+    'secondes': ('tiempo', 1), 'days': ('tiempo', 86400),
+    'jours': ('tiempo', 86400),
   };
 
   static final RegExp _conv = RegExp(
-      r'(-?\d[\d.,]*)\s*(°?[cfk]|[a-zµíá]+)\s+(?:a|en|to|in)\s+(°?[cfk]|[a-zµíá]+)\b',
-      caseSensitive: false);
+      r'(-?\d[\d.,]*)\s*(°?[cfk]|[a-zµíáéèêôõãç]+)\s+'
+      r'(?:a|en|to|in|into|para)\s+(°?[cfk]|[a-zµíáéèêôõãç]+)(?!\p{L})',
+      caseSensitive: false,
+      unicode: true);
 
   static List<ResultadoHerramienta> _conversiones(String s) {
     final out = <ResultadoHerramienta>[];
@@ -208,45 +234,150 @@ class Herramientas {
 
   // ──────────────────────────────── Fecha ─────────────────────────────────
 
-  static final RegExp _pideFecha = RegExp(
-      r'(qu[eé]\s+(d[ií]a|fecha|hora)|fecha\s+de\s+hoy|d[ií]a\s+es\s+hoy|'
-      r'hoy\s+es|qu[eé]\s+hora\s+es)',
-      caseSensitive: false);
+  // Petición de fecha u hora por idioma. La fecha se escribe en el idioma de
+  // la pregunta (para no invitar al modelo a cambiar de idioma); la salida en
+  // español no cambia (el prompt está congelado). El español va el ÚLTIMO: su
+  // patrón («que día…») también casaría con «Que dia é hoje?».
+  // idioma de la pregunta, para no invitar al modelo a cambiar de idioma.
+  static final Map<String, RegExp> _pideFecha = {
+    'pt': RegExp(
+        r'(que\s+(dia|data|horas)\s+(é|e|são|sao)(?!\p{L})|data\s+de\s+hoje|'
+        r'dia\s+é\s+hoje|hoje\s+é)',
+        caseSensitive: false,
+        unicode: true),
+    'fr': RegExp(
+        r"(quel\s+jour|quelle\s+(est\s+la\s+)?date|quelle\s+heure|"
+        r"date\s+d.aujourd.hui|aujourd.hui\s+(c.est|nous\s+sommes))",
+        caseSensitive: false),
+    'en': RegExp(
+        r"(what\s+(day|date|time)\s+is\s+it|what.s\s+the\s+(date|time)|"
+        r"what\s+is\s+(the\s+date|today.s\s+date|the\s+time)|today.s\s+date)",
+        caseSensitive: false),
+    'es': RegExp(
+        r'(qu[eé]\s+(d[ií]a|fecha|hora)|fecha\s+de\s+hoy|d[ií]a\s+es\s+hoy|'
+        r'hoy\s+es|qu[eé]\s+hora\s+es)',
+        caseSensitive: false),
+  };
 
-  static const _dias = [
-    'lunes',
-    'martes',
-    'miércoles',
-    'jueves',
-    'viernes',
-    'sábado',
-    'domingo'
-  ];
-  static const _meses = [
-    'enero',
-    'febrero',
-    'marzo',
-    'abril',
-    'mayo',
-    'junio',
-    'julio',
-    'agosto',
-    'septiembre',
-    'octubre',
-    'noviembre',
-    'diciembre'
-  ];
+  static const _dias = {
+    'es': [
+      'lunes',
+      'martes',
+      'miércoles',
+      'jueves',
+      'viernes',
+      'sábado',
+      'domingo'
+    ],
+    'pt': [
+      'segunda-feira',
+      'terça-feira',
+      'quarta-feira',
+      'quinta-feira',
+      'sexta-feira',
+      'sábado',
+      'domingo'
+    ],
+    'fr': [
+      'lundi',
+      'mardi',
+      'mercredi',
+      'jeudi',
+      'vendredi',
+      'samedi',
+      'dimanche'
+    ],
+    'en': [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ],
+  };
+  static const _meses = {
+    'es': [
+      'enero',
+      'febrero',
+      'marzo',
+      'abril',
+      'mayo',
+      'junio',
+      'julio',
+      'agosto',
+      'septiembre',
+      'octubre',
+      'noviembre',
+      'diciembre'
+    ],
+    'pt': [
+      'janeiro',
+      'fevereiro',
+      'março',
+      'abril',
+      'maio',
+      'junho',
+      'julho',
+      'agosto',
+      'setembro',
+      'outubro',
+      'novembro',
+      'dezembro'
+    ],
+    'fr': [
+      'janvier',
+      'février',
+      'mars',
+      'avril',
+      'mai',
+      'juin',
+      'juillet',
+      'août',
+      'septembre',
+      'octobre',
+      'novembre',
+      'décembre'
+    ],
+    'en': [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
+    ],
+  };
 
   static ResultadoHerramienta? _fecha(String s, DateTime ahora) {
-    if (!_pideFecha.hasMatch(s)) return null;
+    String? idioma;
+    for (final e in _pideFecha.entries) {
+      if (e.value.hasMatch(s)) {
+        idioma = e.key;
+        break;
+      }
+    }
+    if (idioma == null) return null;
     final hh = ahora.hour.toString().padLeft(2, '0');
     final mm = ahora.minute.toString().padLeft(2, '0');
+    final dia = _dias[idioma]![ahora.weekday - 1];
+    final mes = _meses[idioma]![ahora.month - 1];
+    final d = ahora.day, y = ahora.year;
+    final texto = switch (idioma) {
+      'en' => '$dia, $mes $d, $y, $hh:$mm',
+      'pt' => '$dia, $d de $mes de $y, $hh:$mm',
+      'fr' => '$dia $d $mes $y, $hh:$mm',
+      _ => '$dia $d de $mes de $y, $hh:$mm',
+    };
     return ResultadoHerramienta(
-      'reloj del dispositivo',
-      'fecha y hora actuales',
-      '${_dias[ahora.weekday - 1]} ${ahora.day} de ${_meses[ahora.month - 1]} '
-          'de ${ahora.year}, $hh:$mm',
-    );
+        'reloj del dispositivo', 'fecha y hora actuales', texto);
   }
 }
 

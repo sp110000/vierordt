@@ -16,6 +16,20 @@ void main() {
     });
     test('ignora lo demás y los extremos de longitud', () {
       expect(extraerRecuerdo('¿Recuerdas la receta?'), isNull);
+    });
+
+    test('reconoce la petición en portugués, francés e inglés', () {
+      expect(extraerRecuerdo('Lembre que eu moro em Recife.'),
+          'Eu moro em Recife');
+      expect(extraerRecuerdo('Lembre-se de que sou vegetariano'),
+          'Sou vegetariano');
+      expect(extraerRecuerdo("Souviens-toi que j'habite à Dakar."),
+          "J'habite à Dakar");
+      expect(extraerRecuerdo('Please remember that my dog is called Tor!'),
+          'My dog is called Tor');
+      expect(
+          extraerRecuerdo("N'oublie pas que je parle wolof"), 'Je parle wolof');
+      expect(extraerRecuerdo('Do you remember the recipe?'), isNull);
       expect(extraerRecuerdo('Recuerda que ab'), isNull);
       expect(extraerRecuerdo('Recuerda que ${'x' * 401}'), isNull);
     });
