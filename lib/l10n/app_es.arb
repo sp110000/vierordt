@@ -1,0 +1,10 @@
+{
+  "@@locale": "es",
+  "idiomaSeccion": "IDIOMA",
+  "idiomaTitulo": "Idioma de la aplicación",
+  "idiomaSistema": "Como el sistema",
+  "idiomaAviso": "Vierordt responde en el idioma en que le escribas, sea cual sea el de la interfaz.",
+  "@idiomaAviso": {
+    "description": "Aclara que el idioma de la interfaz no limita el de las respuestas."
+  }
+}

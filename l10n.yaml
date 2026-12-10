@@ -1,0 +1,9 @@
+# Textos de la interfaz (B2 · A1). La plantilla es el español; cada idioma es
+# un .arb en lib/l10n. Para añadir uno: copia app_es.arb a app_<código>.arb,
+# tradúcelo y añade su Locale a Idioma.soportados (lib/services/idioma/).
+arb-dir: lib/l10n
+template-arb-file: app_es.arb
+output-localization-file: textos.dart
+output-class: Textos
+output-dir: lib/l10n/generado
+nullable-getter: false

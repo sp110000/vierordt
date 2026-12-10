@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'l10n/generado/textos.dart';
+import 'services/idioma/idioma.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logging/logging.dart';
@@ -43,6 +45,8 @@ void main() {
 
     // Inicializar el sistema de internacionalización de fechas
     await initializeDateFormatting();
+    // Idioma de la interfaz (elección guardada o el del sistema).
+    await Idioma.instance.init();
 
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -296,12 +300,23 @@ class VierordtApp extends StatelessWidget {
       // 2. ChangeNotifierProvider ahora envuelve a MaterialApp.
       child: ChangeNotifierProvider(
         create: (context) => AppState()..init(),
-        child: MaterialApp(
-          title: 'Vierordt',
-          debugShowCheckedModeBanner: false,
-          theme: _buildTheme(),
-          // 3. MainScreenWrapper ya no necesita crear el provider.
-          home: const MainScreenWrapper(),
+        // Al cambiar de idioma se reconstruye la app entera (clave por idioma):
+        // los textos se leen con `t` (sin contexto) y no se suscriben al
+        // cambio. Se vuelve a la pantalla principal; el estado (AppState) se
+        // conserva porque vive por encima.
+        child: ListenableBuilder(
+          listenable: Idioma.instance,
+          builder: (context, _) => MaterialApp(
+            key: ValueKey(Idioma.instance.locale),
+            title: 'Vierordt',
+            debugShowCheckedModeBanner: false,
+            theme: _buildTheme(),
+            locale: Idioma.instance.locale,
+            supportedLocales: Idioma.soportados,
+            localizationsDelegates: Textos.localizationsDelegates,
+            // 3. MainScreenWrapper ya no necesita crear el provider.
+            home: const MainScreenWrapper(),
+          ),
         ),
       ),
     );

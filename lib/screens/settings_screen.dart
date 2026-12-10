@@ -13,6 +13,7 @@ import '../app_state.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
 import '../services/gpu/gpu_settings.dart';
+import '../services/idioma/idioma.dart';
 import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
@@ -59,6 +60,10 @@ class SettingsScreen extends StatelessWidget {
               const _ApiSection(),
               const SizedBox(height: 20),
             ],
+
+            _SectionHeader(label: t.idiomaSeccion),
+            const _IdiomaSection(),
+            const SizedBox(height: 20),
 
             const _SectionHeader(label: 'MEMORIA, LEGAL Y SOPORTE'),
             const _LegalSection(),
@@ -405,6 +410,44 @@ class _GpuSection extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Selector del idioma de la interfaz (B2 · A1).
+class _IdiomaSection extends StatelessWidget {
+  const _IdiomaSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final idioma = Idioma.instance;
+    final opciones = <String?, String>{
+      null: t.idiomaSistema,
+      for (final e in Idioma.nombres.entries) e.key: e.value,
+    };
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.translate, color: AppColors.text),
+        title: Text(t.idiomaTitulo,
+            style: const TextStyle(color: AppColors.text, fontSize: 14)),
+        subtitle: Text(t.idiomaAviso,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+        trailing: DropdownButton<String?>(
+          value: idioma.elegido,
+          underline: const SizedBox.shrink(),
+          dropdownColor: AppColors.surface,
+          style: const TextStyle(color: AppColors.text, fontSize: 14),
+          items: [
+            for (final e in opciones.entries)
+              DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
+          ],
+          onChanged: idioma.elegir,
+        ),
+      ),
     );
   }
 }

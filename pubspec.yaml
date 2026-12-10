@@ -60,7 +60,10 @@ dependencies:
   # compatible con Flutter 3.38.10 / Dart 3.10.9. No subir a ^34 sin subir el SDK.
   syncfusion_flutter_pdf: ^33.2.0
 
-  # Internacionalización (fechas en español)
+  # Internacionalización: textos de la interfaz (ARB en lib/l10n, B2 · A1) y
+  # fechas. flutter_localizations viene con el SDK (sin red ni versión aparte).
+  flutter_localizations:
+    sdk: flutter
   intl: ^0.20.0
 
   # Reconocimiento óptico de caracteres (OCR)
@@ -98,6 +101,8 @@ flutter_native_splash:
 
 flutter:
   uses-material-design: true
+  # Genera AppLocalizations (Textos) a partir de lib/l10n/*.arb (l10n.yaml).
+  generate: true
 
   # Textos de licencia de terceros que no vienen de pub (llama.cpp, wllama,
   # pdf.js, tesseract.js, modelo e5, letras). Los muestra «Licencias de
