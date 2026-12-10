@@ -1391,6 +1391,288 @@ abstract class Textos {
   /// In es, this message translates to:
   /// **' ({n} ficheros binarios saltados)'**
   String impBinariosSaltados(Object n);
+
+  /// No description provided for @hwTitulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Hardware y parámetros'**
+  String get hwTitulo;
+
+  /// No description provided for @hwSub.
+  ///
+  /// In es, this message translates to:
+  /// **'Contexto, caché, GPU y muestreo del modelo'**
+  String get hwSub;
+
+  /// No description provided for @hwPerfil.
+  ///
+  /// In es, this message translates to:
+  /// **'Perfil'**
+  String get hwPerfil;
+
+  /// No description provided for @hwGeneral.
+  ///
+  /// In es, this message translates to:
+  /// **'General (todos los modelos)'**
+  String get hwGeneral;
+
+  /// No description provided for @hwDelModelo.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo {modelo}'**
+  String hwDelModelo(Object modelo);
+
+  /// No description provided for @hwBasico.
+  ///
+  /// In es, this message translates to:
+  /// **'Básico'**
+  String get hwBasico;
+
+  /// No description provided for @hwAvanzado.
+  ///
+  /// In es, this message translates to:
+  /// **'Avanzado'**
+  String get hwAvanzado;
+
+  /// No description provided for @hwAuto.
+  ///
+  /// In es, this message translates to:
+  /// **'Automático'**
+  String get hwAuto;
+
+  /// No description provided for @hwContexto.
+  ///
+  /// In es, this message translates to:
+  /// **'Contexto (tokens)'**
+  String get hwContexto;
+
+  /// No description provided for @hwContextoAyuda.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuánto texto tiene presente a la vez: historial y documentos. Más contexto usa más memoria y tarda más en empezar a responder.'**
+  String get hwContextoAyuda;
+
+  /// No description provided for @hwCacheKv.
+  ///
+  /// In es, this message translates to:
+  /// **'Caché de contexto (KV)'**
+  String get hwCacheKv;
+
+  /// No description provided for @hwCacheKvAyuda.
+  ///
+  /// In es, this message translates to:
+  /// **'q8_0 ocupa casi la mitad que f16 con una pérdida de calidad mínima; q4_0, menos aún pero con más pérdida.'**
+  String get hwCacheKvAyuda;
+
+  /// No description provided for @hwTemperatura.
+  ///
+  /// In es, this message translates to:
+  /// **'Temperatura'**
+  String get hwTemperatura;
+
+  /// No description provided for @hwTemperaturaAyuda.
+  ///
+  /// In es, this message translates to:
+  /// **'Baja: respuestas precisas y repetibles. Alta: más variadas.'**
+  String get hwTemperaturaAyuda;
+
+  /// No description provided for @hwMaxTokens.
+  ///
+  /// In es, this message translates to:
+  /// **'Longitud máxima de la respuesta (tokens)'**
+  String get hwMaxTokens;
+
+  /// No description provided for @hwMemoria.
+  ///
+  /// In es, this message translates to:
+  /// **'Caché KV estimada: {kv} MB'**
+  String hwMemoria(Object kv);
+
+  /// No description provided for @hwMemoriaAviso.
+  ///
+  /// In es, this message translates to:
+  /// **'Puede no caber en la memoria de este equipo: si la app se cierra o va lenta, baja el contexto o usa q8_0.'**
+  String get hwMemoriaAviso;
+
+  /// No description provided for @hwFlash.
+  ///
+  /// In es, this message translates to:
+  /// **'Flash attention'**
+  String get hwFlash;
+
+  /// No description provided for @hwSi.
+  ///
+  /// In es, this message translates to:
+  /// **'Sí'**
+  String get hwSi;
+
+  /// No description provided for @hwNo.
+  ///
+  /// In es, this message translates to:
+  /// **'No'**
+  String get hwNo;
+
+  /// No description provided for @hwHilos.
+  ///
+  /// In es, this message translates to:
+  /// **'Hilos de CPU (generación)'**
+  String get hwHilos;
+
+  /// No description provided for @hwHilosPrefill.
+  ///
+  /// In es, this message translates to:
+  /// **'Hilos de CPU (lectura del prompt)'**
+  String get hwHilosPrefill;
+
+  /// No description provided for @hwLote.
+  ///
+  /// In es, this message translates to:
+  /// **'Lote lógico'**
+  String get hwLote;
+
+  /// No description provided for @hwLoteFisico.
+  ///
+  /// In es, this message translates to:
+  /// **'Lote físico'**
+  String get hwLoteFisico;
+
+  /// No description provided for @hwCapasGpu.
+  ///
+  /// In es, this message translates to:
+  /// **'Capas en GPU (-1 = todas)'**
+  String get hwCapasGpu;
+
+  /// No description provided for @hwDispositivoGpu.
+  ///
+  /// In es, this message translates to:
+  /// **'Dispositivo GPU (índice)'**
+  String get hwDispositivoGpu;
+
+  /// No description provided for @hwMlock.
+  ///
+  /// In es, this message translates to:
+  /// **'Fijar el modelo en RAM (mlock)'**
+  String get hwMlock;
+
+  /// No description provided for @hwMmap.
+  ///
+  /// In es, this message translates to:
+  /// **'Mapear el modelo desde disco (mmap)'**
+  String get hwMmap;
+
+  /// No description provided for @hwTopP.
+  ///
+  /// In es, this message translates to:
+  /// **'Top-p'**
+  String get hwTopP;
+
+  /// No description provided for @hwTopK.
+  ///
+  /// In es, this message translates to:
+  /// **'Top-k'**
+  String get hwTopK;
+
+  /// No description provided for @hwMinP.
+  ///
+  /// In es, this message translates to:
+  /// **'Min-p'**
+  String get hwMinP;
+
+  /// No description provided for @hwRepeticion.
+  ///
+  /// In es, this message translates to:
+  /// **'Penalización por repetición'**
+  String get hwRepeticion;
+
+  /// No description provided for @hwPresencia.
+  ///
+  /// In es, this message translates to:
+  /// **'Penalización por presencia'**
+  String get hwPresencia;
+
+  /// No description provided for @hwFrecuencia.
+  ///
+  /// In es, this message translates to:
+  /// **'Penalización por frecuencia'**
+  String get hwFrecuencia;
+
+  /// No description provided for @hwSemilla.
+  ///
+  /// In es, this message translates to:
+  /// **'Semilla'**
+  String get hwSemilla;
+
+  /// No description provided for @hwVacioAuto.
+  ///
+  /// In es, this message translates to:
+  /// **'Vacío = automático'**
+  String get hwVacioAuto;
+
+  /// No description provided for @hwGuardar.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar'**
+  String get hwGuardar;
+
+  /// No description provided for @hwRestaurar.
+  ///
+  /// In es, this message translates to:
+  /// **'Restaurar recomendados'**
+  String get hwRestaurar;
+
+  /// No description provided for @hwGuardado.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustes guardados'**
+  String get hwGuardado;
+
+  /// No description provided for @hwRecargar.
+  ///
+  /// In es, this message translates to:
+  /// **'Recargar el modelo'**
+  String get hwRecargar;
+
+  /// No description provided for @hwRecargaPendiente.
+  ///
+  /// In es, this message translates to:
+  /// **'Hay cambios (contexto, caché, GPU…) que se aplican al recargar el modelo.'**
+  String get hwRecargaPendiente;
+
+  /// No description provided for @hwRecargado.
+  ///
+  /// In es, this message translates to:
+  /// **'Modelo recargado'**
+  String get hwRecargado;
+
+  /// No description provided for @hwNoRecargable.
+  ///
+  /// In es, this message translates to:
+  /// **'No se puede recargar ahora (sin modelo o respondiendo).'**
+  String get hwNoRecargable;
+
+  /// No description provided for @hwContextoActual.
+  ///
+  /// In es, this message translates to:
+  /// **'Contexto en uso: {n} tokens'**
+  String hwContextoActual(Object n);
+
+  /// No description provided for @hwNoWeb.
+  ///
+  /// In es, this message translates to:
+  /// **'En el navegador no hay GPU, mlock ni mmap: esos ajustes no aplican.'**
+  String get hwNoWeb;
+
+  /// No description provided for @hwValorInvalido.
+  ///
+  /// In es, this message translates to:
+  /// **'Valor no válido'**
+  String get hwValorInvalido;
+
+  /// No description provided for @hwMuestreoAyuda.
+  ///
+  /// In es, this message translates to:
+  /// **'La temperatura y el resto del muestreo se aplican en la siguiente respuesta, sin recargar.'**
+  String get hwMuestreoAyuda;
 }
 
 class _TextosDelegate extends LocalizationsDelegate<Textos> {

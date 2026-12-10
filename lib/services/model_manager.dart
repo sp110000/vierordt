@@ -108,16 +108,64 @@ class ModelManager extends ChangeNotifier {
       _contextoCargado ?? contextoLegado(deviceProfile?.totalRamMb);
   int? _contextoCargado;
 
+  /// Nombre del modelo cuyo perfil de ajustes se usa (el último cargado).
+  String? claveAjustes;
+
+  /// Cabecera del modelo cargado (memoria de la caché KV), si el motor la lee.
+  PerfilKv? perfilActivo;
+
+  /// Ajustes con los que se cargó el modelo actual: si los de carga cambian,
+  /// hay que recargar para aplicarlos.
+  AjustesInferencia? ajustesCargados;
+
+  /// Muestreo del usuario para la próxima respuesta (perfil del modelo sobre
+  /// el general). Se aplica sin recargar.
+  Muestreo get muestreoUsuario =>
+      AjustesStore.instance.efectivos(claveAjustes).muestreo;
+
+  /// ¿Hay ajustes de carga guardados que el modelo cargado aún no usa?
+  bool get recargaPendiente {
+    final cargados = ajustesCargados;
+    if (cargados == null || getState(ModelId.general) != ModelState.ready) {
+      return false;
+    }
+    return AjustesStore.instance.efectivos(claveAjustes).cambiaCarga(cargados);
+  }
+
+  /// Vuelve a cargar el modelo activo con los ajustes guardados. `false` si no
+  /// hay modelo listo o está generando (no se interrumpe una respuesta).
+  Future<bool> recargarModelo() async {
+    const id = ModelId.general;
+    if (getState(id) != ModelState.ready || _isGenerating[id] == true) {
+      return false;
+    }
+    final stored = _activeModel;
+    await unloadModel(id, force: true);
+    if (stored != null) {
+      _setState(id, ModelState.loading);
+      try {
+        await _loadFromLocator(id, stored);
+      } catch (e) {
+        _setState(id, ModelState.error, error: t.mmFalloContexto);
+        rethrow;
+      }
+    } else {
+      await loadModel(id);
+    }
+    return true;
+  }
+
   /// Decide el contexto con el que cargar [ruta]: el que fije el usuario o el
   /// automático (`contextoAuto`), según la memoria y la cabecera del modelo.
   Future<int> _contextoPara(String ruta, AjustesInferencia ajustes) async {
-    if (ajustes.contexto != null) return ajustes.contexto!;
     PerfilKv? perfil;
     try {
       perfil = await _engine.leerPerfil(ruta);
     } catch (e) {
       _log.warning('[MODEL] cabecera GGUF ilegible ($e): contexto por RAM');
     }
+    perfilActivo = perfil;
+    if (ajustes.contexto != null) return ajustes.contexto!;
     return contextoAuto(
         plataforma: deviceProfile?.platform ?? (kIsWeb ? 'web' : 'android'),
         ramMb: deviceProfile?.totalRamMb,
@@ -129,7 +177,9 @@ class ModelManager extends ChangeNotifier {
   /// Carga [ruta] con los ajustes efectivos de [nombre] y deja anotado el
   /// contexto real.
   Future<double?> _cargarContexto(String ruta, String nombre) async {
+    claveAjustes = nombre;
     final ajustes = AjustesStore.instance.efectivos(nombre);
+    ajustesCargados = ajustes;
     final nCtx = await _contextoPara(ruta, ajustes);
     _log.info('[MODEL] contexto=$nCtx '
         '(${ajustes.contexto == null ? "auto" : "usuario"}) '

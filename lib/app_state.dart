@@ -526,8 +526,11 @@ class AppState extends ChangeNotifier {
       // Núcleo (`packages/vierordt_core`): memoria («Recuerda que …») →
       // búsqueda en los documentos. Devuelve ya las fuentes; la carga del
       // modelo y la generación empiezan al escuchar `respuesta.tokens`.
-      final respuesta = await NucleoApp.instance.asistente
-          .responder(Entrada(text), history, traza: trace);
+      final respuesta =
+          await NucleoApp.instance.asistente.responder(Entrada(text), history,
+              traza: trace,
+              // Temperatura, tokens, gramática…: «Hardware y parámetros».
+              muestreo: ModelManager.instance.muestreoUsuario);
       final fuentes = respuesta.fuentes;
 
       // Placeholder

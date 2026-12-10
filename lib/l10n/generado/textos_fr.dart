@@ -790,4 +790,159 @@ class TextosFr extends Textos {
   String impBinariosSaltados(Object n) {
     return ' ($n fichiers binaires ignorés)';
   }
+
+  @override
+  String get hwTitulo => 'Matériel et paramètres';
+
+  @override
+  String get hwSub => 'Contexte, cache, GPU et échantillonnage du modèle';
+
+  @override
+  String get hwPerfil => 'Profil';
+
+  @override
+  String get hwGeneral => 'Général (tous les modèles)';
+
+  @override
+  String hwDelModelo(Object modelo) {
+    return 'Uniquement $modelo';
+  }
+
+  @override
+  String get hwBasico => 'Essentiel';
+
+  @override
+  String get hwAvanzado => 'Avancé';
+
+  @override
+  String get hwAuto => 'Automatique';
+
+  @override
+  String get hwContexto => 'Contexte (jetons)';
+
+  @override
+  String get hwContextoAyuda =>
+      'Quantité de texte prise en compte à la fois : historique et documents. Plus de contexte utilise plus de mémoire et retarde le début de la réponse.';
+
+  @override
+  String get hwCacheKv => 'Cache de contexte (KV)';
+
+  @override
+  String get hwCacheKvAyuda =>
+      'q8_0 occupe presque moitié moins que f16 avec une perte de qualité minime ; q4_0, encore moins mais avec plus de perte.';
+
+  @override
+  String get hwTemperatura => 'Température';
+
+  @override
+  String get hwTemperaturaAyuda =>
+      'Basse : réponses précises et reproductibles. Haute : plus variées.';
+
+  @override
+  String get hwMaxTokens => 'Longueur maximale de la réponse (jetons)';
+
+  @override
+  String hwMemoria(Object kv) {
+    return 'Cache KV estimé : $kv Mo';
+  }
+
+  @override
+  String get hwMemoriaAviso =>
+      'Risque de ne pas tenir en mémoire sur cet appareil : si l’app se ferme ou ralentit, réduisez le contexte ou utilisez q8_0.';
+
+  @override
+  String get hwFlash => 'Flash attention';
+
+  @override
+  String get hwSi => 'Oui';
+
+  @override
+  String get hwNo => 'Non';
+
+  @override
+  String get hwHilos => 'Threads CPU (génération)';
+
+  @override
+  String get hwHilosPrefill => 'Threads CPU (lecture du prompt)';
+
+  @override
+  String get hwLote => 'Lot logique';
+
+  @override
+  String get hwLoteFisico => 'Lot physique';
+
+  @override
+  String get hwCapasGpu => 'Couches sur GPU (-1 = toutes)';
+
+  @override
+  String get hwDispositivoGpu => 'Périphérique GPU (indice)';
+
+  @override
+  String get hwMlock => 'Verrouiller le modèle en RAM (mlock)';
+
+  @override
+  String get hwMmap => 'Mapper le modèle depuis le disque (mmap)';
+
+  @override
+  String get hwTopP => 'Top-p';
+
+  @override
+  String get hwTopK => 'Top-k';
+
+  @override
+  String get hwMinP => 'Min-p';
+
+  @override
+  String get hwRepeticion => 'Pénalité de répétition';
+
+  @override
+  String get hwPresencia => 'Pénalité de présence';
+
+  @override
+  String get hwFrecuencia => 'Pénalité de fréquence';
+
+  @override
+  String get hwSemilla => 'Graine';
+
+  @override
+  String get hwVacioAuto => 'Vide = automatique';
+
+  @override
+  String get hwGuardar => 'Enregistrer';
+
+  @override
+  String get hwRestaurar => 'Rétablir les valeurs recommandées';
+
+  @override
+  String get hwGuardado => 'Réglages enregistrés';
+
+  @override
+  String get hwRecargar => 'Recharger le modèle';
+
+  @override
+  String get hwRecargaPendiente =>
+      'Certains changements (contexte, cache, GPU…) s’appliquent au rechargement du modèle.';
+
+  @override
+  String get hwRecargado => 'Modèle rechargé';
+
+  @override
+  String get hwNoRecargable =>
+      'Rechargement impossible pour l’instant (aucun modèle ou réponse en cours).';
+
+  @override
+  String hwContextoActual(Object n) {
+    return 'Contexte utilisé : $n jetons';
+  }
+
+  @override
+  String get hwNoWeb =>
+      'Dans le navigateur, il n’y a ni GPU, ni mlock, ni mmap : ces réglages ne s’appliquent pas.';
+
+  @override
+  String get hwValorInvalido => 'Valeur non valide';
+
+  @override
+  String get hwMuestreoAyuda =>
+      'La température et le reste de l’échantillonnage s’appliquent dès la prochaine réponse, sans rechargement.';
 }

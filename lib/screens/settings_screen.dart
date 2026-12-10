@@ -18,6 +18,7 @@ import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
 import 'memoria_screen.dart';
+import 'hardware_screen.dart';
 import 'diagnostico_navegador_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -47,6 +48,10 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 20),
 
             _buildNativeSection(context),
+            const SizedBox(height: 20),
+
+            _SectionHeader(label: t.hwTitulo.toUpperCase()),
+            const _HardwareSection(),
             const SizedBox(height: 20),
 
             if (GpuSettings.instance.supported) ...[
@@ -343,6 +348,29 @@ class _SectionHeader extends StatelessWidget {
               letterSpacing: 1)),
     );
   }
+}
+
+/// Acceso a «Hardware y parámetros» (B3).
+class _HardwareSection extends StatelessWidget {
+  const _HardwareSection();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: ListTile(
+          leading: const Icon(Icons.tune, color: AppColors.text),
+          title: Text(t.hwTitulo,
+              style: const TextStyle(color: AppColors.text, fontSize: 14)),
+          subtitle: Text(t.hwSub,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const HardwareScreen())),
+        ),
+      );
 }
 
 /// «Usar GPU (experimental)». Se aplica al reiniciar la app (ver GpuSettings).

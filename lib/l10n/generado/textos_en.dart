@@ -777,4 +777,159 @@ class TextosEn extends Textos {
   String impBinariosSaltados(Object n) {
     return ' ($n binary files skipped)';
   }
+
+  @override
+  String get hwTitulo => 'Hardware and parameters';
+
+  @override
+  String get hwSub => 'Context, cache, GPU and model sampling';
+
+  @override
+  String get hwPerfil => 'Profile';
+
+  @override
+  String get hwGeneral => 'General (all models)';
+
+  @override
+  String hwDelModelo(Object modelo) {
+    return 'Only $modelo';
+  }
+
+  @override
+  String get hwBasico => 'Basic';
+
+  @override
+  String get hwAvanzado => 'Advanced';
+
+  @override
+  String get hwAuto => 'Automatic';
+
+  @override
+  String get hwContexto => 'Context (tokens)';
+
+  @override
+  String get hwContextoAyuda =>
+      'How much text it keeps in view at once: history and documents. More context uses more memory and takes longer to start answering.';
+
+  @override
+  String get hwCacheKv => 'Context cache (KV)';
+
+  @override
+  String get hwCacheKvAyuda =>
+      'q8_0 takes about half the memory of f16 with minimal quality loss; q4_0 takes even less but loses more.';
+
+  @override
+  String get hwTemperatura => 'Temperature';
+
+  @override
+  String get hwTemperaturaAyuda =>
+      'Low: precise, repeatable answers. High: more varied.';
+
+  @override
+  String get hwMaxTokens => 'Maximum answer length (tokens)';
+
+  @override
+  String hwMemoria(Object kv) {
+    return 'Estimated KV cache: $kv MB';
+  }
+
+  @override
+  String get hwMemoriaAviso =>
+      'May not fit in this device’s memory: if the app closes or slows down, lower the context or use q8_0.';
+
+  @override
+  String get hwFlash => 'Flash attention';
+
+  @override
+  String get hwSi => 'Yes';
+
+  @override
+  String get hwNo => 'No';
+
+  @override
+  String get hwHilos => 'CPU threads (generation)';
+
+  @override
+  String get hwHilosPrefill => 'CPU threads (prompt reading)';
+
+  @override
+  String get hwLote => 'Logical batch';
+
+  @override
+  String get hwLoteFisico => 'Physical batch';
+
+  @override
+  String get hwCapasGpu => 'GPU layers (-1 = all)';
+
+  @override
+  String get hwDispositivoGpu => 'GPU device (index)';
+
+  @override
+  String get hwMlock => 'Lock the model in RAM (mlock)';
+
+  @override
+  String get hwMmap => 'Map the model from disk (mmap)';
+
+  @override
+  String get hwTopP => 'Top-p';
+
+  @override
+  String get hwTopK => 'Top-k';
+
+  @override
+  String get hwMinP => 'Min-p';
+
+  @override
+  String get hwRepeticion => 'Repetition penalty';
+
+  @override
+  String get hwPresencia => 'Presence penalty';
+
+  @override
+  String get hwFrecuencia => 'Frequency penalty';
+
+  @override
+  String get hwSemilla => 'Seed';
+
+  @override
+  String get hwVacioAuto => 'Empty = automatic';
+
+  @override
+  String get hwGuardar => 'Save';
+
+  @override
+  String get hwRestaurar => 'Restore recommended';
+
+  @override
+  String get hwGuardado => 'Settings saved';
+
+  @override
+  String get hwRecargar => 'Reload the model';
+
+  @override
+  String get hwRecargaPendiente =>
+      'Some changes (context, cache, GPU…) apply when the model is reloaded.';
+
+  @override
+  String get hwRecargado => 'Model reloaded';
+
+  @override
+  String get hwNoRecargable =>
+      'Can’t reload now (no model loaded or an answer is in progress).';
+
+  @override
+  String hwContextoActual(Object n) {
+    return 'Context in use: $n tokens';
+  }
+
+  @override
+  String get hwNoWeb =>
+      'The browser has no GPU, mlock or mmap: those settings don’t apply.';
+
+  @override
+  String get hwValorInvalido => 'Invalid value';
+
+  @override
+  String get hwMuestreoAyuda =>
+      'Temperature and the rest of sampling apply to the next answer, without reloading.';
 }

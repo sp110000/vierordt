@@ -585,5 +585,73 @@
         "type": "Object"
       }
     }
-  }
+  },
+  "hwTitulo": "Hardware y parámetros",
+  "hwSub": "Contexto, caché, GPU y muestreo del modelo",
+  "hwPerfil": "Perfil",
+  "hwGeneral": "General (todos los modelos)",
+  "hwDelModelo": "Solo {modelo}",
+  "@hwDelModelo": {
+    "placeholders": {
+      "modelo": {
+        "type": "Object"
+      }
+    }
+  },
+  "hwBasico": "Básico",
+  "hwAvanzado": "Avanzado",
+  "hwAuto": "Automático",
+  "hwContexto": "Contexto (tokens)",
+  "hwContextoAyuda": "Cuánto texto tiene presente a la vez: historial y documentos. Más contexto usa más memoria y tarda más en empezar a responder.",
+  "hwCacheKv": "Caché de contexto (KV)",
+  "hwCacheKvAyuda": "q8_0 ocupa casi la mitad que f16 con una pérdida de calidad mínima; q4_0, menos aún pero con más pérdida.",
+  "hwTemperatura": "Temperatura",
+  "hwTemperaturaAyuda": "Baja: respuestas precisas y repetibles. Alta: más variadas.",
+  "hwMaxTokens": "Longitud máxima de la respuesta (tokens)",
+  "hwMemoria": "Caché KV estimada: {kv} MB",
+  "@hwMemoria": {
+    "placeholders": {
+      "kv": {
+        "type": "Object"
+      }
+    }
+  },
+  "hwMemoriaAviso": "Puede no caber en la memoria de este equipo: si la app se cierra o va lenta, baja el contexto o usa q8_0.",
+  "hwFlash": "Flash attention",
+  "hwSi": "Sí",
+  "hwNo": "No",
+  "hwHilos": "Hilos de CPU (generación)",
+  "hwHilosPrefill": "Hilos de CPU (lectura del prompt)",
+  "hwLote": "Lote lógico",
+  "hwLoteFisico": "Lote físico",
+  "hwCapasGpu": "Capas en GPU (-1 = todas)",
+  "hwDispositivoGpu": "Dispositivo GPU (índice)",
+  "hwMlock": "Fijar el modelo en RAM (mlock)",
+  "hwMmap": "Mapear el modelo desde disco (mmap)",
+  "hwTopP": "Top-p",
+  "hwTopK": "Top-k",
+  "hwMinP": "Min-p",
+  "hwRepeticion": "Penalización por repetición",
+  "hwPresencia": "Penalización por presencia",
+  "hwFrecuencia": "Penalización por frecuencia",
+  "hwSemilla": "Semilla",
+  "hwVacioAuto": "Vacío = automático",
+  "hwGuardar": "Guardar",
+  "hwRestaurar": "Restaurar recomendados",
+  "hwGuardado": "Ajustes guardados",
+  "hwRecargar": "Recargar el modelo",
+  "hwRecargaPendiente": "Hay cambios (contexto, caché, GPU…) que se aplican al recargar el modelo.",
+  "hwRecargado": "Modelo recargado",
+  "hwNoRecargable": "No se puede recargar ahora (sin modelo o respondiendo).",
+  "hwContextoActual": "Contexto en uso: {n} tokens",
+  "@hwContextoActual": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "hwNoWeb": "En el navegador no hay GPU, mlock ni mmap: esos ajustes no aplican.",
+  "hwValorInvalido": "Valor no válido",
+  "hwMuestreoAyuda": "La temperatura y el resto del muestreo se aplican en la siguiente respuesta, sin recargar."
 }

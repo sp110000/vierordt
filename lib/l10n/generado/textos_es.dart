@@ -784,4 +784,159 @@ class TextosEs extends Textos {
   String impBinariosSaltados(Object n) {
     return ' ($n ficheros binarios saltados)';
   }
+
+  @override
+  String get hwTitulo => 'Hardware y parámetros';
+
+  @override
+  String get hwSub => 'Contexto, caché, GPU y muestreo del modelo';
+
+  @override
+  String get hwPerfil => 'Perfil';
+
+  @override
+  String get hwGeneral => 'General (todos los modelos)';
+
+  @override
+  String hwDelModelo(Object modelo) {
+    return 'Solo $modelo';
+  }
+
+  @override
+  String get hwBasico => 'Básico';
+
+  @override
+  String get hwAvanzado => 'Avanzado';
+
+  @override
+  String get hwAuto => 'Automático';
+
+  @override
+  String get hwContexto => 'Contexto (tokens)';
+
+  @override
+  String get hwContextoAyuda =>
+      'Cuánto texto tiene presente a la vez: historial y documentos. Más contexto usa más memoria y tarda más en empezar a responder.';
+
+  @override
+  String get hwCacheKv => 'Caché de contexto (KV)';
+
+  @override
+  String get hwCacheKvAyuda =>
+      'q8_0 ocupa casi la mitad que f16 con una pérdida de calidad mínima; q4_0, menos aún pero con más pérdida.';
+
+  @override
+  String get hwTemperatura => 'Temperatura';
+
+  @override
+  String get hwTemperaturaAyuda =>
+      'Baja: respuestas precisas y repetibles. Alta: más variadas.';
+
+  @override
+  String get hwMaxTokens => 'Longitud máxima de la respuesta (tokens)';
+
+  @override
+  String hwMemoria(Object kv) {
+    return 'Caché KV estimada: $kv MB';
+  }
+
+  @override
+  String get hwMemoriaAviso =>
+      'Puede no caber en la memoria de este equipo: si la app se cierra o va lenta, baja el contexto o usa q8_0.';
+
+  @override
+  String get hwFlash => 'Flash attention';
+
+  @override
+  String get hwSi => 'Sí';
+
+  @override
+  String get hwNo => 'No';
+
+  @override
+  String get hwHilos => 'Hilos de CPU (generación)';
+
+  @override
+  String get hwHilosPrefill => 'Hilos de CPU (lectura del prompt)';
+
+  @override
+  String get hwLote => 'Lote lógico';
+
+  @override
+  String get hwLoteFisico => 'Lote físico';
+
+  @override
+  String get hwCapasGpu => 'Capas en GPU (-1 = todas)';
+
+  @override
+  String get hwDispositivoGpu => 'Dispositivo GPU (índice)';
+
+  @override
+  String get hwMlock => 'Fijar el modelo en RAM (mlock)';
+
+  @override
+  String get hwMmap => 'Mapear el modelo desde disco (mmap)';
+
+  @override
+  String get hwTopP => 'Top-p';
+
+  @override
+  String get hwTopK => 'Top-k';
+
+  @override
+  String get hwMinP => 'Min-p';
+
+  @override
+  String get hwRepeticion => 'Penalización por repetición';
+
+  @override
+  String get hwPresencia => 'Penalización por presencia';
+
+  @override
+  String get hwFrecuencia => 'Penalización por frecuencia';
+
+  @override
+  String get hwSemilla => 'Semilla';
+
+  @override
+  String get hwVacioAuto => 'Vacío = automático';
+
+  @override
+  String get hwGuardar => 'Guardar';
+
+  @override
+  String get hwRestaurar => 'Restaurar recomendados';
+
+  @override
+  String get hwGuardado => 'Ajustes guardados';
+
+  @override
+  String get hwRecargar => 'Recargar el modelo';
+
+  @override
+  String get hwRecargaPendiente =>
+      'Hay cambios (contexto, caché, GPU…) que se aplican al recargar el modelo.';
+
+  @override
+  String get hwRecargado => 'Modelo recargado';
+
+  @override
+  String get hwNoRecargable =>
+      'No se puede recargar ahora (sin modelo o respondiendo).';
+
+  @override
+  String hwContextoActual(Object n) {
+    return 'Contexto en uso: $n tokens';
+  }
+
+  @override
+  String get hwNoWeb =>
+      'En el navegador no hay GPU, mlock ni mmap: esos ajustes no aplican.';
+
+  @override
+  String get hwValorInvalido => 'Valor no válido';
+
+  @override
+  String get hwMuestreoAyuda =>
+      'La temperatura y el resto del muestreo se aplican en la siguiente respuesta, sin recargar.';
 }
