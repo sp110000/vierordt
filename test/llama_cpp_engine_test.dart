@@ -12,6 +12,26 @@ import 'package:vierordt/services/engine/llama_cpp_engine.dart';
 import 'package:vierordt/services/core/nucleo_app.dart';
 
 void main() {
+  test('muestreo sobre los valores del motor (sin modelo)', () {
+    final base = LlamaCppEngine.samplingFor(Muestreo.delMotor);
+    expect(base.temperature, 0.3);
+    expect(base.nPredict, 1024);
+    expect(base.grammar, isNull);
+    final m = LlamaCppEngine.samplingFor(const Muestreo(
+        temperatura: 0.9,
+        topK: 12,
+        semilla: 5,
+        presencia: 0.4,
+        gramatica: 'root ::= "a"'));
+    expect(m.temperature, 0.9);
+    expect(m.topK, 12);
+    expect(m.seed, 5);
+    expect(m.presencePenalty, 0.4);
+    expect(m.grammar, 'root ::= "a"');
+    expect(m.nPredict, 1024, reason: 'lo no fijado queda como en el motor');
+    expect(m.repeatPenalty, base.repeatPenalty);
+  });
+
   final model = Platform.environment['VIERORDT_TEST_MODEL'];
   final skip =
       (model == null || Platform.environment['VIERORDT_LLM_LIB'] == null)
@@ -48,6 +68,33 @@ void main() {
     for (final s in allStopSequences) {
       expect(text, isNot(contains(s)));
     }
+    await engine.releaseContext(id);
+  }, skip: skip, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('gramática del núcleo aplicada por el motor de la app (ABI 4)',
+      () async {
+    final engine = LlamaCppEngine();
+    final id = await engine.loadContext(model!,
+        nCtx: 1024, nThreads: 0, useMlock: false);
+    final gramatica = buildGbnf(const JsonObjectSchema([
+      SchemaField.enumeration('respuesta', ['si', 'no']),
+    ]));
+    final prompt = const PromptBuilder().build(
+      systemPrompt: 'Responde en JSON.',
+      history: const [],
+      userMessage: '¿El agua moja?',
+      template: ChatTemplate.chatml,
+    );
+    final text = await engine.complete(id!, prompt,
+        muestreo: Muestreo(gramatica: gramatica, maxTokens: 32));
+    // ignore: avoid_print
+    print('gramática → $text');
+    final r = validateStructuredOutput(
+        text!,
+        const JsonObjectSchema([
+          SchemaField.enumeration('respuesta', ['si', 'no']),
+        ]));
+    expect(r.isValid, isTrue, reason: '${r.errors}');
     await engine.releaseContext(id);
   }, skip: skip, timeout: const Timeout(Duration(minutes: 3)));
 }

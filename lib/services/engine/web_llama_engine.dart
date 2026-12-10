@@ -92,7 +92,8 @@ class WebLlamaEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor}) async {
     if (!_loaded) {
       throw StateError('wllama: no hay modelo cargado.');
     }

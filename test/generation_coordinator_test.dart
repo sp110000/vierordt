@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:vierordt/services/generation_coordinator.dart';
+import 'package:vierordt_core/vierordt_core.dart' show Muestreo;
 import 'package:vierordt/services/token_bus.dart';
 
 /// Los tests del coordinador solo ejercitan `complete`/`stop`; el ciclo de vida
@@ -50,10 +51,13 @@ class FakeEngine with _NoLifecycleEngine implements InferenceEngine {
   final Map<double, bool> _predicting = {};
   final Map<double, bool> _abort = {};
   int busyErrors = 0;
+  final muestreos = <Muestreo>[];
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor}) async {
+    muestreos.add(muestreo);
     if (_predicting[contextId] == true) {
       busyErrors++;
       throw Exception('Context is busy'); // contrato nativo
@@ -88,7 +92,8 @@ class HangingEngine with _NoLifecycleEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) {
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor}) {
     completeCalls++;
     return _never.future; // no emite tokens, no retorna nunca
   }
@@ -112,7 +117,8 @@ class AbortableHangingEngine
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) {
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor}) {
     completeCalls++;
     if (_pending != null) throw Exception('Context is busy'); // contrato nativo
     final c = Completer<String?>();
@@ -137,7 +143,8 @@ class StallAfterFirstEngine with _NoLifecycleEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) {
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor}) {
     onToken?.call('primer ');
     return _never.future;
   }
@@ -153,6 +160,17 @@ Future<void> pump([int n = 1]) async {
 }
 
 void main() {
+  test('el muestreo de la petición llega intacto al motor (B3)', () async {
+    final engine = FakeEngine();
+    final coord = GenerationCoordinator(engine);
+    const m = Muestreo(temperatura: 0, gramatica: 'root ::= "sí" | "no"');
+    await coord.generate(1.0, 'p', muestreo: m).drain<void>();
+    await coord.generate(1.0, 'q').drain<void>();
+    expect(engine.muestreos.first.gramatica, m.gramatica);
+    expect(engine.muestreos.first.temperatura, 0);
+    expect(engine.muestreos.last.esDelMotor, isTrue);
+  });
+
   group('GenerationCoordinator (nunca "context is busy")', () {
     test('sanity: el motor falso SÍ modela el busy si se le llama en paralelo',
         () async {
@@ -444,7 +462,8 @@ class _SlowPrefillEngine with _NoLifecycleEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor}) async {
     await Future<void>.delayed(prefill); // evaluación del prompt
     for (var i = 0; i < tokens; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));

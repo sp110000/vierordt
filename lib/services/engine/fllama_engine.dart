@@ -135,7 +135,8 @@ class FllamaEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor}) async {
     TokenSink? sink;
 
     if (onToken != null) {
@@ -147,11 +148,20 @@ class FllamaEngine implements InferenceEngine {
       final result = await Fllama.instance()?.completion(
         contextId,
         prompt: prompt,
-        nPredict: _maxResponseTokens,
-        temperature: _temperature,
-        penaltyRepeat:
+        // Lo que [muestreo] no fija queda como antes (valores de este motor
+        // y, para el resto, los por defecto de fllama).
+        nPredict: muestreo.maxTokens ?? _maxResponseTokens,
+        temperature: muestreo.temperatura ?? _temperature,
+        penaltyRepeat: muestreo.repeticion ??
             _penaltyRepeat, // evita bucles de repetición (000…, listas)
         penaltyLastN: _penaltyLastN,
+        penaltyPresent: muestreo.presencia ?? 0.0,
+        penaltyFreq: muestreo.frecuencia ?? 0.0,
+        topK: muestreo.topK ?? 40,
+        topP: muestreo.topP ?? 0.95,
+        minP: muestreo.minP ?? 0.05,
+        seed: muestreo.semilla ?? -1,
+        grammar: muestreo.gramatica ?? '',
         stop: _stopSequences,
         emitRealtimeCompletion: onToken != null, // streaming token a token
       );

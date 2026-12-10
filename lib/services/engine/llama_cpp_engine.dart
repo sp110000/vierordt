@@ -9,6 +9,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
@@ -27,6 +28,25 @@ class LlamaCppEngine implements InferenceEngine {
     repeatPenalty: 1.1,
     repeatLastN: 256,
   );
+
+  /// [muestreo] sobre los valores del motor: lo que el usuario o la petición
+  /// no fijan (`null`) queda como en [_sampling].
+  @visibleForTesting
+  static LlamaSampling samplingFor(Muestreo m) => m.esDelMotor
+      ? _sampling
+      : LlamaSampling(
+          nPredict: m.maxTokens ?? _sampling.nPredict,
+          temperature: m.temperatura ?? _sampling.temperature,
+          topK: m.topK ?? _sampling.topK,
+          topP: m.topP ?? _sampling.topP,
+          minP: m.minP ?? _sampling.minP,
+          repeatPenalty: m.repeticion ?? _sampling.repeatPenalty,
+          repeatLastN: _sampling.repeatLastN,
+          seed: m.semilla ?? _sampling.seed,
+          grammar: m.gramatica,
+          presencePenalty: m.presencia ?? _sampling.presencePenalty,
+          frequencyPenalty: m.frecuencia ?? _sampling.frequencyPenalty,
+        );
 
   final Map<double, LlamaModel> _models = {};
   final Map<String, String?> _templates = {};
@@ -88,13 +108,14 @@ class LlamaCppEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor}) async {
     final model = _models[contextId];
     if (model == null) throw StateError('Contexto $contextId no cargado.');
     if (model.isGenerating) throw Exception('Context is busy');
     final buf = StringBuffer();
     await for (final piece in model.generate(prompt,
-        sampling: _sampling, stops: allStopSequences)) {
+        sampling: samplingFor(muestreo), stops: allStopSequences)) {
       _stats
         ..events += 1
         ..tokensDelivered += 1;

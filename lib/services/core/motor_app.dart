@@ -62,10 +62,14 @@ class MotorApp implements MotorTexto {
     return m == null ? null : '${m.name}#${m.sizeBytes}';
   }
 
-  /// ⚠️ [muestreo] aún no se aplica: los motores usan sus valores fijos (P3).
+  /// [muestreo] llega al motor: `vierordt_llm` (ABI 4) lo aplica entero;
+  /// wllama y fllama, lo que admiten (ver cada motor).
   @override
   Stream<String> generar(String prompt,
           {Muestreo muestreo = Muestreo.delMotor, GenerationTrace? traza}) =>
       _manager.generateStream(
-          contextId: _contextId, prompt: prompt, trace: traza);
+          contextId: _contextId,
+          prompt: prompt,
+          trace: traza,
+          muestreo: muestreo);
 }

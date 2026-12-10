@@ -893,7 +893,8 @@ class ModelManager extends ChangeNotifier {
   Stream<String> generateStream(
       {required dynamic contextId,
       required String prompt,
-      GenerationTrace? trace}) {
+      GenerationTrace? trace,
+      Muestreo muestreo = Muestreo.delMotor}) {
     if (contextId == null) {
       final c = StreamController<String>();
       c
@@ -902,7 +903,8 @@ class ModelManager extends ChangeNotifier {
       return c.stream;
     }
     final contextIdDouble = (contextId as num).toDouble();
-    return _generation.generate(contextIdDouble, prompt, trace: trace);
+    return _generation.generate(contextIdDouble, prompt,
+        trace: trace, muestreo: muestreo);
   }
 
   // TAREA 4h: Auto-unload por inactividad

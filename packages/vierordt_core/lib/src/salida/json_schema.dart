@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// lib/services/structured/json_schema.dart
+// packages/vierordt_core/lib/src/salida/json_schema.dart
 //
 // Esquema mínimo de salida estructurada + generador de **gramática GBNF**.
 //
@@ -11,7 +11,9 @@
 // llama.cpp **solo** pueda producir tokens válidos para el esquema → el modelo
 // no puede "divagar" ni inventar estructura. Aquí se define un subconjunto de
 // esquema (objeto con campos string / número / enum / booleano / objeto anidado)
-// y se genera la GBNF correspondiente.
+// y se genera la GBNF correspondiente. Desde B3 (ABI 4) la gramática la aplican
+// también `vierordt_llm` (Android, Windows, Linux) y wllama (web) vía
+// `Muestreo.gramatica`, no solo `fllama`.
 //
 // Dart PURO (sin Flutter/ONNX/fllama) para poder generar y validar gramáticas
 // con `dart test`. NO contiene ningún valor clínico: solo describe la FORMA.

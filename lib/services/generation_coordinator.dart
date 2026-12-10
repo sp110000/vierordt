@@ -60,8 +60,12 @@ abstract class InferenceEngine {
   /// Si el motor soporta streaming, invoca [onToken] con cada token incremental
   /// a medida que se genera. Puede lanzar si el contexto está ocupado (contrato
   /// de llama.cpp/fllama).
+  ///
+  /// [muestreo] trae los ajustes del usuario y de la petición (temperatura,
+  /// gramática…); los huecos (`null`) los rellena el motor con los suyos.
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken});
+      {void Function(String token)? onToken,
+      Muestreo muestreo = Muestreo.delMotor});
 
   /// Solicita **abortar** la generación en curso de [contextId] (libera el
   /// contexto de forma determinista).
@@ -143,7 +147,7 @@ class GenerationCoordinator {
   /// construcción del prompt), de modo que una sola línea de tiempo cubra la
   /// petición entera. Si no se pasa, se abre una nueva con [traceFactory].
   Stream<String> generate(double contextId, String prompt,
-      {GenerationTrace? trace}) {
+      {GenerationTrace? trace, Muestreo muestreo = Muestreo.delMotor}) {
     final controller = StreamController<String>();
     final gtrace = trace ?? traceFactory?.call() ?? GenerationTrace.disabled();
 
@@ -228,6 +232,7 @@ class GenerationCoordinator {
         final text = await _engine.complete(
           contextId,
           prompt,
+          muestreo: muestreo,
           onToken: (tok) {
             // Streaming token a token: emite cada token en cuanto llega.
             if (streamClosed || gen.cancelled || tok.isEmpty) return;
