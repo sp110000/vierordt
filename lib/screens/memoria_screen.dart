@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
 import '../services/memoria/memoria.dart';
+import '../services/idioma/idioma.dart';
 
 class MemoriaScreen extends StatefulWidget {
   const MemoriaScreen({super.key});
@@ -36,7 +37,7 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Text('Memoria')),
+      appBar: AppBar(title: Text(t.memoria)),
       body: ListenableBuilder(
         listenable: Memoria.instance,
         builder: (context, _) {
@@ -44,11 +45,9 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
-                'Vierordt tiene en cuenta estos datos en todas las '
-                'conversaciones. Escribe en el chat «Recuerda que …» o '
-                'añádelos aquí. Se guardan solo en este dispositivo.',
-                style: TextStyle(
+              Text(
+                t.memoriaExplicacion,
+                style: const TextStyle(
                     color: AppColors.textMuted, fontSize: 13, height: 1.5),
               ),
               const SizedBox(height: 12),
@@ -57,21 +56,20 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
                   Expanded(
                     child: TextField(
                       controller: _ctrl,
-                      decoration: const InputDecoration(
-                        hintText: 'Ej.: Programo en Flutter y uso Windows',
+                      decoration: InputDecoration(
+                        hintText: t.memoriaEjemplo,
                       ),
                       onSubmitted: (_) => _agregar(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(
-                      onPressed: _agregar, child: const Text('Añadir')),
+                  FilledButton(onPressed: _agregar, child: Text(t.anadir)),
                 ],
               ),
               const SizedBox(height: 16),
               if (lista.isEmpty)
-                const Text('Todavía no hay nada guardado.',
-                    style: TextStyle(color: AppColors.textMuted)),
+                Text(t.memoriaVacia,
+                    style: const TextStyle(color: AppColors.textMuted)),
               for (final r in lista.reversed)
                 Card(
                   elevation: 0,
@@ -79,7 +77,7 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
                   child: ListTile(
                     title: Text(r.texto),
                     trailing: IconButton(
-                      tooltip: 'Olvidar',
+                      tooltip: t.olvidar,
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () => Memoria.instance.borrar(r),
                     ),

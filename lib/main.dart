@@ -421,12 +421,13 @@ class _Destino {
   final IconData activeIcon;
 }
 
-const _destinos = [
-  _Destino(
-      'Chat', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
-  _Destino('Fuentes', Icons.folder_outlined, Icons.folder_rounded),
-  _Destino('Ajustes', Icons.settings_outlined, Icons.settings_rounded),
-];
+// Getter, no constante: las etiquetas dependen del idioma de la interfaz.
+List<_Destino> get _destinos => [
+      _Destino(t.navChat, Icons.chat_bubble_outline_rounded,
+          Icons.chat_bubble_rounded),
+      _Destino(t.fuentes, Icons.folder_outlined, Icons.folder_rounded),
+      _Destino(t.ajustes, Icons.settings_outlined, Icons.settings_rounded),
+    ];
 
 /// Menú lateral negro (280 px) del diseño de Vierordt.
 class _SideMenu extends StatelessWidget {
@@ -498,15 +499,15 @@ class _SideMenu extends StatelessWidget {
           const MarcaAutor(color: AppColors.onBlackText, fontSize: 12),
           const Spacer(),
           const Divider(color: AppColors.sidebarActive, height: 24),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(children: [
-              Icon(Icons.circle, size: 8, color: AppColors.orange),
-              SizedBox(width: 8),
+              const Icon(Icons.circle, size: 8, color: AppColors.orange),
+              const SizedBox(width: 8),
               Expanded(
-                child: Text('Sin conexión · nada sale de este equipo',
-                    style:
-                        TextStyle(color: AppColors.onBlackMuted, fontSize: 12)),
+                child: Text(t.sinConexion,
+                    style: const TextStyle(
+                        color: AppColors.onBlackMuted, fontSize: 12)),
               ),
             ]),
           ),

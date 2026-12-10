@@ -13,6 +13,7 @@ import '../app_colors.dart';
 import '../services/code/ficheros_proyecto.dart';
 import '../services/code/line_diff.dart';
 import '../services/code/proyectos.dart';
+import '../services/idioma/idioma.dart';
 
 class AplicarCambiosScreen extends StatefulWidget {
   const AplicarCambiosScreen({
@@ -32,9 +33,8 @@ class AplicarCambiosScreen extends StatefulWidget {
     final lista = await Proyectos.instance.lista();
     if (!context.mounted) return;
     if (lista.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Importa antes la carpeta del proyecto '
-              '(Documentos → Añadir → Carpeta de un proyecto).')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.aplicarImportaAntes)));
       return;
     }
     // El que ya contiene el fichero; si ninguno, el usuario elige.
@@ -51,7 +51,7 @@ class AplicarCambiosScreen extends StatefulWidget {
         : await showDialog<Proyecto>(
             context: context,
             builder: (ctx) => SimpleDialog(
-              title: Text('¿En qué proyecto va $ruta?'),
+              title: Text(t.aplicarQueProyecto(ruta)),
               children: [
                 for (final p in lista)
                   SimpleDialogOption(
@@ -108,13 +108,13 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_nuevo
-              ? '${widget.ruta} creado'
-              : '${widget.ruta} actualizado (copia en .vierordt.bak)')));
+              ? t.aplicarCreado(widget.ruta)
+              : t.aplicarActualizado(widget.ruta))));
       Navigator.pop(context);
     } catch (e) {
       setState(() {
         _escribiendo = false;
-        _error = 'No se pudo escribir: $e';
+        _error = t.aplicarErrorEscribir(e);
       });
     }
   }
@@ -132,9 +132,12 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
-              '${widget.proyecto.nombre} · ${widget.proyecto.raiz}\n'
-              '${_nuevo ? 'Fichero NUEVO' : 'Cambios'}: +$mas −$menos. '
-              'Revisa antes de aplicar: el modelo puede equivocarse.',
+              t.aplicarResumen(
+                  widget.proyecto.nombre,
+                  widget.proyecto.raiz,
+                  _nuevo ? t.aplicarFicheroNuevo : t.aplicarCambiosTipo,
+                  mas,
+                  menos),
               style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ),
@@ -174,7 +177,7 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancelar'),
+                    child: Text(t.cancelar),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
@@ -182,7 +185,7 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
                         d == null || _escribiendo || (mas == 0 && menos == 0)
                             ? null
                             : _aplicar,
-                    child: Text(_nuevo ? 'Crear fichero' : 'Aplicar cambios'),
+                    child: Text(_nuevo ? t.aplicarCrear : t.aplicarCambios),
                   ),
                 ],
               ),

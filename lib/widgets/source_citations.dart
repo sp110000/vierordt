@@ -7,6 +7,7 @@ import '../app_colors.dart';
 import '../models/message.dart';
 import '../models/source_citation.dart';
 import '../services/database_service.dart';
+import '../services/idioma/idioma.dart';
 
 /// Muestra, de forma plegable, las fuentes que respaldan una respuesta del
 /// asistente: documento, fragmento e identificador del chunk, con opción de
@@ -57,7 +58,7 @@ class _SourceCitationsState extends State<SourceCitations> {
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      'Fuentes: ${docs.join(', ')}',
+                      t.citaFuentes(docs.join(', ')),
                       style: const TextStyle(
                           color: AppColors.textMuted, fontSize: 10),
                       overflow: TextOverflow.ellipsis,
@@ -110,7 +111,7 @@ class _SourceCitationsState extends State<SourceCitations> {
           return Padding(
             padding: const EdgeInsets.only(top: 2, bottom: 4),
             child: Text(
-              'Documentos: ${docsFallback.join(', ')}',
+              t.citaDocumentos(docsFallback.join(', ')),
               style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
             ),
           );
@@ -150,7 +151,7 @@ class _SourceCitationsState extends State<SourceCitations> {
                 fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
-            c.ubicacion ?? 'Fragmento $shortId…',
+            c.ubicacion ?? t.citaFragmento(shortId),
             style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
           ),
           children: [

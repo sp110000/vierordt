@@ -11,6 +11,7 @@ import '../services/conversation_exporter.dart';
 import '../services/model_manager.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/vierordt_logo.dart';
+import '../services/idioma/idioma.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
@@ -104,10 +105,10 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Exportar conversación',
-                  style: TextStyle(
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(t.chatExportarTitulo,
+                  style: const TextStyle(
                       color: AppColors.text,
                       fontSize: 16,
                       fontWeight: FontWeight.bold)),
@@ -115,8 +116,8 @@ class _ChatScreenState extends State<ChatScreen> {
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_rounded,
                   color: AppColors.teal),
-              title: const Text('Exportar a PDF',
-                  style: TextStyle(color: AppColors.text)),
+              title: Text(t.chatExportarPdf,
+                  style: const TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(sheetCtx);
                 _export(ExportFormat.pdf);
@@ -125,8 +126,8 @@ class _ChatScreenState extends State<ChatScreen> {
             ListTile(
               leading:
                   const Icon(Icons.description_rounded, color: AppColors.teal),
-              title: const Text('Exportar a texto',
-                  style: TextStyle(color: AppColors.text)),
+              title: Text(t.chatExportarTexto,
+                  style: const TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(sheetCtx);
                 _export(ExportFormat.text);
@@ -145,12 +146,11 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final path = await state.exportActiveConversation(format);
       messenger.showSnackBar(SnackBar(
-        content: Text('Conversación exportada:\n$path'),
+        content: Text(t.chatExportada(path)),
         duration: const Duration(seconds: 6),
       ));
     } catch (e) {
-      messenger
-          .showSnackBar(SnackBar(content: Text('No se pudo exportar: $e')));
+      messenger.showSnackBar(SnackBar(content: Text(t.chatErrorExportar(e))));
     }
   }
 
@@ -169,8 +169,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (error != null) {
       messenger.showSnackBar(SnackBar(content: Text(error!)));
     } else if (ModelManager.instance.isModelReady(ModelId.general)) {
-      messenger.showSnackBar(
-          const SnackBar(content: Text('Modelo cargado. Ya puedes chatear.')));
+      messenger.showSnackBar(SnackBar(content: Text(t.chatModeloCargado)));
     }
   }
 
@@ -221,7 +220,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    conv?.title ?? 'Conversación',
+                    conv?.title ?? t.chatTituloDefecto,
                     style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -253,13 +252,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (state.supportsModelPicker)
                   IconButton(
                     icon: const Icon(Icons.upload_file_rounded, size: 20),
-                    tooltip: 'Cargar modelo .gguf',
+                    tooltip: t.chatCargarModelo,
                     onPressed:
                         state.isLoadingModel ? null : () => _pickModel(state),
                   ),
                 IconButton(
                   icon: const Icon(Icons.ios_share_rounded, size: 20),
-                  tooltip: 'Exportar conversación',
+                  tooltip: t.chatExportarTooltip,
                   onPressed:
                       state.activeMessages.isEmpty ? null : _showExportSheet,
                 ),
@@ -364,9 +363,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              canDrag
-                  ? 'Arrastra aquí un archivo .gguf'
-                  : 'Selecciona un archivo .gguf',
+              canDrag ? t.chatArrastraGguf : t.chatSeleccionaGguf,
               style: const TextStyle(
                   color: AppColors.text,
                   fontSize: 15,
@@ -374,10 +371,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              canDrag
-                  ? 'o pulsa para seleccionarlo · se guarda en tu navegador, '
-                      'no se sube a ningún servidor'
-                  : 'se queda en tu dispositivo, no se sube a ningún servidor',
+              canDrag ? t.chatGgufWeb : t.chatGgufLocal,
               textAlign: TextAlign.center,
               style: const TextStyle(
                   color: AppColors.textMuted, fontSize: 12, height: 1.4),
@@ -404,7 +398,7 @@ class _ChatScreenState extends State<ChatScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Preparando ${state.loadingModelName ?? 'el modelo'}…',
+            t.chatPreparando(state.loadingModelName ?? t.elModelo),
             style: const TextStyle(
                 color: AppColors.text,
                 fontSize: 14,
@@ -425,8 +419,8 @@ class _ChatScreenState extends State<ChatScreen> {
           const SizedBox(height: 8),
           Text(
             progress == null
-                ? 'Cargando en memoria…'
-                : '${(progress * 100).round()} % copiado',
+                ? t.chatCargandoMemoria
+                : t.chatCopiado((progress * 100).round()),
             style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ],
@@ -440,10 +434,10 @@ class _ChatScreenState extends State<ChatScreen> {
     // clínicas concretas (sepsis, malaria, dosis pediátricas), que en un cliente
     // GGUF genérico desorientan.
     final suggestions = [
-      'Explícame un concepto complicado de forma sencilla',
-      'Resume las ideas principales de mis documentos',
-      'Ayúdame a redactar y revisar un texto',
-      'Escribe y explica un fragmento de código',
+      t.chatSugerencia1,
+      t.chatSugerencia2,
+      t.chatSugerencia3,
+      t.chatSugerencia4,
     ];
 
     return SingleChildScrollView(
@@ -452,21 +446,21 @@ class _ChatScreenState extends State<ChatScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 20),
-          const Row(
+          Row(
             children: [
-              VierordtLogo(size: 50),
-              SizedBox(width: 12),
+              const VierordtLogo(size: 50),
+              const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Vierordt',
+                  const Text('Vierordt',
                       style: TextStyle(
                           color: AppColors.text,
                           fontSize: 17,
                           fontWeight: FontWeight.w700)),
-                  Text('IA local · nada sale de tu dispositivo',
-                      style:
-                          TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                  Text(t.chatLema,
+                      style: const TextStyle(
+                          color: AppColors.textMuted, fontSize: 13)),
                 ],
               ),
             ],
@@ -486,17 +480,15 @@ class _ChatScreenState extends State<ChatScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.divider),
               ),
-              child: const Text(
-                'Escribe lo que quieras: el modelo responde en tu dispositivo, '
-                'sin conexión.\n\nAñade documentos PDF en la pestaña Fuentes '
-                'cuando quieras que los use como contexto.',
-                style: TextStyle(
+              child: Text(
+                t.chatBienvenida,
+                style: const TextStyle(
                     color: AppColors.textMuted, fontSize: 13, height: 1.5),
               ),
             ),
           const SizedBox(height: 20),
-          const Text('Sugerencias rápidas',
-              style: TextStyle(
+          Text(t.chatSugerencias,
+              style: const TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -563,12 +555,12 @@ class _ChatScreenState extends State<ChatScreen> {
                 controller: _controller,
                 maxLines: null,
                 style: const TextStyle(color: AppColors.text, fontSize: 14),
-                decoration: const InputDecoration(
-                  hintText: 'Escribe tu mensaje…',
+                decoration: InputDecoration(
+                  hintText: t.chatEscribe,
                   hintStyle:
-                      TextStyle(color: AppColors.textMuted, fontSize: 14),
+                      const TextStyle(color: AppColors.textMuted, fontSize: 14),
                   contentPadding:
-                      EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   border: InputBorder.none,
                 ),
                 textInputAction: TextInputAction.newline,
@@ -589,9 +581,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 shape: BoxShape.circle,
               ),
               child: state.isLoading
-                  ? const Tooltip(
-                      message: 'Detener',
-                      child: Icon(Icons.stop_rounded,
+                  ? Tooltip(
+                      message: t.detener,
+                      child: const Icon(Icons.stop_rounded,
                           color: AppColors.black, size: 22),
                     )
                   : const Icon(Icons.arrow_upward_rounded,

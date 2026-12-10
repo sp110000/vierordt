@@ -6,5 +6,261 @@
   "idiomaAviso": "Vierordt responde en el idioma en que le escribas, sea cual sea el de la interfaz.",
   "@idiomaAviso": {
     "description": "Aclara que el idioma de la interfaz no limita el de las respuestas."
-  }
+  },
+  "chatExportarTitulo": "Exportar conversación",
+  "chatExportarPdf": "Exportar a PDF",
+  "chatExportarTexto": "Exportar a texto",
+  "chatExportada": "Conversación exportada:\n{path}",
+  "@chatExportada": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "chatErrorExportar": "No se pudo exportar: {e}",
+  "@chatErrorExportar": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "chatModeloCargado": "Modelo cargado. Ya puedes chatear.",
+  "chatCargarModelo": "Cargar modelo .gguf",
+  "chatExportarTooltip": "Exportar conversación",
+  "chatArrastraGguf": "Arrastra aquí un archivo .gguf",
+  "chatSeleccionaGguf": "Selecciona un archivo .gguf",
+  "chatGgufWeb": "o pulsa para seleccionarlo · se guarda en tu navegador, no se sube a ningún servidor",
+  "chatGgufLocal": "se queda en tu dispositivo, no se sube a ningún servidor",
+  "chatCargandoMemoria": "Cargando en memoria…",
+  "chatCopiado": "{valor0} % copiado",
+  "@chatCopiado": {
+    "placeholders": {
+      "valor0": {
+        "type": "Object"
+      }
+    }
+  },
+  "chatSugerencia1": "Explícame un concepto complicado de forma sencilla",
+  "chatSugerencia2": "Resume las ideas principales de mis documentos",
+  "chatSugerencia3": "Ayúdame a redactar y revisar un texto",
+  "chatSugerencia4": "Escribe y explica un fragmento de código",
+  "chatLema": "IA local · nada sale de tu dispositivo",
+  "chatBienvenida": "Escribe lo que quieras: el modelo responde en tu dispositivo, sin conexión.\n\nAñade documentos PDF en la pestaña Fuentes cuando quieras que los use como contexto.",
+  "chatSugerencias": "Sugerencias rápidas",
+  "chatEscribe": "Escribe tu mensaje…",
+  "chatPreparando": "Preparando {nombre}…",
+  "@chatPreparando": {
+    "placeholders": {
+      "nombre": {
+        "type": "Object"
+      }
+    }
+  },
+  "elModelo": "el modelo",
+  "chatTituloDefecto": "Conversación",
+  "detener": "Detener",
+  "sinResultados": "Sin resultados",
+  "convBuscar": "Buscar conversaciones…",
+  "convVacio": "Sin conversaciones aún",
+  "convVacioSub": "Empieza una conversación con tu modelo local",
+  "convNueva": "Nueva conversación",
+  "convQuitarFavorito": "Quitar de favoritos",
+  "convMarcarFavorito": "Marcar como favorito",
+  "renombrar": "Renombrar",
+  "eliminar": "Eliminar",
+  "convRenombrarTitulo": "Renombrar conversación",
+  "convNuevoNombre": "Nuevo nombre",
+  "cancelar": "Cancelar",
+  "guardar": "Guardar",
+  "convMensajes": "{messageCount} mensajes",
+  "@convMensajes": {
+    "placeholders": {
+      "messageCount": {
+        "type": "Object"
+      }
+    }
+  },
+  "ayer": "Ayer",
+  "fuentes": "Fuentes",
+  "procesando": "Procesando…",
+  "anadir": "Añadir",
+  "fuentesPdf": "Documento PDF",
+  "fuentesPdfSub": "Guías, libros, apuntes… (con OCR en web)",
+  "fuentesCodigo": "Ficheros de código",
+  "fuentesCodigoSub": "Elige uno o varios para preguntar sobre ellos",
+  "fuentesCarpeta": "Carpeta de un proyecto",
+  "fuentesCarpetaSub": "Todo su código (sin dependencias ni compilados)",
+  "fuentesVacio": "Aún no has añadido documentos.\nImporta un PDF o tu código para que el modelo lo use como contexto.",
+  "fuentesBuscar": "Buscar documentos…",
+  "fuentesDetalle": "{chunkCount} fragmentos • {sizeKb} KB",
+  "@fuentesDetalle": {
+    "placeholders": {
+      "chunkCount": {
+        "type": "Object"
+      },
+      "sizeKb": {
+        "type": "Object"
+      }
+    }
+  },
+  "fuentesSubiendo": "Subiendo documento",
+  "fuentesNoCierres": "No cierres la app mientras se procesa.",
+  "fuentesEliminarTitulo": "¿Eliminar documento?",
+  "fuentesEliminarTexto": "Se borrarán todos los fragmentos de \"{name}\" del motor de búsqueda. Esta acción no se puede deshacer.",
+  "@fuentesEliminarTexto": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "fuentesEliminado": "\"{name}\" eliminado correctamente",
+  "@fuentesEliminado": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "memoria": "Memoria",
+  "memoriaExplicacion": "Vierordt tiene en cuenta estos datos en todas las conversaciones. Escribe en el chat «Recuerda que …» o añádelos aquí. Se guardan solo en este dispositivo.",
+  "memoriaEjemplo": "Ej.: Programo en Flutter y uso Windows",
+  "memoriaVacia": "Todavía no hay nada guardado.",
+  "olvidar": "Olvidar",
+  "burbujaDetenerLectura": "Detener la lectura",
+  "burbujaLeer": "Leer en voz alta (voz del dispositivo)",
+  "burbujaCopiar": "Copiar respuesta",
+  "burbujaCopiada": "Respuesta copiada",
+  "navChat": "Chat",
+  "ajustes": "Ajustes",
+  "sinConexion": "Sin conexión · nada sale de este equipo",
+  "citaFragmento": "Fragmento {shortId}…",
+  "@citaFragmento": {
+    "placeholders": {
+      "shortId": {
+        "type": "Object"
+      }
+    }
+  },
+  "codigoVerAplicar": "Ver y aplicar",
+  "copiar": "Copiar",
+  "codigoCopiado": "Código copiado",
+  "aplicarImportaAntes": "Importa antes la carpeta del proyecto (Documentos → Añadir → Carpeta de un proyecto).",
+  "aplicarQueProyecto": "¿En qué proyecto va {ruta}?",
+  "@aplicarQueProyecto": {
+    "placeholders": {
+      "ruta": {
+        "type": "Object"
+      }
+    }
+  },
+  "aplicarCreado": "{ruta} creado",
+  "@aplicarCreado": {
+    "placeholders": {
+      "ruta": {
+        "type": "Object"
+      }
+    }
+  },
+  "aplicarActualizado": "{ruta} actualizado (copia en .vierordt.bak)",
+  "@aplicarActualizado": {
+    "placeholders": {
+      "ruta": {
+        "type": "Object"
+      }
+    }
+  },
+  "aplicarErrorEscribir": "No se pudo escribir: {e}",
+  "@aplicarErrorEscribir": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "aplicarCrear": "Crear fichero",
+  "aplicarCambios": "Aplicar cambios",
+  "ajMotorActivo": "MOTOR IA ACTIVO",
+  "ajGpu": "ACELERACIÓN POR GPU",
+  "ajServidor": "SERVIDOR LOCAL (PROGRAMACIÓN)",
+  "ajMemoriaLegal": "MEMORIA, LEGAL Y SOPORTE",
+  "ajMotorLocal": "Motor IA Local (GGUF) — Offline 100%",
+  "ajModoBasico": "Modo Offline Básico (sin motor IA)",
+  "ajMotorActivoTitulo": "Motor activo",
+  "ajGestionarExplicacion": "Elige el modelo de IA del catálogo según la memoria de tu equipo, activa la búsqueda por significado en tus documentos o libera espacio.",
+  "ajGestionarModelos": "Gestionar Modelos de IA",
+  "ajCopiado": "{que} copiado",
+  "@ajCopiado": {
+    "placeholders": {
+      "que": {
+        "type": "Object"
+      }
+    }
+  },
+  "ajApiTitulo": "API compatible con OpenAI",
+  "ajApiExplicacion": "Usa el modelo cargado desde VS Code (Continue, Cline…) u otras herramientas de ESTE equipo. Solo escucha en 127.0.0.1 y pide el token.",
+  "ajUrlBase": "URL base",
+  "ajToken": "Token",
+  "ajModelo": "Modelo",
+  "ajCambiarToken": "Cambiar token",
+  "ajMemoriaSub": "Lo que Vierordt recuerda en todas las conversaciones",
+  "ajAvisoLegal": "Aviso legal y licencia",
+  "ajLicenciasTerceros": "Licencias de terceros",
+  "ajDiagnostico": "Diagnóstico del navegador",
+  "ajDiagnosticoSub": "Espacio, modelos guardados y últimos errores",
+  "ajGpuCerrada": "La app se cerró la última vez que usó la GPU, así que se ha desactivado. Vierordt usa el procesador.",
+  "ajGpuEnUso": "En uso: {devices}.",
+  "@ajGpuEnUso": {
+    "placeholders": {
+      "devices": {
+        "type": "Object"
+      }
+    }
+  },
+  "ajGpuNinguna": "No se detectó ninguna GPU compatible (Vulkan). Vierordt usa el procesador.",
+  "ajGpuReinicio": "Se aplicará al reiniciar la app.",
+  "ajGpuProcesador": "Vierordt usa el procesador.",
+  "ajGpuUsar": "Usar GPU (experimental)",
+  "citaFuentes": "Fuentes: {lista}",
+  "@citaFuentes": {
+    "placeholders": {
+      "lista": {
+        "type": "Object"
+      }
+    }
+  },
+  "citaDocumentos": "Documentos: {lista}",
+  "@citaDocumentos": {
+    "placeholders": {
+      "lista": {
+        "type": "Object"
+      }
+    }
+  },
+  "aplicarResumen": "{proyecto} · {raiz}\n{tipo}: +{mas} −{menos}. Revisa antes de aplicar: el modelo puede equivocarse.",
+  "@aplicarResumen": {
+    "placeholders": {
+      "proyecto": {
+        "type": "Object"
+      },
+      "raiz": {
+        "type": "Object"
+      },
+      "tipo": {
+        "type": "Object"
+      },
+      "mas": {
+        "type": "Object"
+      },
+      "menos": {
+        "type": "Object"
+      }
+    }
+  },
+  "aplicarFicheroNuevo": "Fichero NUEVO",
+  "aplicarCambiosTipo": "Cambios",
+  "ajGpuExplicacion": "Con una tarjeta gráfica compatible con Vulkan las respuestas pueden ser varias veces más rápidas. Aún no se ha probado en muchos equipos: si la app se cierra, se desactiva sola.",
+  "ajGpuReabrir": " Cierra y vuelve a abrir Vierordt para aplicar el cambio."
 }

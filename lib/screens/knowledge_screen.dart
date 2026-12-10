@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../app_colors.dart';
 import '../models/knowledge_chunk.dart';
+import '../services/idioma/idioma.dart';
 
 /// Pantalla de gestión de las fuentes documentales.
 /// Permite visualizar, buscar, añadir y eliminar los PDFs importados.
@@ -33,7 +34,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Fuentes'),
+        title: Text(t.fuentes),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -62,7 +63,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               )
             : const Icon(Icons.add_rounded, color: Colors.white),
         label: Text(
-          state.isImportingDocument ? 'Procesando…' : 'Añadir',
+          state.isImportingDocument ? t.procesando : t.anadir,
           style:
               const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
@@ -86,23 +87,21 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_rounded),
-              title: const Text('Documento PDF'),
-              subtitle: const Text('Guías, libros, apuntes… (con OCR en web)'),
+              title: Text(t.fuentesPdf),
+              subtitle: Text(t.fuentesPdfSub),
               onTap: () => Navigator.pop(ctx, 'pdf'),
             ),
             ListTile(
               leading: const Icon(Icons.code_rounded),
-              title: const Text('Ficheros de código'),
-              subtitle:
-                  const Text('Elige uno o varios para preguntar sobre ellos'),
+              title: Text(t.fuentesCodigo),
+              subtitle: Text(t.fuentesCodigoSub),
               onTap: () => Navigator.pop(ctx, 'codigo'),
             ),
             if (state.supportsCodeFolders)
               ListTile(
                 leading: const Icon(Icons.folder_open_rounded),
-                title: const Text('Carpeta de un proyecto'),
-                subtitle: const Text(
-                    'Todo su código (sin dependencias ni compilados)'),
+                title: Text(t.fuentesCarpeta),
+                subtitle: Text(t.fuentesCarpetaSub),
                 onTap: () => Navigator.pop(ctx, 'carpeta'),
               ),
           ],
@@ -126,12 +125,11 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     }
 
     if (state.documents.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'Aún no has añadido documentos.\nImporta un PDF o tu código para que '
-          'el modelo lo use como contexto.',
+          t.fuentesVacio,
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textMuted),
+          style: const TextStyle(color: AppColors.textMuted),
         ),
       );
     }
@@ -148,9 +146,9 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         _buildSearchField(),
         Expanded(
           child: docs.isEmpty
-              ? const Center(
-                  child: Text('Sin resultados',
-                      style: TextStyle(color: AppColors.textMuted)),
+              ? Center(
+                  child: Text(t.sinResultados,
+                      style: const TextStyle(color: AppColors.textMuted)),
                 )
               : ListView.builder(
                   itemCount: docs.length,
@@ -170,7 +168,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         onChanged: (v) => setState(() => _query = v),
         style: const TextStyle(color: AppColors.text, fontSize: 14),
         decoration: InputDecoration(
-          hintText: 'Buscar documentos…',
+          hintText: t.fuentesBuscar,
           hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
           prefixIcon: const Icon(Icons.search_rounded,
               color: AppColors.textMuted, size: 20),
@@ -219,7 +217,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          '${doc.chunkCount} fragmentos • ${doc.sizeKb} KB',
+          t.fuentesDetalle(doc.chunkCount, doc.sizeKb),
           style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         trailing: IconButton(
@@ -250,8 +248,8 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                 const Icon(Icons.cloud_upload_rounded,
                     color: AppColors.teal, size: 40),
                 const SizedBox(height: 14),
-                const Text('Subiendo documento',
-                    style: TextStyle(
+                Text(t.fuentesSubiendo,
+                    style: const TextStyle(
                         color: AppColors.text,
                         fontSize: 16,
                         fontWeight: FontWeight.bold)),
@@ -279,8 +277,9 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                           color: AppColors.textMuted, fontSize: 12)),
                 ],
                 const SizedBox(height: 6),
-                const Text('No cierres la app mientras se procesa.',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                Text(t.fuentesNoCierres,
+                    style: const TextStyle(
+                        color: AppColors.textMuted, fontSize: 11)),
               ],
             ),
           ),
@@ -299,17 +298,17 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface2,
-        title: const Text('¿Eliminar documento?',
-            style: TextStyle(color: AppColors.text)),
+        title: Text(t.fuentesEliminarTitulo,
+            style: const TextStyle(color: AppColors.text)),
         content: Text(
-          'Se borrarán todos los fragmentos de "${doc.name}" del motor de búsqueda. Esta acción no se puede deshacer.',
+          t.fuentesEliminarTexto(doc.name),
           style: const TextStyle(color: AppColors.textMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar',
-                style: TextStyle(color: AppColors.textMuted)),
+            child: Text(t.cancelar,
+                style: const TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
@@ -317,12 +316,11 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               state.deleteDocument(doc.id);
               Navigator.pop(dialogContext);
               messenger.showSnackBar(
-                SnackBar(
-                    content: Text('"${doc.name}" eliminado correctamente')),
+                SnackBar(content: Text(t.fuentesEliminado(doc.name))),
               );
             },
             child:
-                const Text('Eliminar', style: TextStyle(color: Colors.white)),
+                Text(t.eliminar, style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),

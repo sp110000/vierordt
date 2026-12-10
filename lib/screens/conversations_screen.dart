@@ -10,6 +10,7 @@ import '../widgets/vierordt_logo.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import '../models/conversation.dart';
+import '../services/idioma/idioma.dart';
 
 class ConversationsScreen extends StatefulWidget {
   final void Function(String) onOpenChat;
@@ -68,9 +69,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 _buildSearchField(),
                 Expanded(
                   child: items.isEmpty
-                      ? const Center(
-                          child: Text('Sin resultados',
-                              style: TextStyle(color: AppColors.textMuted)),
+                      ? Center(
+                          child: Text(t.sinResultados,
+                              style:
+                                  const TextStyle(color: AppColors.textMuted)),
                         )
                       : _buildList(context, state, items),
                 ),
@@ -103,7 +105,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         onChanged: (v) => setState(() => _query = v),
         style: const TextStyle(color: AppColors.text, fontSize: 14),
         decoration: InputDecoration(
-          hintText: 'Buscar conversaciones…',
+          hintText: t.convBuscar,
           hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
           prefixIcon: const Icon(Icons.search_rounded,
               color: AppColors.textMuted, size: 20),
@@ -146,19 +148,19 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 size: 36, color: AppColors.teal),
           ),
           const SizedBox(height: 20),
-          const Text('Sin conversaciones aún',
-              style: TextStyle(
+          Text(t.convVacio,
+              style: const TextStyle(
                   color: AppColors.text,
                   fontSize: 18,
                   fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          const Text('Empieza una conversación con tu modelo local',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
+          Text(t.convVacioSub,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 14)),
           const SizedBox(height: 28),
           ElevatedButton.icon(
             onPressed: () => _newChat(context),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Nueva conversación'),
+            label: Text(t.convNueva),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.teal,
               foregroundColor: AppColors.onOrange,
@@ -207,8 +209,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               leading: Icon(
                   isFav ? Icons.star_rounded : Icons.star_border_rounded,
                   color: AppColors.teal),
-              title: Text(
-                  isFav ? 'Quitar de favoritos' : 'Marcar como favorito',
+              title: Text(isFav ? t.convQuitarFavorito : t.convMarcarFavorito,
                   style: const TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -217,8 +218,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.edit_rounded, color: AppColors.teal),
-              title: const Text('Renombrar',
-                  style: TextStyle(color: AppColors.text)),
+              title: Text(t.renombrar,
+                  style: const TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(ctx);
                 _showRenameDialog(context, state, conv);
@@ -227,8 +228,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded,
                   color: AppColors.danger),
-              title: const Text('Eliminar',
-                  style: TextStyle(color: AppColors.danger)),
+              title: Text(t.eliminar,
+                  style: const TextStyle(color: AppColors.danger)),
               onTap: () {
                 Navigator.pop(ctx);
                 state.deleteConversation(conv.id);
@@ -248,22 +249,22 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface2,
-        title: const Text('Renombrar conversación',
-            style: TextStyle(color: AppColors.text)),
+        title: Text(t.convRenombrarTitulo,
+            style: const TextStyle(color: AppColors.text)),
         content: TextField(
           controller: controller,
           autofocus: true,
           style: const TextStyle(color: AppColors.text),
-          decoration: const InputDecoration(
-            hintText: 'Nuevo nombre',
-            hintStyle: TextStyle(color: AppColors.textMuted),
+          decoration: InputDecoration(
+            hintText: t.convNuevoNombre,
+            hintStyle: const TextStyle(color: AppColors.textMuted),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar',
-                style: TextStyle(color: AppColors.textMuted)),
+            child: Text(t.cancelar,
+                style: const TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal),
@@ -271,8 +272,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               state.renameConversation(conv.id, controller.text);
               Navigator.pop(ctx);
             },
-            child: const Text('Guardar',
-                style: TextStyle(color: AppColors.onOrange)),
+            child: Text(t.guardar,
+                style: const TextStyle(color: AppColors.onOrange)),
           ),
         ],
       ),
@@ -368,7 +369,7 @@ class _ConvTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${conversation.messageCount} mensajes',
+                      t.convMensajes(conversation.messageCount),
                       style: const TextStyle(
                           color: AppColors.textMuted, fontSize: 12),
                     ),
@@ -391,7 +392,7 @@ class _ConvTile extends StatelessWidget {
     final now = DateTime.now();
     final diff = now.difference(dt);
     if (diff.inDays == 0) return DateFormat('HH:mm').format(dt);
-    if (diff.inDays == 1) return 'Ayer';
+    if (diff.inDays == 1) return t.ayer;
     if (diff.inDays < 7) return DateFormat('EEE', 'es').format(dt);
     return DateFormat('dd/MM').format(dt);
   }

@@ -13,6 +13,7 @@ import 'code_block.dart';
 import 'source_citations.dart';
 import 'streaming_dots.dart';
 import 'vierordt_logo.dart';
+import '../services/idioma/idioma.dart';
 
 class MessageBubble extends StatelessWidget {
   final ChatMessage message;
@@ -127,8 +128,8 @@ class MessageBubble extends StatelessWidget {
                             final esta = leyendo == message.content;
                             return IconButton(
                               tooltip: esta
-                                  ? 'Detener la lectura'
-                                  : 'Leer en voz alta (voz del dispositivo)',
+                                  ? t.burbujaDetenerLectura
+                                  : t.burbujaLeer,
                               visualDensity: VisualDensity.compact,
                               iconSize: 15,
                               color:
@@ -146,7 +147,7 @@ class MessageBubble extends StatelessWidget {
                         !message.isStreaming &&
                         message.content.isNotEmpty)
                       IconButton(
-                        tooltip: 'Copiar respuesta',
+                        tooltip: t.burbujaCopiar,
                         visualDensity: VisualDensity.compact,
                         iconSize: 14,
                         color: AppColors.textMuted,
@@ -155,9 +156,9 @@ class MessageBubble extends StatelessWidget {
                           Clipboard.setData(
                               ClipboardData(text: message.content));
                           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                            const SnackBar(
-                              content: Text('Respuesta copiada'),
-                              duration: Duration(seconds: 2),
+                            SnackBar(
+                              content: Text(t.burbujaCopiada),
+                              duration: const Duration(seconds: 2),
                             ),
                           );
                         },

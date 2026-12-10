@@ -27,16 +27,16 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Ajustes',
+        title: Text(t.ajustes,
             style:
-                TextStyle(color: AppColors.text, fontWeight: FontWeight.w700)),
+                const TextStyle(color: AppColors.text, fontWeight: FontWeight.w700)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _SectionHeader(label: 'MOTOR IA ACTIVO'),
+            _SectionHeader(label: t.ajMotorActivo),
             // Usamos ListenableBuilder para reconstruir solo este widget
             // cuando cambie `nativeModelAvailable` en AppState.
             ListenableBuilder(
@@ -50,13 +50,13 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 20),
 
             if (GpuSettings.instance.supported) ...[
-              const _SectionHeader(label: 'ACELERACIÓN POR GPU'),
+              _SectionHeader(label: t.ajGpu),
               const _GpuSection(),
               const SizedBox(height: 20),
             ],
 
             if (LocalApiServer.instance.supported) ...[
-              const _SectionHeader(label: 'SERVIDOR LOCAL (PROGRAMACIÓN)'),
+              _SectionHeader(label: t.ajServidor),
               const _ApiSection(),
               const SizedBox(height: 20),
             ],
@@ -65,7 +65,7 @@ class SettingsScreen extends StatelessWidget {
             const _IdiomaSection(),
             const SizedBox(height: 20),
 
-            const _SectionHeader(label: 'MEMORIA, LEGAL Y SOPORTE'),
+            _SectionHeader(label: t.ajMemoriaLegal),
             const _LegalSection(),
             const SizedBox(height: 16),
             const MarcaAutor(color: AppColors.muted),
@@ -81,11 +81,11 @@ class SettingsScreen extends StatelessWidget {
     IconData icon;
 
     if (state.nativeModelAvailable) {
-      label = 'Motor IA Local (GGUF) — Offline 100%';
+      label = t.ajMotorLocal;
       color = AppColors.success;
       icon = Icons.memory_rounded;
     } else {
-      label = 'Modo Offline Básico (sin motor IA)';
+      label = t.ajModoBasico;
       color = AppColors.danger;
       icon = Icons.key_off_rounded;
     }
@@ -113,7 +113,7 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Motor activo',
+                Text(t.ajMotorActivoTitulo,
                     style: TextStyle(
                         color: color,
                         fontSize: 11,
@@ -138,11 +138,9 @@ class SettingsScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Text(
-            'Elige el modelo de IA del catálogo según la memoria de tu equipo, '
-            'activa la búsqueda por significado en tus documentos o libera '
-            'espacio.',
-            style: TextStyle(
+          Text(
+            t.ajGestionarExplicacion,
+            style: const TextStyle(
                 color: AppColors.textMuted, fontSize: 12, height: 1.5),
           ),
           const SizedBox(height: 16),
@@ -150,7 +148,7 @@ class SettingsScreen extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               icon: const Icon(Icons.data_object_rounded),
-              label: const Text('Gestionar Modelos de IA'),
+              label: Text(t.ajGestionarModelos),
               onPressed: () {
                 Navigator.of(context).push(MaterialPageRoute(
                   builder: (context) => const ModelManagementScreen(),
@@ -193,7 +191,7 @@ class _ApiSectionState extends State<_ApiSection> {
   void _copiar(String texto, String que) {
     Clipboard.setData(ClipboardData(text: texto));
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('$que copiado')));
+        .showSnackBar(SnackBar(content: Text(t.ajCopiado(que))));
   }
 
   @override
@@ -214,7 +212,7 @@ class _ApiSectionState extends State<_ApiSection> {
                         fontFamily: 'JetBrainsMono', fontSize: 12)),
               ),
               IconButton(
-                tooltip: 'Copiar',
+                tooltip: t.copiar,
                 iconSize: 16,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.copy_rounded),
@@ -235,13 +233,10 @@ class _ApiSectionState extends State<_ApiSection> {
           SwitchListTile(
             value: _api.running,
             onChanged: _ocupado ? null : _cambiar,
-            title: const Text('API compatible con OpenAI',
-                style: TextStyle(fontSize: 14)),
-            subtitle: const Text(
-              'Usa el modelo cargado desde VS Code (Continue, Cline…) u otras '
-              'herramientas de ESTE equipo. Solo escucha en 127.0.0.1 y pide '
-              'el token.',
-              style: TextStyle(fontSize: 12),
+            title: Text(t.ajApiTitulo, style: const TextStyle(fontSize: 14)),
+            subtitle: Text(
+              t.ajApiExplicacion,
+              style: const TextStyle(fontSize: 12),
             ),
           ),
           if (_api.ultimoError != null)
@@ -257,15 +252,15 @@ class _ApiSectionState extends State<_ApiSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  fila('URL base', _api.baseUrl),
-                  fila('Token', _api.token),
-                  fila('Modelo', 'vierordt'),
+                  fila(t.ajUrlBase, _api.baseUrl),
+                  fila(t.ajToken, _api.token),
+                  fila(t.ajModelo, 'vierordt'),
                   TextButton(
                     onPressed: () async {
                       await _api.regenerarToken();
                       if (mounted) setState(() {});
                     },
-                    child: const Text('Cambiar token'),
+                    child: Text(t.ajCambiarToken),
                   ),
                 ],
               ),
@@ -300,17 +295,16 @@ class _LegalSection extends StatelessWidget {
       ),
       child: Column(
         children: [
-          fila(Icons.psychology_outlined, 'Memoria',
-              'Lo que Vierordt recuerda en todas las conversaciones', () {
+          fila(Icons.psychology_outlined, t.memoria, t.ajMemoriaSub, () {
             Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const MemoriaScreen()));
           }),
-          fila(Icons.gavel_outlined, 'Aviso legal y licencia',
+          fila(Icons.gavel_outlined, t.ajAvisoLegal,
               'Software propietario · © 2026 Santiago Polo Ballesteros', () {
             Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const AvisoLegalScreen()));
           }),
-          fila(Icons.description_outlined, 'Licencias de terceros',
+          fila(Icons.description_outlined, t.ajLicenciasTerceros,
               'llama.cpp, wllama, pdf.js, tesseract.js, Flutter…', () {
             showLicensePage(
               context: context,
@@ -321,8 +315,8 @@ class _LegalSection extends StatelessWidget {
             );
           }),
           if (diagnosticoDisponible)
-            fila(Icons.troubleshoot_outlined, 'Diagnóstico del navegador',
-                'Espacio, modelos guardados y últimos errores', () {
+            fila(Icons.troubleshoot_outlined, t.ajDiagnostico,
+                t.ajDiagnosticoSub, () {
               Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -363,17 +357,15 @@ class _GpuSection extends StatelessWidget {
       builder: (context, _) {
         final String estado;
         if (gpu.crashedLastTime) {
-          estado = 'La app se cerró la última vez que usó la GPU, así que se '
-              'ha desactivado. Vierordt usa el procesador.';
+          estado = t.ajGpuCerrada;
         } else if (gpu.activeThisRun && gpu.devices.isNotEmpty) {
-          estado = 'En uso: ${gpu.devices}.';
+          estado = t.ajGpuEnUso(gpu.devices);
         } else if (gpu.activeThisRun) {
-          estado = 'No se detectó ninguna GPU compatible (Vulkan). Vierordt '
-              'usa el procesador.';
+          estado = t.ajGpuNinguna;
         } else if (gpu.enabled) {
-          estado = 'Se aplicará al reiniciar la app.';
+          estado = t.ajGpuReinicio;
         } else {
-          estado = 'Vierordt usa el procesador.';
+          estado = t.ajGpuProcesador;
         }
         final pendiente = gpu.enabled != gpu.activeThisRun;
         return Container(
@@ -387,8 +379,8 @@ class _GpuSection extends StatelessWidget {
             children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Usar GPU (experimental)',
-                    style: TextStyle(color: AppColors.text)),
+                title:
+                    Text(t.ajGpuUsar, style: const TextStyle(color: AppColors.text)),
                 subtitle: Text(estado,
                     style: TextStyle(
                         color: gpu.crashedLastTime
@@ -399,10 +391,7 @@ class _GpuSection extends StatelessWidget {
                 onChanged: (v) => gpu.setEnabled(v),
               ),
               Text(
-                'Con una tarjeta gráfica compatible con Vulkan las respuestas '
-                'pueden ser varias veces más rápidas. Aún no se ha probado en '
-                'muchos equipos: si la app se cierra, se desactiva sola.'
-                '${pendiente ? ' Cierra y vuelve a abrir Vierordt para aplicar el cambio.' : ''}',
+                '${t.ajGpuExplicacion}${pendiente ? t.ajGpuReabrir : ''}',
                 style: const TextStyle(
                     color: AppColors.textMuted, fontSize: 12, height: 1.5),
               ),

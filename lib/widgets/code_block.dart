@@ -39,6 +39,7 @@ import '../app_colors.dart';
 import '../screens/aplicar_cambios_screen.dart';
 import '../services/code/ficheros_proyecto.dart';
 import '../services/code/line_diff.dart';
+import '../services/idioma/idioma.dart';
 
 /// Resaltador con un juego acotado de lenguajes (registrar todos engorda la
 /// app web sin aportar).
@@ -213,7 +214,7 @@ class CodeBlock extends StatelessWidget {
                       textStyle: const TextStyle(fontSize: 12),
                     ),
                     icon: const Icon(Icons.difference_outlined, size: 15),
-                    label: const Text('Ver y aplicar'),
+                    label: Text(t.codigoVerAplicar),
                     onPressed: () => AplicarCambiosScreen.abrir(
                       context,
                       MarcaArchivo.ruta(codigo)!,
@@ -227,13 +228,13 @@ class CodeBlock extends StatelessWidget {
                     textStyle: const TextStyle(fontSize: 12),
                   ),
                   icon: const Icon(Icons.copy_rounded, size: 15),
-                  label: const Text('Copiar'),
+                  label: Text(t.copiar),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: codigo));
                     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                      const SnackBar(
-                        content: Text('Código copiado'),
-                        duration: Duration(seconds: 2),
+                      SnackBar(
+                        content: Text(t.codigoCopiado),
+                        duration: const Duration(seconds: 2),
                       ),
                     );
                   },
