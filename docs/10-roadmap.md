@@ -147,7 +147,7 @@ automático (13), ABI 4 con dispositivos, pantalla «Hardware y parámetros» co
 perfiles por modelo y muestreo del usuario (P3). Quedan de la lista: RoPE, MoE,
 límite de VRAM, KV en GPU, paradas del usuario y descarga por inactividad
 configurable (`docs/09` H2). Medido (`docs/19`): en CPU la caché q8_0 **frena**
-la lectura del prompt un 47–68 %; no va por defecto.
+la lectura del prompt (+34 % a ×3,2 según su longitud); no va por defecto.
 
 **Dónde entra en el plan por bloques:**
 - **B3 (motor, ABI 4)** se amplía (aprobado el 10/12/2026; la **visión (14) pasa

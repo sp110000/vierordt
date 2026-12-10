@@ -24,8 +24,9 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   contenido sea correcto.
 - **Caché KV cuantizada (q8_0, q4_0)** en nativo y web. Si el equipo no la
   admite, se carga en f16 en vez de fallar. Medido en CPU con el modelo de
-  referencia (Qwen2.5 3B): la caché ocupa casi la mitad, pero leer el prompt
-  tarda un **47–68 % más**. Por eso **no se activa por defecto**: sirve cuando
+  referencia (Qwen2.5 3B): la caché ocupa casi la mitad (537 MB menos a 32 k),
+  pero leer el prompt tarda de un **34 % más a 3,2 veces más** según su
+  longitud. Por eso **no se activa por defecto**: sirve cuando
   falta memoria.
 - **Contexto automático:**
   - en escritorio, el que cabe en la memoria (entre 4096 y 8192);

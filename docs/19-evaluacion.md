@@ -182,12 +182,17 @@ un proceso por configuración, prompt de relleno, 35 tokens de respuesta):
 | 8192 | f16 | ~1000 tokens | 3.976 MB | 23,2 s | 4,8 |
 | 8192 | q8_0 | ~1000 tokens | 3.844 MB | 33,9 s | 4,0 |
 | 8192 | f16 | ~6000 tokens | 3.971 MB | **216,9 s** | 3,2 |
+| 8192 | q8_0 | ~6000 tokens | 3.839 MB | **685,1 s** | 3,0 |
+| 32768 | f16 | ~1000 tokens | 4.841 MB | 21,9 s | 5,5 |
+| 32768 | q8_0 | ~1000 tokens | 4.304 MB | 29,7 s | 5,2 |
 
 Lectura:
 - **q8_0 no mejora la calidad ni la velocidad en CPU: la empeora al leer el
-  prompt** (+47–68 %); la generación queda igual dentro del ruido. Ahorra
-  memoria de caché (~130 MB a 8192 con este modelo, ~1,1 GB a 32 k según el
-  cálculo). Por eso no va por defecto en CPU.
+  prompt**, y más cuanto más largo: +34–68 % con ~1000 tokens y **×3,2** con
+  ~6000 (685 s frente a 217 s). La generación queda igual dentro del ruido.
+  Ahorra memoria: ~130 MB a 8192 y **537 MB a 32 k** con este modelo (el
+  cálculo de `memoriaKvMb` predice 540). Por eso no va por defecto en CPU: es
+  para cuando falta memoria, no para ganar velocidad.
 - Un prompt largo a 8192 supera el vigilante de 180 s: con contexto automático
   el prompt se reparte como mucho para 4096 (`contextoParaPrompt`).
 - El RSS (~3,8 GB) es mayor que el fichero (2,0 GB). Hipótesis sin verificar:
