@@ -7,6 +7,35 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Cuatro idiomas (bloque B2)
+
+- **La interfaz habla español, portugués, francés e inglés.** Sigue el idioma
+  del sistema (o del navegador) y se puede fijar en Ajustes → Idioma. Para
+  guaraní, quechua, aimara, gallego, catalán y euskera se usa el español; para
+  el resto, el inglés. Textos en `lib/l10n/app_*.arb` (gen-l10n). Siguen en
+  español el aviso legal, la pantalla de diagnóstico del navegador y las
+  instrucciones internas del modelo. **Las traducciones no las ha revisado
+  todavía un hablante nativo.**
+- **Búsqueda en documentos independiente del idioma** (esquema de base de
+  datos **v3**). Ya encuentra «férias» al preguntar «ferias», y «pedido» al
+  preguntar «pedir», en los cuatro idiomas: cada fragmento guarda una versión
+  plegada (sin tildes, en minúsculas) con la raíz de cada palabra, y la
+  consulta busca las dos formas. Al actualizar, la app reconstruye el índice
+  una vez. En el banco de evaluación, la búsqueda sin embeddings pasa del 64 %
+  al **82 %** (variantes de palabra del 64 al 100 %; portugués y francés del
+  50 al 75 %); con la búsqueda por significado (e5) activada, **97 %**.
+- **Herramientas y memoria en los cuatro idiomas:** porcentajes, raíz
+  cuadrada, conversiones de unidades («para», «livres», «into»…) y la fecha,
+  respondida en el idioma de la pregunta; «Lembre-se de que…», «Souviens-toi
+  que…» y «Remember that…» guardan un recuerdo. Herramientas del banco: del
+  65 % al **100 %**.
+- Respuestas del asistente completo con Qwen2.5 3B: **16/16 correctas** (antes
+  15/16), sin repetir las instrucciones. Con 0.5B, 13/16 (antes 14/16): la
+  diferencia son casos sueltos de un modelo pequeño y el banco de respuestas
+  es todavía chico para concluir (`docs/19`).
+- Web: el selector de idioma ya no hace que el navegador pida una fuente a
+  fonts.gstatic.com (la app no sale a internet al abrir Ajustes).
+
 ### Banco de evaluación (bloque B1, sin cambios visibles)
 
 - **Nuevo banco de evaluación multilingüe** (`docs/19-evaluacion.md`): mide la

@@ -15,6 +15,14 @@ aparezca en los documentos importados (BM25 pondera cada palabra por su rareza e
 el corpus / IDF). La consulta se expande con `OR` entre términos y BM25 decide la
 relevancia.
 
+**Independiente del idioma (B2, esquema v3):** el índice FTS5 no guarda el texto
+tal cual sino `search_text`: cada palabra plegada (sin tildes, minúsculas) y su
+raíz, calculadas por `packages/vierordt_core/lib/src/claves.dart` (stemmer ligero
+es/pt/fr/en). La consulta busca cada término plegado **o** su raíz, así que
+«ferias» encuentra «férias» y «pedir» encuentra «pedido». El filtro posterior
+(`countTermHits`, `services/database/fts_query.dart`) usa las mismas claves.
+Detalle y cifras: `docs/03-database.md` y `docs/19-evaluacion.md`.
+
 > **Histórico:** hasta la fase RAG-1 la rama léxica usaba un embedding **TF-IDF de
 > vocabulario fijo (46 términos médicos)**; cualquier consulta fuera de esa lista
 > (VIH, diabetes, tuberculosis, lupus…) producía un vector todo-ceros → coseno 0 →

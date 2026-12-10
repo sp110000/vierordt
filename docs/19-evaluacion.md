@@ -51,6 +51,15 @@ VIERORDT_EVAL_OUT=/tmp/informe \
 flutter test test/eval/banco_test.dart
 ```
 
+Variables opcionales:
+
+- `VIERORDT_BANCO=/ruta/banco.json`: otro banco. `banco_v1_control.json` son 20
+  casos de búsqueda escritos **después** de ajustar A2, para detectar
+  sobreajuste al banco v1.
+- `VIERORDT_EMBED_MODEL=/ruta/multilingual-e5-small-q5_0.gguf` (con
+  `VIERORDT_LLM_LIB`): mide la búsqueda **híbrida** (BM25 + e5), la que usa la
+  app cuando el usuario activa la búsqueda por significado.
+
 Escribe `informe.md` (legible) e `informe.json` (para comparar ejecuciones). El
 código del banco está en el núcleo (`packages/vierordt_core/lib/src/evaluacion/`)
 y no depende de Flutter: el mismo banco servirá para medir otros motores.
@@ -105,6 +114,49 @@ Lectura:
   abierta la parte del muestreo de wllama (ver `docs/09` Q1).
 - 1.er token y tokens/s son de esta máquina de CI (CPU sin GPU), no de un
   teléfono.
+
+## Tras B2 (10/12/2026, misma máquina)
+
+Corrección de datos: en `h-pt-09` el nombre de herramienta esperado era
+«conversão»; la herramienta se llama «conversión» en todos los idiomas (es un
+identificador, no texto para el usuario). Corregido en el banco; no cambia la
+pregunta ni la respuesta esperada.
+
+### Búsqueda
+
+| | sin embeddings (antes → B2) | híbrida con e5 (B2) |
+|---|---|---|
+| Total banco v1 | 64 % → **82 %** | **97 %** |
+| es / pt / en / fr | 67/50/88/50 → 89/75/88/75 % | |
+| literal | 100 % → 100 % | |
+| morfología | 64 % → **100 %** | |
+| paráfrasis | 27 % → 45 % | 91 % |
+| Control (20 casos nuevos) | 85 % → 90 % | 100 % |
+
+Lectura: A2 resuelve las variantes de palabra en los cuatro idiomas. La causa no
+eran las tildes (el `unicode61` anterior ya las quitaba por defecto) sino el
+`porter`, solo inglés, y el filtro de términos. Con otras palabras para lo mismo
+(paráfrasis) solo la búsqueda por significado llega lejos: el código anterior con
+e5 ya daba 97 %, así que A2 importa sobre todo **sin** e5, que es opcional.
+
+### Herramientas
+
+65 % → **100 %** (los 20 casos, en los cuatro idiomas).
+
+### Respuestas
+
+| Modelo | correctas | repite instrucciones | fuente en el prompt | 1.er token | tokens/s |
+|---|---|---|---|---|---|
+| Qwen2.5 0.5B | 81 % (antes 88 %) | 6 % (1/16) | 100 % | 516 ms | 22,7 |
+| **Qwen2.5 3B** | **100 %** (antes 94 %) | 0 % | 100 % | 1.743 ms | 5,9 |
+| Qwen2.5 3B + e5 | 88 % | 0 % | 100 % | 2.428 ms | 5,6 |
+
+Lectura: con 16 casos, un caso es un 6 %. Los fallos de 0.5B (`r-es-01` repite
+instrucciones, `r-pt-05` inventa «Tres dias», `r-fr-14` responde «deux cents
+trente», correcto pero en letras, y el criterio exige «230») y de 3B + e5
+(«Tokio» frente a «Tokyo»; «six semaines» por un fragmento que distrae) son
+casos sueltos, no un patrón. **Hace falta un banco de respuestas más grande**
+(`banco_v2`) antes de sacar conclusiones finas sobre respuestas.
 
 ## Lo que el banco NO mide todavía
 

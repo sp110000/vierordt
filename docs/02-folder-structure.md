@@ -25,6 +25,11 @@ lib/
 ├─ app_state.dart                Estado global (ChangeNotifier) — orquestador
 ├─ app_colors.dart               Paleta de colores centralizada (AppColors)
 │
+├─ l10n/                         Textos de la interfaz (gen-l10n, configurado en l10n.yaml)
+│  ├─ app_es.arb                 Plantilla: español (fuente de las claves)
+│  ├─ app_pt.arb · app_fr.arb · app_en.arb
+│  └─ generado/                  Clase `Textos` generada (versionada; no editar a mano)
+│
 ├─ models/
 │  ├─ conversation.dart          Conversation (id, title, createdAt, updatedAt, messageCount)
 │  ├─ message.dart               ChatMessage + enum MessageRole {user, assistant, system}
@@ -51,6 +56,7 @@ lib/
    ├─ unigram_tokenizer.dart     Tokenizer SentencePiece/Unigram (NFKC + Viterbi)
    ├─ model_manager.dart         Ciclo de vida de modelos GGUF (fllama)
    ├─ model_downloader.dart      Descarga reanudable + checksum SHA-256
+   ├─ idioma/idioma.dart         Idioma de la interfaz (sistema o elegido), getter global `t`
    ├─ core/                      Núcleo configurado para la app (NucleoApp) y adaptadores
    │                             MotorApp · ConocimientoApp · MemoriaApp
    ├─ pdf_processor.dart         ETL de PDFs (extracción, OCR, chunking)

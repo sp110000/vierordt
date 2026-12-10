@@ -8,7 +8,7 @@
 - **Backend:** SQLite nativo (`NativeDatabase`, `sqlite3_flutter_libs`).
 - **Búsqueda de texto completo:** FTS5.
 - **Fichero:** `vierordt_v2.db` en `getApplicationDocumentsDirectory()` (`database.dart:79-85`).
-- **Versión de esquema:** `schemaVersion = 2` (`onCreate` + `onUpgrade`).
+- **Versión de esquema:** `schemaVersion = 3` (`onCreate` + `onUpgrade`).
 
 ## Tablas
 
@@ -84,7 +84,15 @@ erDiagram
 
 Definidos en `database.dart` (`_createKnowledgeFts`, invocado desde `onCreate` y `onUpgrade`):
 
-- Tabla virtual `knowledge_chunks_fts` con `content` y `tokenize="porter unicode61"`.
+- Tabla virtual `knowledge_chunks_fts` sobre la columna **`search_text`** (no
+  sobre `content`) con `tokenize="unicode61 remove_diacritics 2"` (esquema v3).
+  `search_text` la calcula `textoIndexable` (`packages/vierordt_core/lib/src/claves.dart`)
+  al guardar cada fragmento (`DatabaseService.saveChunk`): cada palabra
+  **plegada** (minúsculas, sin tildes ni ligaduras) seguida de su **raíz**
+  cuando difiere («férias pedido» → «ferias fer pedido ped»). Es un stemmer
+  ligero de sufijos para es/pt/fr/en: sustituye al `porter` de FTS5, que solo
+  conocía el inglés. `content` sigue siendo el texto original que se muestra y
+  se pasa al modelo.
 - **Triggers de sincronización** (usan el `rowid` **entero** de `knowledge_chunks`):
   - `knowledge_chunks_ai` (AFTER INSERT) → `INSERT ... VALUES (new.rowid, new.content)`.
   - `knowledge_chunks_ad` (AFTER DELETE) → `DELETE FROM ... WHERE rowid = old.rowid`.
@@ -103,8 +111,9 @@ JOIN knowledge_chunks kc ON kc.rowid = knowledge_chunks_fts.rowid
 WHERE knowledge_chunks_fts MATCH ? ORDER BY knowledge_chunks_fts.rank
 ```
 El query se sanitiza con `buildFtsMatchQuery` (`services/database/fts_query.dart`):
-cada palabra se entrecomilla como frase FTS5 (escapando comillas internas) y se
-unen con `AND`. Esto evita que la puntuación u operadores de FTS5 (`?`, `:`, `*`,
+cada término informativo se pliega y se entrecomilla como frase FTS5
+(escapando comillas internas), se busca también su raíz (`"ferias" OR "fer"`) y
+todos se unen con `OR`; BM25 ordena. Esto evita que la puntuación u operadores de FTS5 (`?`, `:`, `*`,
 `AND/OR/NOT`…) rompan la sintaxis del `MATCH` (ver **F18** en
 `docs/09-known-issues.md`). Además `searchFts` degrada a lista vacía ante
 cualquier fallo del motor FTS5 en vez de propagar la excepción.
@@ -117,9 +126,14 @@ cualquier fallo del motor FTS5 en vez de propagar la excepción.
 
 ## Migraciones
 
-- `schemaVersion = 2`. `MigrationStrategy` define `onCreate` (crea tablas + FTS) y
-  `onUpgrade` (v1→v2: recrea el índice FTS con el `rowid` entero y lo reconstruye
-  desde `knowledge_chunks`).
+- `schemaVersion = 3`. `MigrationStrategy` define `onCreate` (crea tablas + FTS) y
+  `onUpgrade`. El bloque `from < 3` (`database.dart:37`) añade la columna
+  `search_text`, borra el índice FTS, rellena `search_text` de todas las filas
+  en una transacción (`_rellenarSearchText`), recrea el índice y lo reconstruye.
+  Sustituye al antiguo v1→v2: la reconstrucción v3 también deja bien una base
+  v1 (el `rowid` entero de F1). Probado con una base v2 real
+  (`test/fixtures/vierordt_esquema_v2.db`, `test/migracion_v3_test.dart`); sin
+  verificar sobre una base web ya poblada (`docs/09` M1).
 - El fichero de base de datos es `vierordt_v2.db`.
 - Cualquier cambio de esquema futuro exige incrementar `schemaVersion` y añadir el
   bloque `onUpgrade` correspondiente.
