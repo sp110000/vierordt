@@ -93,7 +93,7 @@ responsable único de la descarga robusta:
 
 ## Carga en memoria e inferencia
 
-- `loadModel`: llama a `_engine.loadContext(path, nCtx: 2048, nThreads: 4, useMlock: false)` (la interfaz `InferenceEngine`; el adaptador `_FllamaEngine` es quien invoca `Fllama.instance()?.initContext`), guarda el `contextId` devuelto y pasa a `ready`. **`useMlock=false` y `nCtx=2048` son críticos en móvil**: con `useMlock=true` (default) y `nCtx=4096`, Phi-3 (~2.3 GB) fijaba ~4.5 GB residentes → OOM → cierre de la app. Instrumentado con `[MODEL]` + `[MEMORY]`.
+- `loadModel`: llama a `_engine.loadContext(path, nCtx: <contexto decidido>, nThreads: 4, useMlock: false, ajustes: …)` (B3: ver «Contexto, caché KV y ajustes del usuario») (la interfaz `InferenceEngine`; el adaptador `_FllamaEngine` es quien invoca `Fllama.instance()?.initContext`), guarda el `contextId` devuelto y pasa a `ready`. **`useMlock=false` y `nCtx=2048` son críticos en móvil**: con `useMlock=true` (default) y `nCtx=4096`, Phi-3 (~2.3 GB) fijaba ~4.5 GB residentes → OOM → cierre de la app. Instrumentado con `[MODEL]` + `[MEMORY]`.
 - **Toda** la interacción de `ModelManager` con el backend de inferencia (cargar/soltar contexto, generar, abortar) pasa por la interfaz `InferenceEngine` (`generation_coordinator.dart`); las llamadas a `Fllama` están confinadas al adaptador `FllamaEngine` (`services/engine/fllama_engine.dart`), única pieza que importa `package:fllama`.
 - **Selección de motor por plataforma** (`services/engine/engine_factory.dart`): `ModelManager` obtiene su motor con `createInferenceEngine()`, que elige la implementación mediante **imports condicionales** (`export … if (dart.library.js_interop) …`) — `FllamaEngine` (nativo) por defecto, `WebLlamaEngine` (wllama/WASM, `web_llama_engine.dart`, **NO verificado** — ver `docs/16`) en Flutter web. No es `kIsWeb` (runtime) a propósito: así el bundle de web no arrastra el binding nativo. **Web no funciona todavía**: quedan los bloqueos de `onnxruntime`/`drift` y del resto del grafo (ver `docs/10`).
 - `getContext`: *lazy-loading* — si el modelo está `downloaded`, lo carga; si está `loading`, espera hasta 30 s. Devuelve el `contextId` (`double?`).
@@ -123,8 +123,41 @@ responsable único de la descarga robusta:
   explica qué falta, **no** simula una respuesta.
 - El servidor local usa `Generador`: la conversación del cliente en la
   plantilla del modelo, sin instrucciones de Vierordt ni documentos.
-- `Muestreo` (temperatura, máximo de tokens, top-p) ya viaja por el núcleo, pero
-  los motores **aún usan sus valores fijos** (P3).
+- `Muestreo` (temperatura, máximo de tokens, top-k/p, min-p, penalizaciones,
+  semilla y gramática GBNF) viaja del chat al motor (B3, P3 resuelto): lo fija
+  el usuario en «Hardware y parámetros» (`ModelManager.muestreoUsuario`) o una
+  petición concreta; los huecos (`null`) los rellena cada motor con sus valores
+  de siempre (`LlamaCppEngine.samplingFor`, `parametros_web.dart`).
+
+## Contexto, caché KV y ajustes del usuario (B3)
+
+- **Una sola fuente del contexto.** `ModelManager._cargarContexto` decide el
+  contexto antes de cargar y `contextSize` devuelve el **real** del modelo
+  cargado. Antes de B3 `LlamaCppEngine` lo duplicaba en escritorio sin avisar:
+  el núcleo creía 4096 y el motor usaba 8192.
+- **Contexto automático** (`lib/services/hardware/contexto_auto.dart`), con la
+  cabecera GGUF (`vllm_gguf_info`: capas, cabezas KV, dimensiones, contexto de
+  entrenamiento) y la RAM:
+  - móvil y web: la regla anterior (2048; 4096 con ≥ 7,5 GB), rebajada si la
+    caché no cabe (mínimo 2048). En web no se lee la cabecera.
+  - escritorio: lo que cabe en el 60 % de la RAM menos el modelo y 1 GB de
+    reserva, redondeado a 1024 y acotado a **[4096, 8192]**. Más arriba lo
+    decide el usuario, con la memoria estimada en pantalla.
+  - nunca más que `n_ctx_train`.
+- **Perfiles** (`AjustesStore`, fichero `ajustes_inferencia`): uno general y uno
+  por modelo (nombre del fichero); el efectivo es el del modelo sobre el
+  general. Todo `null` = automático = comportamiento anterior a B3.
+- Los ajustes de **carga** (contexto, KV, flash attention, hilos, lotes, GPU,
+  mlock, mmap) se aplican al recargar (`recargarModelo`, nunca durante una
+  respuesta); los de **muestreo**, en la siguiente respuesta.
+- **Presupuesto del prompt** (`PresupuestoPrompt`, núcleo): hasta 4096 tokens el
+  reparto es el de siempre (3 fragmentos, 2000 caracteres de documentos,
+  historial `budgetForContext`); por encima, documentos ×f (tope ×4),
+  fragmentos +2 desde 8192 y +5 desde 16 384, y el historial cede lo que
+  crecen los documentos.
+- **Caché KV cuantizada:** q8_0 necesita flash attention. Si no se puede crear
+  el contexto, el motor nativo (`kv_respaldo`) y el puente web reintentan en
+  f16: pedir menos memoria nunca deja sin modelo.
 
 ## Instrucciones de sistema
 

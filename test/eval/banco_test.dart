@@ -31,6 +31,7 @@ import 'package:vierordt/services/core/conocimiento_app.dart';
 import 'package:vierordt/services/core/nucleo_app.dart';
 import 'package:vierordt/services/database_service.dart';
 import 'package:vierordt/services/engine/llama_cpp_engine.dart';
+import 'package:vierordt/services/hardware/ajustes_inferencia.dart';
 import 'package:vierordt/services/rag_service.dart';
 import 'package:vierordt_core/evaluacion.dart';
 import 'package:vierordt_core/vierordt_core.dart';
@@ -38,6 +39,13 @@ import 'package:vierordt_core/vierordt_core.dart';
 /// Banco por defecto; VIERORDT_BANCO elige otro (p. ej. `banco_v1_control.json`).
 final _rutaBanco = Platform.environment['VIERORDT_BANCO'] ??
     'packages/vierordt_core/eval/banco_v1.json';
+
+/// Contexto del banco (`VIERORDT_CTX`, por defecto 2048) y caché KV
+/// (`VIERORDT_KV` = f16 | q8_0 | q4_0, por defecto f16): B3.
+final int _contextoBanco =
+    int.tryParse(Platform.environment['VIERORDT_CTX'] ?? '') ?? 2048;
+final TipoKv _kvBanco =
+    TipoKv.deNombre(Platform.environment['VIERORDT_KV']) ?? TipoKv.f16;
 
 /// Motor del núcleo sobre `LlamaCppEngine` sin `ModelManager`: mismo motor,
 /// mismo muestreo y mismos fines de turno que la app, con un modelo fijo.
@@ -52,7 +60,7 @@ class _MotorPrueba implements MotorTexto {
   @override
   final String modeloId;
   @override
-  int get contexto => 2048;
+  int get contexto => _contextoBanco;
 
   @override
   Future<bool> preparar({GenerationTrace? traza}) async => true;
@@ -174,7 +182,10 @@ void main() {
   test('respuestas del asistente completo con modelo real', () async {
     final engine = LlamaCppEngine();
     final id = await engine.loadContext(modelo!,
-        nCtx: 2048, nThreads: 0, useMlock: false);
+        nCtx: _contextoBanco,
+        nThreads: 0,
+        useMlock: false,
+        ajustes: AjustesInferencia(tipoK: _kvBanco, tipoV: _kvBanco));
     expect(id, isNotNull);
     final plantilla =
         resolveTemplate(jinja: await engine.readChatTemplate(modelo), name: '');
@@ -182,10 +193,12 @@ void main() {
     entorno
       ..['modelo'] = '$nombre (${File(modelo).lengthSync()} bytes)'
       ..['plantilla'] = plantilla.name
-      ..['motor'] = 'vierordt_llm (llama.cpp), CPU';
+      ..['motor'] = 'vierordt_llm (llama.cpp), CPU'
+      ..['contexto'] = '${engine.contextoCargado(id!)}'
+      ..['cacheKv'] = _kvBanco.name;
 
     final asistente = Asistente(
-      motor: _MotorPrueba(engine, id!, plantilla, nombre),
+      motor: _MotorPrueba(engine, id, plantilla, nombre),
       config: configVierordt,
       conocimiento: ConocimientoApp.instance,
     );

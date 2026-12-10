@@ -39,6 +39,7 @@ de la ABI 3.
 | Hilos del prefill | `n_threads_batch` | `nThreadsBatch` |
 | Dispositivos y su memoria | `vllm_devices()` (JSON) | `llamaDevices()` → `List<LlamaDevice>` |
 | Datos del modelo y de la carga | `vllm_model_info()` (JSON) | `LlamaModel.info` (`LlamaModelInfo`) |
+| Cabecera GGUF **sin cargar** (para el contexto automático) | `vllm_gguf_info(ruta)` (JSON: arquitectura, capas, cabezas, dimensiones de K/V, `n_ctx_train`, tamaño) | `llamaGgufInfo(ruta)` → `GgufInfo?` |
 
 - **KV cuantizada necesita flash attention.** Si no se puede crear el contexto
   con ella, `vllm_load` reintenta en f16 y lo marca (`kv_respaldo: true`): la
@@ -46,6 +47,9 @@ de la ABI 3.
 - La gramática se aplica **la primera** en la cadena de muestreo. Garantiza la
   forma de la salida, no que el contenido sea correcto.
 - Pruebas: `test/abi4_e2e_test.dart` (mismas variables que `llama_e2e_test`).
+- Medición de memoria y velocidad por contexto y caché KV, una configuración
+  por proceso:
+  `VIERORDT_LLM_LIB=… dart run tool/medir.dart modelo.gguf 8192 q8_0 1000`.
 
 ## Estado
 
