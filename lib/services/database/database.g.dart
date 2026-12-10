@@ -1070,6 +1070,14 @@ class $KnowledgeChunksTable extends KnowledgeChunks
   late final GeneratedColumn<String> metadata = GeneratedColumn<String>(
       'metadata', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _searchTextMeta =
+      const VerificationMeta('searchText');
+  @override
+  late final GeneratedColumn<String> searchText = GeneratedColumn<String>(
+      'search_text', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1079,7 +1087,8 @@ class $KnowledgeChunksTable extends KnowledgeChunks
         chunkIndex,
         embedding,
         categoria,
-        metadata
+        metadata,
+        searchText
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1141,6 +1150,12 @@ class $KnowledgeChunksTable extends KnowledgeChunks
       context.handle(_metadataMeta,
           metadata.isAcceptableOrUnknown(data['metadata']!, _metadataMeta));
     }
+    if (data.containsKey('search_text')) {
+      context.handle(
+          _searchTextMeta,
+          searchText.isAcceptableOrUnknown(
+              data['search_text']!, _searchTextMeta));
+    }
     return context;
   }
 
@@ -1166,6 +1181,8 @@ class $KnowledgeChunksTable extends KnowledgeChunks
           .read(DriftSqlType.string, data['${effectivePrefix}categoria']),
       metadata: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}metadata']),
+      searchText: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}search_text'])!,
     );
   }
 
@@ -1185,6 +1202,10 @@ class KnowledgeChunkEntry extends DataClass
   final String embedding;
   final String? categoria;
   final String? metadata;
+
+  /// Claves de búsqueda independientes del idioma (`textoIndexable` del
+  /// núcleo): es lo que indexa FTS5 desde el esquema v3 (B2 · A2).
+  final String searchText;
   const KnowledgeChunkEntry(
       {required this.id,
       required this.documentId,
@@ -1193,7 +1214,8 @@ class KnowledgeChunkEntry extends DataClass
       required this.chunkIndex,
       required this.embedding,
       this.categoria,
-      this.metadata});
+      this.metadata,
+      required this.searchText});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1209,6 +1231,7 @@ class KnowledgeChunkEntry extends DataClass
     if (!nullToAbsent || metadata != null) {
       map['metadata'] = Variable<String>(metadata);
     }
+    map['search_text'] = Variable<String>(searchText);
     return map;
   }
 
@@ -1226,6 +1249,7 @@ class KnowledgeChunkEntry extends DataClass
       metadata: metadata == null && nullToAbsent
           ? const Value.absent()
           : Value(metadata),
+      searchText: Value(searchText),
     );
   }
 
@@ -1241,6 +1265,7 @@ class KnowledgeChunkEntry extends DataClass
       embedding: serializer.fromJson<String>(json['embedding']),
       categoria: serializer.fromJson<String?>(json['categoria']),
       metadata: serializer.fromJson<String?>(json['metadata']),
+      searchText: serializer.fromJson<String>(json['searchText']),
     );
   }
   @override
@@ -1255,6 +1280,7 @@ class KnowledgeChunkEntry extends DataClass
       'embedding': serializer.toJson<String>(embedding),
       'categoria': serializer.toJson<String?>(categoria),
       'metadata': serializer.toJson<String?>(metadata),
+      'searchText': serializer.toJson<String>(searchText),
     };
   }
 
@@ -1266,7 +1292,8 @@ class KnowledgeChunkEntry extends DataClass
           int? chunkIndex,
           String? embedding,
           Value<String?> categoria = const Value.absent(),
-          Value<String?> metadata = const Value.absent()}) =>
+          Value<String?> metadata = const Value.absent(),
+          String? searchText}) =>
       KnowledgeChunkEntry(
         id: id ?? this.id,
         documentId: documentId ?? this.documentId,
@@ -1276,6 +1303,7 @@ class KnowledgeChunkEntry extends DataClass
         embedding: embedding ?? this.embedding,
         categoria: categoria.present ? categoria.value : this.categoria,
         metadata: metadata.present ? metadata.value : this.metadata,
+        searchText: searchText ?? this.searchText,
       );
   KnowledgeChunkEntry copyWithCompanion(KnowledgeChunksCompanion data) {
     return KnowledgeChunkEntry(
@@ -1291,6 +1319,8 @@ class KnowledgeChunkEntry extends DataClass
       embedding: data.embedding.present ? data.embedding.value : this.embedding,
       categoria: data.categoria.present ? data.categoria.value : this.categoria,
       metadata: data.metadata.present ? data.metadata.value : this.metadata,
+      searchText:
+          data.searchText.present ? data.searchText.value : this.searchText,
     );
   }
 
@@ -1304,14 +1334,15 @@ class KnowledgeChunkEntry extends DataClass
           ..write('chunkIndex: $chunkIndex, ')
           ..write('embedding: $embedding, ')
           ..write('categoria: $categoria, ')
-          ..write('metadata: $metadata')
+          ..write('metadata: $metadata, ')
+          ..write('searchText: $searchText')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, documentId, documentName, content,
-      chunkIndex, embedding, categoria, metadata);
+      chunkIndex, embedding, categoria, metadata, searchText);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1323,7 +1354,8 @@ class KnowledgeChunkEntry extends DataClass
           other.chunkIndex == this.chunkIndex &&
           other.embedding == this.embedding &&
           other.categoria == this.categoria &&
-          other.metadata == this.metadata);
+          other.metadata == this.metadata &&
+          other.searchText == this.searchText);
 }
 
 class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
@@ -1335,6 +1367,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
   final Value<String> embedding;
   final Value<String?> categoria;
   final Value<String?> metadata;
+  final Value<String> searchText;
   final Value<int> rowid;
   const KnowledgeChunksCompanion({
     this.id = const Value.absent(),
@@ -1345,6 +1378,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     this.embedding = const Value.absent(),
     this.categoria = const Value.absent(),
     this.metadata = const Value.absent(),
+    this.searchText = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   KnowledgeChunksCompanion.insert({
@@ -1356,6 +1390,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     required String embedding,
     this.categoria = const Value.absent(),
     this.metadata = const Value.absent(),
+    this.searchText = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         documentId = Value(documentId),
@@ -1372,6 +1407,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     Expression<String>? embedding,
     Expression<String>? categoria,
     Expression<String>? metadata,
+    Expression<String>? searchText,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1383,6 +1419,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       if (embedding != null) 'embedding': embedding,
       if (categoria != null) 'categoria': categoria,
       if (metadata != null) 'metadata': metadata,
+      if (searchText != null) 'search_text': searchText,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1396,6 +1433,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       Value<String>? embedding,
       Value<String?>? categoria,
       Value<String?>? metadata,
+      Value<String>? searchText,
       Value<int>? rowid}) {
     return KnowledgeChunksCompanion(
       id: id ?? this.id,
@@ -1406,6 +1444,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       embedding: embedding ?? this.embedding,
       categoria: categoria ?? this.categoria,
       metadata: metadata ?? this.metadata,
+      searchText: searchText ?? this.searchText,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1437,6 +1476,9 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     if (metadata.present) {
       map['metadata'] = Variable<String>(metadata.value);
     }
+    if (searchText.present) {
+      map['search_text'] = Variable<String>(searchText.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1454,6 +1496,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
           ..write('embedding: $embedding, ')
           ..write('categoria: $categoria, ')
           ..write('metadata: $metadata, ')
+          ..write('searchText: $searchText, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2781,6 +2824,7 @@ typedef $$KnowledgeChunksTableCreateCompanionBuilder = KnowledgeChunksCompanion
   required String embedding,
   Value<String?> categoria,
   Value<String?> metadata,
+  Value<String> searchText,
   Value<int> rowid,
 });
 typedef $$KnowledgeChunksTableUpdateCompanionBuilder = KnowledgeChunksCompanion
@@ -2793,6 +2837,7 @@ typedef $$KnowledgeChunksTableUpdateCompanionBuilder = KnowledgeChunksCompanion
   Value<String> embedding,
   Value<String?> categoria,
   Value<String?> metadata,
+  Value<String> searchText,
   Value<int> rowid,
 });
 
@@ -2847,6 +2892,9 @@ class $$KnowledgeChunksTableFilterComposer
   ColumnFilters<String> get metadata => $composableBuilder(
       column: $table.metadata, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get searchText => $composableBuilder(
+      column: $table.searchText, builder: (column) => ColumnFilters(column));
+
   $$DocumentsTableFilterComposer get documentId {
     final $$DocumentsTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -2899,6 +2947,9 @@ class $$KnowledgeChunksTableOrderingComposer
   ColumnOrderings<String> get metadata => $composableBuilder(
       column: $table.metadata, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get searchText => $composableBuilder(
+      column: $table.searchText, builder: (column) => ColumnOrderings(column));
+
   $$DocumentsTableOrderingComposer get documentId {
     final $$DocumentsTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -2949,6 +3000,9 @@ class $$KnowledgeChunksTableAnnotationComposer
 
   GeneratedColumn<String> get metadata =>
       $composableBuilder(column: $table.metadata, builder: (column) => column);
+
+  GeneratedColumn<String> get searchText => $composableBuilder(
+      column: $table.searchText, builder: (column) => column);
 
   $$DocumentsTableAnnotationComposer get documentId {
     final $$DocumentsTableAnnotationComposer composer = $composerBuilder(
@@ -3003,6 +3057,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             Value<String> embedding = const Value.absent(),
             Value<String?> categoria = const Value.absent(),
             Value<String?> metadata = const Value.absent(),
+            Value<String> searchText = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               KnowledgeChunksCompanion(
@@ -3014,6 +3069,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             embedding: embedding,
             categoria: categoria,
             metadata: metadata,
+            searchText: searchText,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3025,6 +3081,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             required String embedding,
             Value<String?> categoria = const Value.absent(),
             Value<String?> metadata = const Value.absent(),
+            Value<String> searchText = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               KnowledgeChunksCompanion.insert(
@@ -3036,6 +3093,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             embedding: embedding,
             categoria: categoria,
             metadata: metadata,
+            searchText: searchText,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

@@ -33,7 +33,9 @@ import 'package:vierordt/services/engine/llama_cpp_engine.dart';
 import 'package:vierordt_core/evaluacion.dart';
 import 'package:vierordt_core/vierordt_core.dart';
 
-const _rutaBanco = 'packages/vierordt_core/eval/banco_v1.json';
+/// Banco por defecto; VIERORDT_BANCO elige otro (p. ej. `banco_v1_control.json`).
+final _rutaBanco = Platform.environment['VIERORDT_BANCO'] ??
+    'packages/vierordt_core/eval/banco_v1.json';
 
 /// Motor del núcleo sobre `LlamaCppEngine` sin `ModelManager`: mismo motor,
 /// mismo muestreo y mismos fines de turno que la app, con un modelo fijo.
@@ -133,7 +135,9 @@ void main() {
     expect(busqueda, hasLength(banco.busqueda.length));
     // Suelo: los casos literales son el mínimo que BM25 debe resolver.
     final literales = busqueda.where((r) => r.caso.tipo == 'literal');
-    expect(media(literales.map((r) => r.recall)), greaterThanOrEqualTo(0.75));
+    if (literales.isNotEmpty) {
+      expect(media(literales.map((r) => r.recall)), greaterThanOrEqualTo(0.75));
+    }
   });
 
   test('herramientas deterministas sobre el banco', () {

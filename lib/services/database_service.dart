@@ -4,6 +4,7 @@
 // lib/services/database_service.dart
 import 'dart:convert';
 import 'package:uuid/uuid.dart';
+import 'package:vierordt_core/vierordt_core.dart' show textoIndexable;
 import 'package:logging/logging.dart';
 import 'package:drift/drift.dart';
 
@@ -308,7 +309,11 @@ class DatabaseService {
   /// Guarda un fragmento de conocimiento individualmente (v1.3).
   /// Esto permite al AppState generar embeddings uno a uno con ONNX.
   Future<void> saveChunk(KnowledgeChunk chunk) async {
-    await _db.into(_db.knowledgeChunks).insert(chunk.toDriftCompanion());
+    // `searchText` es lo que indexa FTS5 (esquema v3): claves de búsqueda
+    // independientes del idioma.
+    await _db.into(_db.knowledgeChunks).insert(chunk
+        .toDriftCompanion()
+        .copyWith(searchText: Value(textoIndexable(chunk.content))));
 
     // Actualizamos el contador de fragmentos en la tabla de documentos
     final countExp = _db.knowledgeChunks.id

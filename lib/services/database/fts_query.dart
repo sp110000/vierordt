@@ -4,6 +4,8 @@
 /// Utilidades de construcción de consultas para el índice FTS5.
 library;
 
+import 'package:vierordt_core/vierordt_core.dart' show plegar, raiz, clavesDe;
+
 /// Construye una expresión `MATCH` **segura** para FTS5 a partir de texto libre.
 ///
 /// Cada término se envuelve como una "frase" entrecomillada (escapando las
@@ -25,9 +27,18 @@ library;
 ///
 /// Devuelve cadena vacía si no hay términos utilizables.
 String buildFtsMatchQuery(String query) {
-  return informativeTerms(query)
-      .map((term) => '"${term.replaceAll('"', '""')}"')
-      .join(' OR ');
+  // Desde el esquema v3 el índice guarda palabras plegadas y sus claves
+  // (`textoIndexable`): cada término busca su forma plegada O su clave, así
+  // «faros» encuentra «faro» y «antecedencia», «antecedência».
+  final partes = <String>[];
+  for (final term in informativeTerms(query)) {
+    final p = plegar(term);
+    final r = raiz(p);
+    for (final x in {p, r}) {
+      partes.add('"${x.replaceAll('"', '""')}"');
+    }
+  }
+  return partes.join(' OR ');
 }
 
 /// Términos con contenido de [query]: sin signos de puntuación en los bordes,
@@ -38,7 +49,8 @@ String buildFtsMatchQuery(String query) {
 List<String> informativeTerms(String query) {
   final seen = <String>{};
   final out = <String>[];
-  for (final raw in query.toLowerCase().split(RegExp(r'\s+'))) {
+  // También se separa por guion y apóstrofo: «faut-il», «peut-on», «l'eau».
+  for (final raw in query.toLowerCase().split(RegExp(r"[\s\-'’]+"))) {
     final t = raw.replaceAll(
         RegExp(r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$', unicode: true), '');
     if (t.length < 3 || stopWords.contains(t) || !seen.add(t)) continue;
@@ -50,20 +62,24 @@ List<String> informativeTerms(String query) {
 /// Cuántos términos de [terms] aparecen en [text] (sin distinguir mayúsculas
 /// ni tildes).
 int countTermHits(String text, List<String> terms) {
-  final hay = foldAccents(text.toLowerCase());
-  return terms.where((t) => hay.contains(foldAccents(t))).length;
+  final hay = plegar(text);
+  final claves = clavesDe(text);
+  return terms.where((t) {
+    final p = plegar(t);
+    final r = raiz(p);
+    // La clave dentro de una palabra más larga («chauff» en «préchauffez») solo
+    // cuenta si es larga: una clave corta («dos») está dentro de demasiadas.
+    return hay.contains(p) ||
+        claves.contains(r) ||
+        (r.length >= 5 && hay.contains(r));
+  }).length;
 }
 
 /// Mínimo de términos informativos que un fragmento debe contener para ser
 /// relevante: 1 si la pregunta tiene 1–2, 2 si tiene más.
 int minTermHits(int nTerms) => nTerms <= 2 ? 1 : 2;
 
-String foldAccents(String s) => s
-    .replaceAll(RegExp('[áàäâ]'), 'a')
-    .replaceAll(RegExp('[éèëê]'), 'e')
-    .replaceAll(RegExp('[íìïî]'), 'i')
-    .replaceAll(RegExp('[óòöô]'), 'o')
-    .replaceAll(RegExp('[úùüû]'), 'u');
+String foldAccents(String s) => plegar(s);
 
 /// Palabras vacías (español e inglés) de 3 letras o más.
 const Set<String> stopWords = {
@@ -86,4 +102,21 @@ const Set<String> stopWords = {
   'why', 'when', 'where', 'with', 'this', 'that', 'these', 'those', 'from',
   'about', 'can', 'you', 'your', 'have', 'has', 'does', 'did', 'not', 'but',
   'all', 'any', 'tell', 'please', 'into', 'there', 'their', 'they', 'its',
+  // portugués
+  'não', 'nao', 'uma', 'umas', 'uns', 'dos', 'das', 'nas', 'pelo',
+  'pela', 'pelos', 'pelas', 'num', 'numa', 'com', 'sem', 'isso',
+  'isto', 'esse', 'essa', 'aquilo', 'qual', 'quais', 'quem', 'onde',
+  'quando', 'quanto', 'quanta', 'quantos', 'quantas', 'também',
+  'tambem', 'muito', 'muita', 'você', 'voce', 'seu', 'sua', 'meu', 'minha',
+  'ele', 'ela', 'eles', 'elas', 'tem', 'têm', 'ter', 'estão', 'são',
+  'foi', 'pode', 'posso', 'devo', 'faz', 'fazer', 'até', 'ate',
+  'depois', 'antes', 'ainda', 'então', 'entao', 'aqui', 'ali',
+  // francés
+  'des', 'une', 'est', 'sont', 'dans', 'pour', 'par', 'avec', 'sans',
+  'sur', 'sous', 'pas', 'plus', 'qui', 'quoi', 'quel', 'quelle',
+  'quels', 'quelles', 'comment', 'combien', 'pourquoi', 'quand', 'où',
+  'faut', 'peut', 'peux', 'puis', 'vous', 'nous', 'ils', 'elles', 'leur',
+  'leurs', 'ses', 'mon', 'ton', 'tes', 'cette', 'ces', 'cet',
+  'aux', 'été', 'être', 'avoir', 'fait', 'faire', 'mais', 'donc', 'aussi',
+  'très', 'tres', 'tout', 'tous', 'toute', 'toutes',
 };

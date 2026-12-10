@@ -7,6 +7,7 @@
 
 export 'src/asistente.dart';
 export 'src/chat_template.dart';
+export 'src/claves.dart';
 export 'src/conocimiento.dart';
 export 'src/entrada.dart';
 export 'src/generador.dart';

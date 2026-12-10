@@ -53,6 +53,10 @@ class KnowledgeChunks extends Table {
   TextColumn get metadata =>
       text().nullable()(); // Almacenará el JSON como texto
 
+  /// Claves de búsqueda independientes del idioma (`textoIndexable` del
+  /// núcleo): es lo que indexa FTS5 desde el esquema v3 (B2 · A2).
+  TextColumn get searchText => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

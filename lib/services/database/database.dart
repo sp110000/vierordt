@@ -2,6 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:drift/drift.dart';
+import 'package:vierordt_core/vierordt_core.dart' show textoIndexable;
 
 import 'connection/connection.dart';
 import 'tables.dart';
@@ -24,7 +25,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -33,21 +34,39 @@ class AppDatabase extends _$AppDatabase {
           await _createKnowledgeFts();
         },
         onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            // v1 -> v2: reparación del índice FTS5.
-            // La v1 insertaba el UUID (texto) de knowledge_chunks en el rowid
-            // (entero) de la tabla FTS, lo que provoca "datatype mismatch" en
-            // SQLite. Se recrea el índice usando el rowid ENTERO de
-            // knowledge_chunks y se reconstruye a partir de los datos actuales.
+          if (from < 3) {
+            // v2 -> v3 (B2 · A2): búsqueda independiente del idioma. FTS5
+            // indexa la nueva columna `search_text` (palabras sin acentos y su
+            // clave en es/pt/fr/en) en lugar del contenido con `porter`, que
+            // solo sabía inglés. Se calcula en Dart para los fragmentos que ya
+            // había y se reconstruye el índice. También repara una v1 (rowid
+            // textual en FTS): el índice se recrea entero con rowid ENTERO.
+            await m.addColumn(knowledgeChunks, knowledgeChunks.searchText);
             await _dropKnowledgeFts();
+            await _rellenarSearchText();
             await _createKnowledgeFts();
             await customStatement(
-              'INSERT INTO knowledge_chunks_fts(rowid, content) '
-              'SELECT rowid, content FROM knowledge_chunks;',
+              'INSERT INTO knowledge_chunks_fts(rowid, search_text) '
+              'SELECT rowid, search_text FROM knowledge_chunks;',
             );
           }
         },
       );
+
+  /// Calcula `search_text` de todos los fragmentos (migración a v3).
+  Future<void> _rellenarSearchText() async {
+    final filas = await customSelect(
+            'SELECT rowid AS r, content AS c FROM knowledge_chunks')
+        .get();
+    await transaction(() async {
+      for (final f in filas) {
+        await customStatement(
+          'UPDATE knowledge_chunks SET search_text = ? WHERE rowid = ?',
+          [textoIndexable(f.read<String>('c')), f.read<int>('r')],
+        );
+      }
+    });
+  }
 
   /// Elimina la tabla FTS5 y sus triggers (idempotente).
   Future<void> _dropKnowledgeFts() async {
@@ -59,20 +78,24 @@ class AppDatabase extends _$AppDatabase {
 
   /// Crea el índice FTS5 y los triggers de sincronización.
   ///
+  /// Indexa `search_text` (claves independientes del idioma, ver
+  /// `packages/vierordt_core/lib/src/claves.dart`), que rellena quien inserta
+  /// el fragmento (`DatabaseService.saveChunk`).
+  ///
   /// Clave: el `rowid` ENTERO de `knowledge_chunks` (no su `id` textual UUID),
   /// que es lo que FTS5 exige para su rowid. `searchFts` mapea ese rowid de
   /// vuelta al `id` con un JOIN.
   Future<void> _createKnowledgeFts() async {
     await customStatement(
       'CREATE VIRTUAL TABLE knowledge_chunks_fts USING fts5('
-      '  content, '
-      '  tokenize="porter unicode61"'
+      '  search_text, '
+      '  tokenize="unicode61 remove_diacritics 2"'
       ');',
     );
     // INSERT: indexa el nuevo fragmento usando su rowid entero.
     await customStatement(
       'CREATE TRIGGER knowledge_chunks_ai AFTER INSERT ON knowledge_chunks BEGIN '
-      '  INSERT INTO knowledge_chunks_fts(rowid, content) VALUES (new.rowid, new.content); '
+      '  INSERT INTO knowledge_chunks_fts(rowid, search_text) VALUES (new.rowid, new.search_text); '
       'END;',
     );
     // DELETE: elimina la fila del índice por rowid (DELETE estándar de FTS5).
@@ -85,7 +108,7 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE TRIGGER knowledge_chunks_au AFTER UPDATE ON knowledge_chunks BEGIN '
       '  DELETE FROM knowledge_chunks_fts WHERE rowid = old.rowid; '
-      '  INSERT INTO knowledge_chunks_fts(rowid, content) VALUES (new.rowid, new.content); '
+      '  INSERT INTO knowledge_chunks_fts(rowid, search_text) VALUES (new.rowid, new.search_text); '
       'END;',
     );
   }
