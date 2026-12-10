@@ -429,8 +429,14 @@ async function descargarYCargar(url, crear, params) {
 // ("Invalid typed array length: 1163217991" = cabecera GLUE). Reproducido en
 // Chromium.
 let loadQueue = Promise.resolve();
-function load(locator, nCtx) {
-  const run = loadQueue.then(() => loadNow(locator, nCtx));
+function load(locator, nCtx, opcionesJson) {
+  let opciones = {};
+  try {
+    opciones = opcionesJson ? JSON.parse(opcionesJson) : {};
+  } catch (_) {
+    opciones = {};
+  }
+  const run = loadQueue.then(() => loadNow(locator, nCtx, opciones));
   run.catch((e) => anotarError('cargar ' + locator, e));
   loadQueue = run.catch(() => {});
   return run;
@@ -451,7 +457,49 @@ async function assertRemoteGguf(url) {
   }
 }
 
-async function loadNow(locator, nCtx) {
+/// Opciones de carga de B3 (Hardware y parámetros) → parámetros de wllama.
+/// Solo se envían las que el usuario fijó: sin ellas, la carga es la de antes.
+function parametrosCarga(nCtx, opciones) {
+  const cores = navigator.hardwareConcurrency || 2;
+  const params = {
+    n_ctx: nCtx,
+    n_threads: Math.max(1, Math.min(8, cores - 1)),
+    n_batch: 512,
+  };
+  if (opciones.hilos > 0) params.n_threads = opciones.hilos;
+  if (opciones.lote > 0) params.n_batch = opciones.lote;
+  if (opciones.tipoK) params.cache_type_k = opciones.tipoK;
+  if (opciones.tipoV) params.cache_type_v = opciones.tipoV;
+  if (typeof opciones.flashAttn === 'boolean') {
+    params.flash_attn = opciones.flashAttn;
+  }
+  return params;
+}
+
+/// ¿Pide la carga algo que el WASM podría rechazar (caché KV cuantizada)?
+function pideKvCuantizada(params) {
+  return (
+    (params.cache_type_k && params.cache_type_k !== 'f16') ||
+    (params.cache_type_v && params.cache_type_v !== 'f16')
+  );
+}
+
+async function loadNow(locator, nCtx, opciones = {}) {
+  try {
+    return await loadConParams(locator, parametrosCarga(nCtx, opciones));
+  } catch (e) {
+    const params = parametrosCarga(nCtx, opciones);
+    if (!pideKvCuantizada(params)) throw e;
+    // Igual que el motor nativo (`kv_fallback`): si la caché cuantizada no se
+    // admite, se carga en F16 en vez de quedarse sin modelo.
+    anotarError('caché KV ' + params.cache_type_k + '/' + params.cache_type_v, e);
+    delete params.cache_type_k;
+    delete params.cache_type_v;
+    return await loadConParams(locator, params);
+  }
+}
+
+async function loadConParams(locator, params) {
   if (!locator.startsWith(LOCAL_URL_PREFIX)) {
     await assertRemoteGguf(new URL(locator, document.baseURI).href);
   }
@@ -462,12 +510,7 @@ async function loadNow(locator, nCtx) {
   // (Qwen 0.5B, prompt de ~700 tokens): 1 hilo 240 s, 2 hilos 120 s, 3 hilos
   // 80 s; el prefill escala casi lineal. Se dejan todos menos uno (para la UI),
   // con tope 8. Sin aislamiento COOP/COEP wllama ignora esto y usa 1 hilo.
-  const cores = navigator.hardwareConcurrency || 2;
-  const params = {
-    n_ctx: nCtx,
-    n_threads: Math.max(1, Math.min(8, cores - 1)),
-    n_batch: 512,
-  };
+  // (`parametrosCarga`.)
 
   if (locator.startsWith(LOCAL_URL_PREFIX)) {
     // Modelo en OPFS: se abre como `Model`, cuyos shards son Blobs (handles
@@ -503,15 +546,8 @@ async function loadNow(locator, nCtx) {
 
 /// Genera a partir de [prompt] invocando `onToken(texto)` por cada fragmento.
 /// Resuelve al texto completo. Cancelable con [stop].
-async function complete(
-  prompt,
-  nPredict,
-  temp,
-  penaltyRepeat,
-  penaltyLastN,
-  stopSeqs,
-  onToken
-) {
+async function complete(prompt, muestreoJson, stopSeqs, onToken) {
+  const m = JSON.parse(muestreoJson);
   if (!wllama) throw new Error('wllama: no hay modelo cargado');
 
   currentAbort = new AbortController();
@@ -523,10 +559,8 @@ async function complete(
       // Las secuencias de parada las aplica wllama; la versión anterior las
       // buscaba a mano en el texto acumulado y luego recortaba la cola.
       stop: stopSeqs,
-      max_tokens: nPredict,
-      temperature: temp,
-      penalty_repeat: penaltyRepeat,
-      penalty_last_n: penaltyLastN,
+      // Muestreo completo (B3): lo que no viene queda como en wllama.
+      ...m,
       abortSignal: currentAbort.signal,
       onData: (chunk) => {
         const text = chunk?.choices?.[0]?.text ?? '';

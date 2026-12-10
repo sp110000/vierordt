@@ -35,21 +35,12 @@ import '../generation_coordinator.dart';
 import '../hardware/ajustes_inferencia.dart';
 import '../hardware/contexto_auto.dart';
 import '../storage/web_glue.dart';
+import 'parametros_web.dart';
 import '../token_bus.dart';
 
 /// Motor de inferencia para el navegador (wllama / WASM).
 class WebLlamaEngine implements InferenceEngine {
-  /// Tope de tokens por respuesta (mismo criterio que el motor nativo).
-  static const int _maxResponseTokens = 512;
-
-  /// Temperatura baja: favorece respuestas factuales y reproducibles.
-  static const double _temperature = 0.3;
-
-  /// Penalización por repetición (evita bucles de degeneración).
-  static const double _penaltyRepeat = 1.1;
-
-  /// Ventana de la penalización por repetición.
-  static const int _penaltyLastN = 256;
+  // Tope de tokens, temperatura y penalización por defecto: `parametros_web.dart`.
 
   /// Secuencias de fin de turno. wllama las aplica de forma **nativa** vía el
   /// parámetro `stop`; ya no se buscan a mano en el texto acumulado.
@@ -63,6 +54,7 @@ class WebLlamaEngine implements InferenceEngine {
   static const double _webContextId = 1.0;
 
   bool _loaded = false;
+  int? _nCtx;
 
   @override
   Future<double?> loadContext(String path,
@@ -74,8 +66,12 @@ class WebLlamaEngine implements InferenceEngine {
     // http). `useMlock` no aplica en el navegador y se ignora. `nThreads` no se
     // propaga: wllama decide según `hardwareConcurrency` y el soporte real de
     // multihilo (degrada a un hilo sin COOP/COEP, en vez de fallar).
-    final ok = (await requireGlue().load(path, nCtx).toDart).toDart;
+    // Caché KV, flash attention, hilos y lote: los del usuario (B3).
+    final ok =
+        (await requireGlue().load(path, nCtx, cargaWebJson(ajustes)).toDart)
+            .toDart;
     _loaded = ok;
+    _nCtx = ok ? nCtx : null;
     return ok ? _webContextId : null;
   }
 
@@ -84,7 +80,7 @@ class WebLlamaEngine implements InferenceEngine {
   Future<PerfilKv?> leerPerfil(String path) async => null;
 
   @override
-  int? contextoCargado(double contextId) => null;
+  int? contextoCargado(double contextId) => _nCtx;
 
   @override
   Future<double?> loadContextFromBytes(Uint8List bytes,
@@ -114,10 +110,8 @@ class WebLlamaEngine implements InferenceEngine {
     final result = await requireGlue()
         .complete(
           prompt,
-          _maxResponseTokens,
-          _temperature,
-          _penaltyRepeat,
-          _penaltyLastN,
+          // Gramática y muestreo completo del usuario (B3).
+          muestreoWebJson(muestreo),
           _stopSequences.map((s) => s.toJS).toList().toJS,
           handle.toJS,
         )
@@ -138,6 +132,7 @@ class WebLlamaEngine implements InferenceEngine {
     final glue = vierordtGlue;
     if (glue != null) await glue.unload().toDart;
     _loaded = false;
+    _nCtx = null;
   }
 
   @override

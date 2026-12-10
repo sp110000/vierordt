@@ -64,16 +64,16 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
   // ── Inferencia ────────────────────────────────────────────────────────────
 
   /// Carga el modelo de `locator`; resuelve a `true` si quedó cargado.
-  external JSPromise<JSBoolean> load(String locator, int nCtx);
+  /// [opcionesJson]: ajustes de carga de B3 (`cargaWebJson`).
+  external JSPromise<JSBoolean> load(
+      String locator, int nCtx, String opcionesJson);
 
   /// Genera desde `prompt` invocando `onToken` por fragmento; resuelve al texto
   /// completo.
+  /// [muestreoJson]: opciones de `createCompletion` (`muestreoWebJson`).
   external JSPromise<JSString> complete(
     String prompt,
-    int nPredict,
-    double temp,
-    double penaltyRepeat,
-    int penaltyLastN,
+    String muestreoJson,
     JSArray<JSString> stopSeqs,
     JSFunction onToken,
   );
