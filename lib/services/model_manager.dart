@@ -26,6 +26,7 @@ import 'engine/engine_factory.dart';
 import 'storage/model_file_ref.dart';
 import 'storage/model_store.dart';
 import 'storage/model_store_factory.dart';
+import 'idioma/idioma.dart';
 
 /// Identificador del modelo dentro del registro.
 ///
@@ -378,7 +379,7 @@ class ModelManager extends ChangeNotifier {
   Future<void> installCatalogModel(CatalogEntry entry) async {
     const id = ModelId.general;
     if (_isGenerating[id] == true) {
-      throw StateError('Espera a que termine la respuesta en curso.');
+      throw StateError(t.mmEsperaRespuesta);
     }
     _log.info('[MODEL] Instalando del catálogo: ${entry.id}');
 
@@ -396,7 +397,7 @@ class ModelManager extends ChangeNotifier {
         await _persistSelection(entry.id);
       } catch (e) {
         _setState(id, ModelState.error,
-            error: 'No se pudo cargar ${entry.displayName}: $e');
+            error: t.mmNoCargo(entry.displayName, e));
       }
       return;
     }
@@ -551,8 +552,7 @@ class ModelManager extends ChangeNotifier {
       }
       entry ??= recommendedModel;
       if (entry == null) {
-        _setState(id, ModelState.error,
-            error: 'Elige un modelo del catálogo o arrastra un archivo .gguf.');
+        _setState(id, ModelState.error, error: t.mmEligeModelo);
         return;
       }
       await installCatalogModel(entry);
@@ -560,8 +560,7 @@ class ModelManager extends ChangeNotifier {
     }
 
     if (config.url.trim().isEmpty) {
-      _setState(id, ModelState.error,
-          error: 'Modelo no configurado: falta la URL de descarga.');
+      _setState(id, ModelState.error, error: t.mmSinUrl);
       return;
     }
 
@@ -631,13 +630,13 @@ class ModelManager extends ChangeNotifier {
   String _friendlyDownloadError(DownloadException e) {
     switch (e.kind) {
       case DownloadErrorKind.checksum:
-        return 'La descarga se corrompió (checksum no coincide). Reintenta la descarga.';
+        return t.mmChecksum;
       case DownloadErrorKind.network:
-        return 'Error de red durante la descarga. Verifica tu conexión y reintenta.';
+        return t.mmErrorRed;
       case DownloadErrorKind.notConfigured:
-        return 'Modelo no configurado: falta la URL de descarga.';
+        return t.mmSinUrl;
       case DownloadErrorKind.io:
-        return 'No se pudo guardar el archivo del modelo en el dispositivo.';
+        return t.mmNoGuardo;
     }
   }
 
@@ -679,7 +678,7 @@ class ModelManager extends ChangeNotifier {
       logMemory('tras-cargar:${id.name}');
 
       if (contextId == null) {
-        throw Exception('Fallo al inicializar el contexto del modelo.');
+        throw Exception(t.mmFalloContexto);
       }
 
       _contexts[id] = contextId;
@@ -689,9 +688,7 @@ class ModelManager extends ChangeNotifier {
     } catch (e, stackTrace) {
       // Punto más probable de un fallo nativo si el fichero está corrupto o no
       // hay memoria suficiente (aunque un OOM real mata el proceso sin llegar aquí).
-      const errorMessage =
-          'Fallo al cargar el modelo. El archivo puede estar corrupto o incompleto. '
-          'Por favor, elimínelo y descárguelo de nuevo.';
+      final errorMessage = t.mmCorrupto;
       _log.severe(
           '[MODEL][CRASH] Error al cargar ${id.name}: $errorMessage '
           '| rss=${currentRssMb()}MB',
@@ -759,8 +756,7 @@ class ModelManager extends ChangeNotifier {
     } catch (e, stackTrace) {
       _log.severe('[MODEL] Error al importar y cargar "${ref.fileName}"', e,
           stackTrace);
-      _setState(id, ModelState.error,
-          error: 'No se pudo cargar el modelo seleccionado: $e');
+      _setState(id, ModelState.error, error: t.mmNoCargoSeleccionado(e));
       rethrow;
     }
   }
@@ -776,7 +772,7 @@ class ModelManager extends ChangeNotifier {
     );
     sw.stop();
     if (contextId == null) {
-      throw Exception('Fallo al inicializar el contexto del modelo.');
+      throw Exception(t.mmFalloContexto);
     }
     _contexts[id] = contextId;
     _activeModel = stored;
@@ -941,7 +937,7 @@ class ModelManager extends ChangeNotifier {
     }
     _states[id] = state;
     if (state == ModelState.error) {
-      _errorMessages[id] = error ?? 'Error desconocido';
+      _errorMessages[id] = error ?? t.mmErrorDesconocido;
     } else {
       _errorMessages.remove(id);
     }

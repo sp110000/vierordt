@@ -9,6 +9,8 @@
 
 import 'package:vierordt_core/vierordt_core.dart';
 
+import '../idioma/idioma.dart';
+
 import 'conocimiento_app.dart';
 import 'memoria_app.dart';
 import 'motor_app.dart';
@@ -44,17 +46,13 @@ const String instruccionesVierordt =
 /// que los documentos sí están indexados.
 String mensajeSinModeloVierordt(List<Fragmento> fragmentos) {
   final b = StringBuffer()
-    ..writeln('**No hay ningún modelo cargado.**')
+    ..writeln(t.sinModeloTitulo)
     ..writeln()
-    ..writeln('Arrastra un archivo `.gguf` sobre el chat o selecciónalo con el '
-        'botón de carga para empezar a conversar. Todo se procesa en tu '
-        'dispositivo: el modelo no se sube a ningún servidor.');
+    ..writeln(t.sinModeloTexto);
   if (fragmentos.isNotEmpty) {
     b
       ..writeln()
-      ..writeln('Tus documentos ya están indexados: se encontraron '
-          '${fragmentos.length} fragmento(s) relevantes para esta pregunta y se '
-          'usarán como contexto en cuanto haya un modelo disponible.');
+      ..writeln(t.sinModeloDocs(fragmentos.length));
   }
   return b.toString();
 }

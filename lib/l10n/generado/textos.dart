@@ -815,6 +815,576 @@ abstract class Textos {
   /// In es, this message translates to:
   /// **' Cierra y vuelve a abrir Vierordt para aplicar el cambio.'**
   String get ajGpuReabrir;
+
+  /// No description provided for @modGestion.
+  ///
+  /// In es, this message translates to:
+  /// **'Gestión de Modelos'**
+  String get modGestion;
+
+  /// No description provided for @modSemanticaTitulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Búsqueda por significado en documentos'**
+  String get modSemanticaTitulo;
+
+  /// No description provided for @modSemanticaActiva.
+  ///
+  /// In es, this message translates to:
+  /// **'Activa. Encuentra en tus PDF los fragmentos relacionados con la pregunta aunque usen otras palabras.'**
+  String get modSemanticaActiva;
+
+  /// No description provided for @modSemanticaInactiva.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin ella, Vierordt solo encuentra en tus PDF los fragmentos que comparten palabras con la pregunta. Descarga el modelo {displayName} ({sizeMb} MB, una sola vez; después funciona sin conexión).'**
+  String modSemanticaInactiva(Object displayName, Object sizeMb);
+
+  /// No description provided for @modActivar.
+  ///
+  /// In es, this message translates to:
+  /// **'Activar ({sizeMb} MB)'**
+  String modActivar(Object sizeMb);
+
+  /// No description provided for @modDescargandoModelo.
+  ///
+  /// In es, this message translates to:
+  /// **'Descargando modelo…'**
+  String get modDescargandoModelo;
+
+  /// No description provided for @modSemanticaActivada.
+  ///
+  /// In es, this message translates to:
+  /// **'Búsqueda por significado activada.'**
+  String get modSemanticaActivada;
+
+  /// No description provided for @modErrorActivar.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo activar: {error}'**
+  String modErrorActivar(Object error);
+
+  /// No description provided for @modTamano.
+  ///
+  /// In es, this message translates to:
+  /// **'Tamaño estimado: {estimatedSizeMb} MB'**
+  String modTamano(Object estimatedSizeMb);
+
+  /// No description provided for @modRequerido.
+  ///
+  /// In es, this message translates to:
+  /// **'Este modelo es requerido para el funcionamiento principal.'**
+  String get modRequerido;
+
+  /// No description provided for @errorDetalle.
+  ///
+  /// In es, this message translates to:
+  /// **'Error: {error}'**
+  String errorDetalle(Object error);
+
+  /// No description provided for @modCatalogo.
+  ///
+  /// In es, this message translates to:
+  /// **'Catálogo de modelos'**
+  String get modCatalogo;
+
+  /// No description provided for @modBuscarNuevos.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscar nuevos'**
+  String get modBuscarNuevos;
+
+  /// No description provided for @modRamDesconocida.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo medir la memoria de este dispositivo; se asume 4 GB.'**
+  String get modRamDesconocida;
+
+  /// No description provided for @modRam.
+  ///
+  /// In es, this message translates to:
+  /// **'Memoria del dispositivo: {valor0} GB. Se recomienda el mejor modelo que cabe con holgura.'**
+  String modRam(Object valor0);
+
+  /// No description provided for @modFormato.
+  ///
+  /// In es, this message translates to:
+  /// **'formato {name}'**
+  String modFormato(Object name);
+
+  /// No description provided for @modLento.
+  ///
+  /// In es, this message translates to:
+  /// **'puede ir lento o no caber en memoria'**
+  String get modLento;
+
+  /// No description provided for @modInstalado.
+  ///
+  /// In es, this message translates to:
+  /// **'Instalado'**
+  String get modInstalado;
+
+  /// No description provided for @modInstalarRecomendado.
+  ///
+  /// In es, this message translates to:
+  /// **'Instalar (recomendado)'**
+  String get modInstalarRecomendado;
+
+  /// No description provided for @modInstalar.
+  ///
+  /// In es, this message translates to:
+  /// **'Instalar'**
+  String get modInstalar;
+
+  /// No description provided for @modInstalarTitulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Instalar {displayName}'**
+  String modInstalarTitulo(Object displayName);
+
+  /// No description provided for @modSustituira.
+  ///
+  /// In es, this message translates to:
+  /// **'Sustituirá al modelo actual, que se borrará del dispositivo antes de descargar el nuevo. La descarga necesita conexión; después todo funciona sin internet.'**
+  String get modSustituira;
+
+  /// No description provided for @modCatalogoActualizado.
+  ///
+  /// In es, this message translates to:
+  /// **'Catálogo actualizado.'**
+  String get modCatalogoActualizado;
+
+  /// No description provided for @modCatalogoReciente.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya tienes el catálogo más reciente.'**
+  String get modCatalogoReciente;
+
+  /// No description provided for @modCatalogoNoDisponible.
+  ///
+  /// In es, this message translates to:
+  /// **'La actualización del catálogo aún no está disponible en esta versión.'**
+  String get modCatalogoNoDisponible;
+
+  /// No description provided for @modCatalogoError.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo consultar el catálogo. Comprueba la conexión.'**
+  String get modCatalogoError;
+
+  /// No description provided for @modNoDescargado.
+  ///
+  /// In es, this message translates to:
+  /// **'No Descargado'**
+  String get modNoDescargado;
+
+  /// No description provided for @modDescargando.
+  ///
+  /// In es, this message translates to:
+  /// **'Descargando'**
+  String get modDescargando;
+
+  /// No description provided for @modEnDisco.
+  ///
+  /// In es, this message translates to:
+  /// **'En Disco'**
+  String get modEnDisco;
+
+  /// No description provided for @modCargando.
+  ///
+  /// In es, this message translates to:
+  /// **'Cargando'**
+  String get modCargando;
+
+  /// No description provided for @modListo.
+  ///
+  /// In es, this message translates to:
+  /// **'Listo'**
+  String get modListo;
+
+  /// No description provided for @error.
+  ///
+  /// In es, this message translates to:
+  /// **'Error'**
+  String get error;
+
+  /// No description provided for @modDescargar.
+  ///
+  /// In es, this message translates to:
+  /// **'Descargar'**
+  String get modDescargar;
+
+  /// No description provided for @modCargarMemoria.
+  ///
+  /// In es, this message translates to:
+  /// **'Cargar en Memoria'**
+  String get modCargarMemoria;
+
+  /// No description provided for @modDescargarMemoria.
+  ///
+  /// In es, this message translates to:
+  /// **'Descargar de Memoria'**
+  String get modDescargarMemoria;
+
+  /// No description provided for @modReintentar.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar Descarga'**
+  String get modReintentar;
+
+  /// No description provided for @mmEsperaRespuesta.
+  ///
+  /// In es, this message translates to:
+  /// **'Espera a que termine la respuesta en curso.'**
+  String get mmEsperaRespuesta;
+
+  /// No description provided for @mmNoCargo.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo cargar {displayName}: {e}'**
+  String mmNoCargo(Object displayName, Object e);
+
+  /// No description provided for @mmEligeModelo.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige un modelo del catálogo o arrastra un archivo .gguf.'**
+  String get mmEligeModelo;
+
+  /// No description provided for @mmSinUrl.
+  ///
+  /// In es, this message translates to:
+  /// **'Modelo no configurado: falta la URL de descarga.'**
+  String get mmSinUrl;
+
+  /// No description provided for @mmChecksum.
+  ///
+  /// In es, this message translates to:
+  /// **'La descarga se corrompió (checksum no coincide). Reintenta la descarga.'**
+  String get mmChecksum;
+
+  /// No description provided for @mmErrorRed.
+  ///
+  /// In es, this message translates to:
+  /// **'Error de red durante la descarga. Verifica tu conexión y reintenta.'**
+  String get mmErrorRed;
+
+  /// No description provided for @mmNoGuardo.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo guardar el archivo del modelo en el dispositivo.'**
+  String get mmNoGuardo;
+
+  /// No description provided for @mmFalloContexto.
+  ///
+  /// In es, this message translates to:
+  /// **'Fallo al inicializar el contexto del modelo.'**
+  String get mmFalloContexto;
+
+  /// No description provided for @mmCorrupto.
+  ///
+  /// In es, this message translates to:
+  /// **'Fallo al cargar el modelo. El archivo puede estar corrupto o incompleto. Por favor, elimínelo y descárguelo de nuevo.'**
+  String get mmCorrupto;
+
+  /// No description provided for @mmNoCargoSeleccionado.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo cargar el modelo seleccionado: {e}'**
+  String mmNoCargoSeleccionado(Object e);
+
+  /// No description provided for @mmErrorDesconocido.
+  ///
+  /// In es, this message translates to:
+  /// **'Error desconocido'**
+  String get mmErrorDesconocido;
+
+  /// No description provided for @asPdfNoDisponible.
+  ///
+  /// In es, this message translates to:
+  /// **'La importación de documentos PDF no está disponible en esta plataforma.'**
+  String get asPdfNoDisponible;
+
+  /// No description provided for @asErrorDocumento.
+  ///
+  /// In es, this message translates to:
+  /// **'Error en carga de documento: {e}'**
+  String asErrorDocumento(Object e);
+
+  /// No description provided for @asIndexando.
+  ///
+  /// In es, this message translates to:
+  /// **'Indexando fragmentos…'**
+  String get asIndexando;
+
+  /// No description provided for @asIndexandoN.
+  ///
+  /// In es, this message translates to:
+  /// **'Indexando fragmentos {valor0}/{total}…'**
+  String asIndexandoN(Object valor0, Object total);
+
+  /// No description provided for @asCodigoNoImportado.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo importar el código.'**
+  String get asCodigoNoImportado;
+
+  /// No description provided for @asIndexandoCodigo.
+  ///
+  /// In es, this message translates to:
+  /// **'Indexando código…'**
+  String get asIndexandoCodigo;
+
+  /// No description provided for @asErrorCodigo.
+  ///
+  /// In es, this message translates to:
+  /// **'Error al importar código: {e}'**
+  String asErrorCodigo(Object e);
+
+  /// No description provided for @asSinSelector.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta plataforma no permite seleccionar ficheros.'**
+  String get asSinSelector;
+
+  /// No description provided for @asNoCargoModelo.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo cargar el modelo: {e}'**
+  String asNoCargoModelo(Object e);
+
+  /// No description provided for @asNoCargoFichero.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo cargar \"{fileName}\": {e}'**
+  String asNoCargoFichero(Object fileName, Object e);
+
+  /// No description provided for @asErrorGenerar.
+  ///
+  /// In es, this message translates to:
+  /// **'⚠️ Error al generar respuesta: {error}'**
+  String asErrorGenerar(Object error);
+
+  /// No description provided for @asNoGenero.
+  ///
+  /// In es, this message translates to:
+  /// **'⚠️ No se pudo generar la respuesta: {e}'**
+  String asNoGenero(Object e);
+
+  /// No description provided for @asSinConversacion.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay una conversación activa.'**
+  String get asSinConversacion;
+
+  /// No description provided for @asConvNoEncontrada.
+  ///
+  /// In es, this message translates to:
+  /// **'Conversación no encontrada.'**
+  String get asConvNoEncontrada;
+
+  /// No description provided for @asSinMensajes.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay mensajes que exportar todavía.'**
+  String get asSinMensajes;
+
+  /// No description provided for @asExportarNoDisponible.
+  ///
+  /// In es, this message translates to:
+  /// **'La exportación a fichero no está disponible en esta plataforma.'**
+  String get asExportarNoDisponible;
+
+  /// No description provided for @asErrorEliminar.
+  ///
+  /// In es, this message translates to:
+  /// **'Fallo al eliminar documento: {e}'**
+  String asErrorEliminar(Object e);
+
+  /// No description provided for @asSinModelo.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin modelo cargado'**
+  String get asSinModelo;
+
+  /// No description provided for @asModeloLocal.
+  ///
+  /// In es, this message translates to:
+  /// **'Modelo local'**
+  String get asModeloLocal;
+
+  /// No description provided for @ragDescargando.
+  ///
+  /// In es, this message translates to:
+  /// **'Descargando modelo'**
+  String get ragDescargando;
+
+  /// No description provided for @ragIndexando.
+  ///
+  /// In es, this message translates to:
+  /// **'Indexando documentos'**
+  String get ragIndexando;
+
+  /// No description provided for @ragNoInstalada.
+  ///
+  /// In es, this message translates to:
+  /// **'Búsqueda por significado no instalada.'**
+  String get ragNoInstalada;
+
+  /// No description provided for @ragSemantica.
+  ///
+  /// In es, this message translates to:
+  /// **'Búsqueda por significado'**
+  String get ragSemantica;
+
+  /// No description provided for @ragPalabras.
+  ///
+  /// In es, this message translates to:
+  /// **'Búsqueda por palabras clave'**
+  String get ragPalabras;
+
+  /// No description provided for @asCargando.
+  ///
+  /// In es, this message translates to:
+  /// **'Cargando {nombre}…{pct}'**
+  String asCargando(Object nombre, Object pct);
+
+  /// No description provided for @modelo.
+  ///
+  /// In es, this message translates to:
+  /// **'modelo'**
+  String get modelo;
+
+  /// No description provided for @sinModeloTitulo.
+  ///
+  /// In es, this message translates to:
+  /// **'**No hay ningún modelo cargado.**'**
+  String get sinModeloTitulo;
+
+  /// No description provided for @sinModeloTexto.
+  ///
+  /// In es, this message translates to:
+  /// **'Arrastra un archivo `.gguf` sobre el chat o selecciónalo con el botón de carga para empezar a conversar. Todo se procesa en tu dispositivo: el modelo no se sube a ningún servidor.'**
+  String get sinModeloTexto;
+
+  /// No description provided for @sinModeloDocs.
+  ///
+  /// In es, this message translates to:
+  /// **'Tus documentos ya están indexados: se encontraron {n} fragmento(s) relevantes para esta pregunta y se usarán como contexto en cuanto haya un modelo disponible.'**
+  String sinModeloDocs(Object n);
+
+  /// No description provided for @pdfLeyendo.
+  ///
+  /// In es, this message translates to:
+  /// **'Leyendo página {hechas} de {total}…'**
+  String pdfLeyendo(Object hechas, Object total);
+
+  /// No description provided for @pdfOcr.
+  ///
+  /// In es, this message translates to:
+  /// **'Reconociendo texto escaneado (página {valor0} de {length})…'**
+  String pdfOcr(Object valor0, Object length);
+
+  /// No description provided for @pdfSinTexto.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo extraer contenido textual del PDF. Puede que sea un documento escaneado de baja calidad o esté vacío.'**
+  String get pdfSinTexto;
+
+  /// No description provided for @pdfError.
+  ///
+  /// In es, this message translates to:
+  /// **'Error al procesar el PDF. El archivo podría estar dañado, protegido con contraseña o en un formato no compatible.'**
+  String get pdfError;
+
+  /// No description provided for @impGuardando.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardando documento…'**
+  String get impGuardando;
+
+  /// No description provided for @impExtrayendo.
+  ///
+  /// In es, this message translates to:
+  /// **'Extrayendo texto del documento…'**
+  String get impExtrayendo;
+
+  /// No description provided for @impLeyendoFicheros.
+  ///
+  /// In es, this message translates to:
+  /// **'Leyendo {length} ficheros…'**
+  String impLeyendoFicheros(Object length);
+
+  /// No description provided for @impCodigoNombre.
+  ///
+  /// In es, this message translates to:
+  /// **'Código ({length} ficheros)'**
+  String impCodigoNombre(Object length);
+
+  /// No description provided for @impBuscandoCodigo.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscando código en la carpeta…'**
+  String get impBuscandoCodigo;
+
+  /// No description provided for @impLeyendoCodigo.
+  ///
+  /// In es, this message translates to:
+  /// **'Leyendo código… {length} ficheros'**
+  String impLeyendoCodigo(Object length);
+
+  /// No description provided for @impVariosWeb.
+  ///
+  /// In es, this message translates to:
+  /// **'En el navegador, elige varios ficheros.'**
+  String get impVariosWeb;
+
+  /// No description provided for @expTitulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Vierordt — Conversación'**
+  String get expTitulo;
+
+  /// No description provided for @expFecha.
+  ///
+  /// In es, this message translates to:
+  /// **'Fecha de exportación: {valor0}'**
+  String expFecha(Object valor0);
+
+  /// No description provided for @expUsuario.
+  ///
+  /// In es, this message translates to:
+  /// **'Usuario'**
+  String get expUsuario;
+
+  /// No description provided for @expAsistente.
+  ///
+  /// In es, this message translates to:
+  /// **'Asistente'**
+  String get expAsistente;
+
+  /// No description provided for @expPie.
+  ///
+  /// In es, this message translates to:
+  /// **'Generado por Vierordt con un modelo local. Revisa el contenido: un modelo de lenguaje puede equivocarse.'**
+  String get expPie;
+
+  /// No description provided for @impResumenCodigo.
+  ///
+  /// In es, this message translates to:
+  /// **'{valor0} ficheros, {length} fragmentos'**
+  String impResumenCodigo(Object valor0, Object length);
+
+  /// No description provided for @impSinCodigo.
+  ///
+  /// In es, this message translates to:
+  /// **'No se encontró código reconocible{saltados}.'**
+  String impSinCodigo(Object saltados);
+
+  /// No description provided for @impBinariosSaltados.
+  ///
+  /// In es, this message translates to:
+  /// **' ({n} ficheros binarios saltados)'**
+  String impBinariosSaltados(Object n);
 }
 
 class _TextosDelegate extends LocalizationsDelegate<Textos> {

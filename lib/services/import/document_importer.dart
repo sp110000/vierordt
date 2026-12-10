@@ -15,6 +15,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../models/knowledge_chunk.dart';
 import '../code/code_chunker.dart';
+import '../idioma/idioma.dart';
 
 /// Resultado de importar un documento: metadatos + fragmentos extraídos.
 class ImportedDocument {
@@ -110,12 +111,11 @@ ImportedDocument codeDocumentFrom(
       storagePath: '',
       sizeKb: 0,
       hasError: true,
-      errorMessage: 'No se encontró código reconocible'
-          '${saltados > 0 ? ' ($saltados ficheros binarios saltados)' : ''}.',
+      errorMessage:
+          t.impSinCodigo(saltados > 0 ? t.impBinariosSaltados(saltados) : ''),
     );
   }
-  onStatus?.call(
-      '${rutas.length - saltados} ficheros, ${chunks.length} fragmentos');
+  onStatus?.call(t.impResumenCodigo(rutas.length - saltados, chunks.length));
   return ImportedDocument(
     fileName: nombre,
     storagePath: '',

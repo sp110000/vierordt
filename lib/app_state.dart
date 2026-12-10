@@ -26,6 +26,7 @@ import 'services/diagnostics.dart';
 import 'package:vierordt_core/vierordt_core.dart';
 import 'services/storage/model_file_ref.dart';
 import 'services/storage/model_source_picker_factory.dart';
+import 'services/idioma/idioma.dart';
 
 /// Gestor de estado global de la aplicación.
 ///
@@ -191,8 +192,7 @@ class AppState extends ChangeNotifier {
     Function(String error)? onError,
   }) async {
     if (!_importer.isSupported) {
-      onError?.call(
-          'La importación de documentos PDF no está disponible en esta plataforma.');
+      onError?.call(t.asPdfNoDisponible);
       onFinish?.call();
       return;
     }
@@ -232,7 +232,7 @@ class AppState extends ChangeNotifier {
       await _indexImported(imported, storedPath);
       await loadDocuments();
     } catch (e, stackTrace) {
-      final errorMsg = 'Error en carga de documento: $e';
+      final errorMsg = t.asErrorDocumento(e);
       _log.severe(errorMsg, e, stackTrace);
       await _importer.deleteStored(storedPath);
       onError?.call(errorMsg);
@@ -252,7 +252,7 @@ class AppState extends ChangeNotifier {
         path: storedPath ?? '', sizeKb: imported.sizeKb);
 
     final total = imported.chunks.length;
-    _updateImport(status: 'Indexando fragmentos…', progress: 0);
+    _updateImport(status: t.asIndexando, progress: 0);
     for (var i = 0; i < total; i++) {
       final chunk = imported.chunks[i];
       final embedding = await RagService.instance.encodeText(chunk.content);
@@ -262,7 +262,7 @@ class AppState extends ChangeNotifier {
         embedding: embedding,
       ));
       _updateImport(
-        status: 'Indexando fragmentos ${i + 1}/$total…',
+        status: t.asIndexandoN(i + 1, total),
         progress: (i + 1) / total,
       );
       if ((i + 1) % 50 == 0) logMemory('import:indexando:${i + 1}/$total');
@@ -299,16 +299,15 @@ class AppState extends ChangeNotifier {
           : await _importer.pickCodeFiles(onStatus: status);
       if (imported == null) return;
       if (imported.hasError) {
-        onError
-            ?.call(imported.errorMessage ?? 'No se pudo importar el código.');
+        onError?.call(imported.errorMessage ?? t.asCodigoNoImportado);
         return;
       }
-      status('Indexando código…');
+      status(t.asIndexandoCodigo);
       await _indexImported(imported, null);
       await loadDocuments();
     } catch (e, stackTrace) {
       _log.severe('Error al importar código', e, stackTrace);
-      onError?.call('Error al importar código: $e');
+      onError?.call(t.asErrorCodigo(e));
     } finally {
       _updateImport(importing: false, status: '', progress: null);
       onFinish?.call();
@@ -354,7 +353,7 @@ class AppState extends ChangeNotifier {
     void Function(String message)? onError,
   }) async {
     if (!_modelPicker.isSupported) {
-      onError?.call('Esta plataforma no permite seleccionar ficheros.');
+      onError?.call(t.asSinSelector);
       return;
     }
     final ref = await _modelPicker.pick(extensions: const ['gguf']);
@@ -364,7 +363,7 @@ class AppState extends ChangeNotifier {
     try {
       await loadModelFromRef(ref);
     } catch (e) {
-      onError?.call('No se pudo cargar el modelo: $e');
+      onError?.call(t.asNoCargoModelo(e));
     } finally {
       onFinish?.call();
     }
@@ -415,15 +414,14 @@ class AppState extends ChangeNotifier {
         await loadModelFromRef(ref);
       } catch (e) {
         _log.severe('Fallo al cargar el modelo soltado "${ref.fileName}"', e);
-        onError?.call('No se pudo cargar "${ref.fileName}": $e');
+        onError?.call(t.asNoCargoFichero(ref.fileName, e));
       }
     });
   }
 
   /// Crea una nueva conversación y la inserta al inicio de la lista.
   Future<Conversation> newConversation() async {
-    final conv =
-        await DatabaseService.instance.createConversation('Nueva conversación');
+    final conv = await DatabaseService.instance.createConversation(t.convNueva);
     conversations.insert(0, conv);
     notifyListeners();
     return conv;
@@ -485,7 +483,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
 
       // Auto‑título en el primer mensaje de la conversación.
-      if (conv.title == 'Nueva conversación') {
+      if (conv.title == t.convNueva) {
         final title = text.length > 45 ? '${text.substring(0, 45)}...' : text;
         await DatabaseService.instance
             .updateConversationTitle(activeConversationId!, title);
@@ -603,7 +601,7 @@ class AppState extends ChangeNotifier {
             final idx = activeMessages.indexWhere((m) => m.id == aiMsgId);
             if (idx != -1) {
               activeMessages[idx] = activeMessages[idx].copyWith(
-                content: '⚠️ Error al generar respuesta: $error',
+                content: t.asErrorGenerar(error),
                 isStreaming: false,
               );
               notifyListeners();
@@ -624,7 +622,7 @@ class AppState extends ChangeNotifier {
         final idx = _activeAiMsgId == null
             ? -1
             : activeMessages.indexWhere((m) => m.id == _activeAiMsgId);
-        final aviso = '⚠️ No se pudo generar la respuesta: $e';
+        final aviso = t.asNoGenero(e);
         if (idx != -1) {
           activeMessages[idx] =
               activeMessages[idx].copyWith(content: aviso, isStreaming: false);
@@ -648,20 +646,19 @@ class AppState extends ChangeNotifier {
   /// Lanza si no hay conversación activa o mensajes que exportar.
   Future<String> exportActiveConversation(ExportFormat format) async {
     final convId = activeConversationId;
-    if (convId == null) throw StateError('No hay una conversación activa.');
+    if (convId == null) throw StateError(t.asSinConversacion);
     final conv = conversations.firstWhere(
       (c) => c.id == convId,
-      orElse: () => throw StateError('Conversación no encontrada.'),
+      orElse: () => throw StateError(t.asConvNoEncontrada),
     );
     final messages = activeMessages
         .where((m) => m.role != MessageRole.system && !m.isStreaming)
         .toList();
     if (messages.isEmpty) {
-      throw StateError('No hay mensajes que exportar todavía.');
+      throw StateError(t.asSinMensajes);
     }
     if (!_exporter.isSupported) {
-      throw UnsupportedError(
-          'La exportación a fichero no está disponible en esta plataforma.');
+      throw UnsupportedError(t.asExportarNoDisponible);
     }
     return _exporter.export(conv, messages, format: format);
   }
@@ -807,7 +804,7 @@ class AppState extends ChangeNotifier {
       await loadDocuments();
     } catch (e, stackTrace) {
       _log.severe('Fallo al eliminar documento', e, stackTrace);
-      onError?.call('Fallo al eliminar documento: $e');
+      onError?.call(t.asErrorEliminar(e));
     } finally {
       onFinish?.call();
     }
@@ -838,9 +835,9 @@ class AppState extends ChangeNotifier {
       final pct = modelLoadProgress == null
           ? ''
           : ' ${(modelLoadProgress! * 100).round()}%';
-      return 'Cargando ${loadingModelName ?? 'modelo'}…$pct';
+      return t.asCargando(loadingModelName ?? t.modelo, pct);
     }
-    if (!nativeModelAvailable) return 'Sin modelo cargado';
-    return ModelManager.instance.activeModelName ?? 'Modelo local';
+    if (!nativeModelAvailable) return t.asSinModelo;
+    return ModelManager.instance.activeModelName ?? t.asModeloLocal;
   }
 }

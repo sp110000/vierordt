@@ -23,6 +23,7 @@ import 'embedding/embedder.dart';
 import 'embedding/embedder_factory.dart';
 import 'embedding/embedding_model.dart';
 import 'catalog/catalog_persistence.dart';
+import 'idioma/idioma.dart';
 
 /// Servicio encargado de la Recuperación Aumentada por Generación (RAG).
 ///
@@ -72,11 +73,11 @@ class RagService {
   Future<void> installSemantic(
       {void Function(String phase, double progress)? onProgress}) async {
     await _embedder.install(
-        onProgress: (p) => onProgress?.call('Descargando modelo', p));
+        onProgress: (p) => onProgress?.call(t.ragDescargando, p));
     _onnxReady = _embedder.isAvailable;
     await migrateEmbeddings(
-        onProgress: (d, t) =>
-            onProgress?.call('Indexando documentos', t == 0 ? 1 : d / t));
+        onProgress: (d, total) =>
+            onProgress?.call(t.ragIndexando, total == 0 ? 1 : d / total));
   }
 
   static const _indexMarker = 'embedding_index';
@@ -228,7 +229,7 @@ class RagService {
     void Function(int done, int total)? onProgress,
   }) async {
     if (!_onnxReady) {
-      throw StateError('Búsqueda por significado no instalada.');
+      throw StateError(t.ragNoInstalada);
     }
     // Los vectores de MiniLM (ONNX) también tenían 384 dimensiones: la
     // dimensión no basta para saber con qué modelo se generaron.
@@ -256,6 +257,5 @@ class RagService {
   }
 
   /// Etiqueta descriptiva del motor de búsqueda activo para la UI.
-  String get engineLabel =>
-      _onnxReady ? 'Búsqueda por significado' : 'Búsqueda por palabras clave';
+  String get engineLabel => _onnxReady ? t.ragSemantica : t.ragPalabras;
 }

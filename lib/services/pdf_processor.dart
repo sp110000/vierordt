@@ -25,6 +25,7 @@ import 'pdf/ocr_service_factory.dart';
 import 'pdf/pdf_rasterizer.dart';
 import 'pdf/pdf_rasterizer_factory.dart';
 import 'pdf/pdf_text_reader.dart';
+import 'idioma/idioma.dart';
 
 /// Procesador de PDFs para RAG.
 ///
@@ -60,7 +61,7 @@ class PDFProcessor {
       final pageTexts = await reader.extractPerPage(
         bytes,
         onPagina: (hechas, total) =>
-            onStatus?.call('Leyendo página $hechas de $total…'),
+            onStatus?.call(t.pdfLeyendo(hechas, total)),
       );
 
       // 2. Solo abrimos el rasterizador si hay OCR y rasterización disponibles
@@ -78,8 +79,7 @@ class PDFProcessor {
         // probablemente esté escaneada → OCR (rasterizar + reconocer).
         if (pageText.trim().length < _ocrThreshold && raster != null) {
           _log.info('Página ${i + 1} parece escaneada. Aplicando OCR...');
-          onStatus?.call('Reconociendo texto escaneado (página ${i + 1} de '
-              '${pageTexts.length})…');
+          onStatus?.call(t.pdfOcr(i + 1, pageTexts.length));
           final png = await raster.renderPagePng(i);
           if (png != null) {
             final ocrText = await ocr.recognizePng(png);
@@ -129,19 +129,13 @@ class PDFProcessor {
           '${chunks.length} fragmentos.');
 
       if (chunks.isEmpty) {
-        return ProcessingResult(
-            chunks: [],
-            errorMessage:
-                'No se pudo extraer contenido textual del PDF. Puede que sea un documento escaneado de baja calidad o esté vacío.');
+        return ProcessingResult(chunks: [], errorMessage: t.pdfSinTexto);
       }
 
       return ProcessingResult(chunks: chunks);
     } catch (e, stackTrace) {
       _log.severe('Error al procesar el PDF "$fileName"', e, stackTrace);
-      return ProcessingResult(
-          chunks: [],
-          errorMessage:
-              'Error al procesar el PDF. El archivo podría estar dañado, protegido con contraseña o en un formato no compatible.');
+      return ProcessingResult(chunks: [], errorMessage: t.pdfError);
     } finally {
       await raster?.close();
     }

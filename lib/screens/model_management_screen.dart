@@ -6,6 +6,7 @@ import 'package:vierordt/services/catalog/model_catalog.dart';
 import 'package:vierordt/services/embedding/embedding_model.dart';
 import 'package:vierordt/services/model_manager.dart';
 import 'package:vierordt/services/rag_service.dart';
+import '../services/idioma/idioma.dart';
 
 class ModelManagementScreen extends StatefulWidget {
   const ModelManagementScreen({super.key});
@@ -40,7 +41,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gestión de Modelos'),
+        title: Text(t.modGestion),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
@@ -72,20 +73,16 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
               Icon(active ? Icons.check_circle : Icons.manage_search,
                   color: active ? Colors.green : null),
               const SizedBox(width: 8),
-              const Expanded(
-                child: Text('Búsqueda por significado en documentos',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text(t.modSemanticaTitulo,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ]),
             const SizedBox(height: 8),
             Text(active
-                ? 'Activa. Encuentra en tus PDF los fragmentos relacionados con '
-                    'la pregunta aunque usen otras palabras.'
-                : 'Sin ella, Vierordt solo encuentra en tus PDF los fragmentos '
-                    'que comparten palabras con la pregunta. Descarga el modelo '
-                    '${EmbeddingModel.displayName} '
-                    '(${EmbeddingModel.sizeMb} MB, una sola vez; después '
-                    'funciona sin conexión).'),
+                ? t.modSemanticaActiva
+                : t.modSemanticaInactiva(
+                    EmbeddingModel.displayName, EmbeddingModel.sizeMb)),
             if (_semBusy) ...[
               const SizedBox(height: 12),
               Text(_semPhase),
@@ -98,7 +95,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                 child: ElevatedButton.icon(
                   onPressed: _installSemantic,
                   icon: const Icon(Icons.download),
-                  label: const Text('Activar (${EmbeddingModel.sizeMb} MB)'),
+                  label: Text(t.modActivar(EmbeddingModel.sizeMb)),
                 ),
               ),
             ],
@@ -111,7 +108,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
   Future<void> _installSemantic() async {
     setState(() {
       _semBusy = true;
-      _semPhase = 'Descargando modelo…';
+      _semPhase = t.modDescargandoModelo;
       _semProgress = null;
     });
     String? error;
@@ -130,8 +127,8 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     setState(() => _semBusy = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(error == null
-            ? 'Búsqueda por significado activada.'
-            : 'No se pudo activar: $error')));
+            ? t.modSemanticaActivada
+            : t.modErrorActivar(error))));
   }
 
   Widget _buildModelTile(ModelConfig config) {
@@ -160,14 +157,14 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tamaño estimado: ${config.estimatedSizeMb} MB',
+              t.modTamano(config.estimatedSizeMb),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (config.isRequired)
               Padding(
                 padding: const EdgeInsets.only(top: 4.0),
                 child: Text(
-                  'Este modelo es requerido para el funcionamiento principal.',
+                  t.modRequerido,
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
@@ -179,7 +176,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
               LinearProgressIndicator(value: progress > 0 ? progress : null),
             if (state == ModelState.error && error != null)
               Text(
-                'Error: $error',
+                t.errorDetalle(error),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             const SizedBox(height: 16),
@@ -213,8 +210,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
       Row(
         children: [
           Expanded(
-            child:
-                Text('Catálogo de modelos', style: theme.textTheme.titleLarge),
+            child: Text(t.modCatalogo, style: theme.textTheme.titleLarge),
           ),
           TextButton.icon(
             onPressed: _refreshing ? null : _refreshCatalog,
@@ -224,7 +220,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.refresh),
-            label: const Text('Buscar nuevos'),
+            label: Text(t.modBuscarNuevos),
           ),
         ],
       ),
@@ -232,9 +228,8 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         padding: const EdgeInsets.only(bottom: 12),
         child: Text(
           ram == null
-              ? 'No se pudo medir la memoria de este dispositivo; se asume 4 GB.'
-              : 'Memoria del dispositivo: ${(ram / 1024).toStringAsFixed(1)} GB. '
-                  'Se recomienda el mejor modelo que cabe con holgura.',
+              ? t.modRamDesconocida
+              : t.modRam((ram / 1024).toStringAsFixed(1)),
           style: theme.textTheme.bodySmall,
         ),
       ),
@@ -258,8 +253,8 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         title: Text(e.displayName),
         subtitle: Text([
           size,
-          'formato ${e.template.name}',
-          if (tooBig) 'puede ir lento o no caber en memoria',
+          t.modFormato(e.template.name),
+          if (tooBig) t.modLento,
         ].join(' · ')),
         leading: Icon(
           installed
@@ -274,11 +269,11 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                   : null,
         ),
         trailing: installed
-            ? const Text('Instalado')
+            ? Text(t.modInstalado)
             : TextButton(
                 onPressed: busy ? null : () => _confirmInstall(e),
-                child:
-                    Text(recommended ? 'Instalar (recomendado)' : 'Instalar'),
+                child: Text(
+                    recommended ? t.modInstalarRecomendado : t.modInstalar),
               ),
       ),
     );
@@ -288,18 +283,15 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Instalar ${e.displayName}'),
-        content: const Text(
-            'Sustituirá al modelo actual, que se borrará del dispositivo antes de '
-            'descargar el nuevo. La descarga necesita conexión; después todo '
-            'funciona sin internet.'),
+        title: Text(t.modInstalarTitulo(e.displayName)),
+        content: Text(t.modSustituira),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
+              child: Text(t.cancelar)),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Instalar')),
+              child: Text(t.modInstalar)),
         ],
       ),
     );
@@ -320,12 +312,10 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     if (!mounted) return;
     setState(() => _refreshing = false);
     final msg = switch (r) {
-      CatalogRefresh.updated => 'Catálogo actualizado.',
-      CatalogRefresh.upToDate => 'Ya tienes el catálogo más reciente.',
-      CatalogRefresh.notConfigured =>
-        'La actualización del catálogo aún no está disponible en esta versión.',
-      CatalogRefresh.failed =>
-        'No se pudo consultar el catálogo. Comprueba la conexión.',
+      CatalogRefresh.updated => t.modCatalogoActualizado,
+      CatalogRefresh.upToDate => t.modCatalogoReciente,
+      CatalogRefresh.notConfigured => t.modCatalogoNoDisponible,
+      CatalogRefresh.failed => t.modCatalogoError,
     };
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
@@ -336,31 +326,31 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     switch (state) {
       case ModelState.notDownloaded:
         color = Colors.grey;
-        label = 'No Descargado';
+        label = t.modNoDescargado;
         break;
       case ModelState.downloading:
         color = Colors.blue;
-        label = 'Descargando';
+        label = t.modDescargando;
         break;
       case ModelState.downloaded:
         color = Colors.indigo;
-        label = 'En Disco';
+        label = t.modEnDisco;
         break;
       case ModelState.loading:
         color = Colors.orange;
-        label = 'Cargando';
+        label = t.modCargando;
         break;
       case ModelState.ready:
         color = Colors.green;
-        label = 'Listo';
+        label = t.modListo;
         break;
       case ModelState.unloading:
         color = Colors.orange.shade200;
-        label = 'Descargando';
+        label = t.modDescargando;
         break;
       case ModelState.error:
         color = Colors.red;
-        label = 'Error';
+        label = t.error;
         break;
     }
     return Chip(
@@ -378,14 +368,14 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         return [
           ElevatedButton(
             onPressed: () => _modelManager.downloadModel(config.id),
-            child: const Text('Descargar'),
+            child: Text(t.modDescargar),
           ),
         ];
       case ModelState.downloading:
         return [
           OutlinedButton(
             onPressed: () => _modelManager.cancelDownload(config.id),
-            child: const Text('Cancelar'),
+            child: Text(t.cancelar),
           ),
         ];
       case ModelState.downloaded:
@@ -397,12 +387,12 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                 if (mounted) setState(() {});
               },
               style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: const Text('Eliminar'),
+              child: Text(t.eliminar),
             ),
           const SizedBox(width: 8),
           ElevatedButton(
             onPressed: () => _modelManager.loadModel(config.id),
-            child: const Text('Cargar en Memoria'),
+            child: Text(t.modCargarMemoria),
           ),
         ];
       case ModelState.ready:
@@ -414,20 +404,20 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                 if (mounted) setState(() {});
               },
               style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: const Text('Eliminar'),
+              child: Text(t.eliminar),
             ),
           const SizedBox(width: 8),
           if (!isRequired)
             OutlinedButton(
               onPressed: () => _modelManager.unloadModel(config.id),
-              child: const Text('Descargar de Memoria'),
+              child: Text(t.modDescargarMemoria),
             ),
         ];
       case ModelState.error:
         return [
           ElevatedButton(
             onPressed: () => _modelManager.downloadModel(config.id),
-            child: const Text('Reintentar Descarga'),
+            child: Text(t.modReintentar),
           ),
         ];
       case ModelState.loading:

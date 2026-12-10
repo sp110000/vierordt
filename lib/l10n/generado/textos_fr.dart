@@ -421,4 +421,369 @@ class TextosFr extends Textos {
   @override
   String get ajGpuReabrir =>
       ' Fermez puis rouvrez Vierordt pour appliquer le changement.';
+
+  @override
+  String get modGestion => 'Gestion des modèles';
+
+  @override
+  String get modSemanticaTitulo => 'Recherche par le sens dans les documents';
+
+  @override
+  String get modSemanticaActiva =>
+      'Activée. Trouve dans vos PDF les passages liés à la question même s\'ils utilisent d\'autres mots.';
+
+  @override
+  String modSemanticaInactiva(Object displayName, Object sizeMb) {
+    return 'Sans elle, Vierordt ne trouve dans vos PDF que les passages qui partagent des mots avec la question. Téléchargez le modèle $displayName ($sizeMb Mo, une seule fois ; ensuite il fonctionne hors ligne).';
+  }
+
+  @override
+  String modActivar(Object sizeMb) {
+    return 'Activer ($sizeMb Mo)';
+  }
+
+  @override
+  String get modDescargandoModelo => 'Téléchargement du modèle…';
+
+  @override
+  String get modSemanticaActivada => 'Recherche par le sens activée.';
+
+  @override
+  String modErrorActivar(Object error) {
+    return 'Impossible d\'activer : $error';
+  }
+
+  @override
+  String modTamano(Object estimatedSizeMb) {
+    return 'Taille estimée : $estimatedSizeMb Mo';
+  }
+
+  @override
+  String get modRequerido =>
+      'Ce modèle est nécessaire au fonctionnement principal.';
+
+  @override
+  String errorDetalle(Object error) {
+    return 'Erreur : $error';
+  }
+
+  @override
+  String get modCatalogo => 'Catalogue de modèles';
+
+  @override
+  String get modBuscarNuevos => 'Chercher des nouveautés';
+
+  @override
+  String get modRamDesconocida =>
+      'Impossible de mesurer la mémoire de cet appareil ; 4 Go sont supposés.';
+
+  @override
+  String modRam(Object valor0) {
+    return 'Mémoire de l\'appareil : $valor0 Go. Le meilleur modèle qui tient largement est recommandé.';
+  }
+
+  @override
+  String modFormato(Object name) {
+    return 'format $name';
+  }
+
+  @override
+  String get modLento => 'peut être lent ou ne pas tenir en mémoire';
+
+  @override
+  String get modInstalado => 'Installé';
+
+  @override
+  String get modInstalarRecomendado => 'Installer (recommandé)';
+
+  @override
+  String get modInstalar => 'Installer';
+
+  @override
+  String modInstalarTitulo(Object displayName) {
+    return 'Installer $displayName';
+  }
+
+  @override
+  String get modSustituira =>
+      'Il remplacera le modèle actuel, qui sera supprimé de l\'appareil avant le téléchargement du nouveau. Le téléchargement nécessite une connexion ; ensuite tout fonctionne sans internet.';
+
+  @override
+  String get modCatalogoActualizado => 'Catalogue mis à jour.';
+
+  @override
+  String get modCatalogoReciente =>
+      'Vous avez déjà le catalogue le plus récent.';
+
+  @override
+  String get modCatalogoNoDisponible =>
+      'La mise à jour du catalogue n\'est pas encore disponible dans cette version.';
+
+  @override
+  String get modCatalogoError =>
+      'Impossible de consulter le catalogue. Vérifiez la connexion.';
+
+  @override
+  String get modNoDescargado => 'Non téléchargé';
+
+  @override
+  String get modDescargando => 'Téléchargement';
+
+  @override
+  String get modEnDisco => 'Sur le disque';
+
+  @override
+  String get modCargando => 'Chargement';
+
+  @override
+  String get modListo => 'Prêt';
+
+  @override
+  String get error => 'Erreur';
+
+  @override
+  String get modDescargar => 'Télécharger';
+
+  @override
+  String get modCargarMemoria => 'Charger en mémoire';
+
+  @override
+  String get modDescargarMemoria => 'Décharger de la mémoire';
+
+  @override
+  String get modReintentar => 'Réessayer le téléchargement';
+
+  @override
+  String get mmEsperaRespuesta => 'Attendez la fin de la réponse en cours.';
+
+  @override
+  String mmNoCargo(Object displayName, Object e) {
+    return 'Impossible de charger $displayName : $e';
+  }
+
+  @override
+  String get mmEligeModelo =>
+      'Choisissez un modèle du catalogue ou glissez un fichier .gguf.';
+
+  @override
+  String get mmSinUrl =>
+      'Modèle non configuré : l\'URL de téléchargement manque.';
+
+  @override
+  String get mmChecksum =>
+      'Le téléchargement est corrompu (la somme de contrôle ne correspond pas). Réessayez.';
+
+  @override
+  String get mmErrorRed =>
+      'Erreur réseau pendant le téléchargement. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get mmNoGuardo =>
+      'Impossible d\'enregistrer le fichier du modèle sur l\'appareil.';
+
+  @override
+  String get mmFalloContexto =>
+      'Échec de l\'initialisation du contexte du modèle.';
+
+  @override
+  String get mmCorrupto =>
+      'Échec du chargement du modèle. Le fichier est peut-être corrompu ou incomplet. Supprimez-le et téléchargez-le à nouveau.';
+
+  @override
+  String mmNoCargoSeleccionado(Object e) {
+    return 'Impossible de charger le modèle sélectionné : $e';
+  }
+
+  @override
+  String get mmErrorDesconocido => 'Erreur inconnue';
+
+  @override
+  String get asPdfNoDisponible =>
+      'L\'import de documents PDF n\'est pas disponible sur cette plateforme.';
+
+  @override
+  String asErrorDocumento(Object e) {
+    return 'Erreur lors du chargement du document : $e';
+  }
+
+  @override
+  String get asIndexando => 'Indexation des passages…';
+
+  @override
+  String asIndexandoN(Object valor0, Object total) {
+    return 'Indexation des passages $valor0/$total…';
+  }
+
+  @override
+  String get asCodigoNoImportado => 'Impossible d\'importer le code.';
+
+  @override
+  String get asIndexandoCodigo => 'Indexation du code…';
+
+  @override
+  String asErrorCodigo(Object e) {
+    return 'Erreur lors de l\'import du code : $e';
+  }
+
+  @override
+  String get asSinSelector =>
+      'Cette plateforme ne permet pas de sélectionner des fichiers.';
+
+  @override
+  String asNoCargoModelo(Object e) {
+    return 'Impossible de charger le modèle : $e';
+  }
+
+  @override
+  String asNoCargoFichero(Object fileName, Object e) {
+    return 'Impossible de charger « $fileName » : $e';
+  }
+
+  @override
+  String asErrorGenerar(Object error) {
+    return '⚠️ Erreur lors de la génération de la réponse : $error';
+  }
+
+  @override
+  String asNoGenero(Object e) {
+    return '⚠️ Impossible de générer la réponse : $e';
+  }
+
+  @override
+  String get asSinConversacion => 'Aucune conversation active.';
+
+  @override
+  String get asConvNoEncontrada => 'Conversation introuvable.';
+
+  @override
+  String get asSinMensajes => 'Il n\'y a pas encore de messages à exporter.';
+
+  @override
+  String get asExportarNoDisponible =>
+      'L\'export vers un fichier n\'est pas disponible sur cette plateforme.';
+
+  @override
+  String asErrorEliminar(Object e) {
+    return 'Échec de la suppression du document : $e';
+  }
+
+  @override
+  String get asSinModelo => 'Aucun modèle chargé';
+
+  @override
+  String get asModeloLocal => 'Modèle local';
+
+  @override
+  String get ragDescargando => 'Téléchargement du modèle';
+
+  @override
+  String get ragIndexando => 'Indexation des documents';
+
+  @override
+  String get ragNoInstalada => 'Recherche par le sens non installée.';
+
+  @override
+  String get ragSemantica => 'Recherche par le sens';
+
+  @override
+  String get ragPalabras => 'Recherche par mots-clés';
+
+  @override
+  String asCargando(Object nombre, Object pct) {
+    return 'Chargement de $nombre…$pct';
+  }
+
+  @override
+  String get modelo => 'modèle';
+
+  @override
+  String get sinModeloTitulo => '**Aucun modèle chargé.**';
+
+  @override
+  String get sinModeloTexto =>
+      'Glissez un fichier `.gguf` sur le chat ou sélectionnez-le avec le bouton de chargement pour commencer à discuter. Tout est traité sur votre appareil : le modèle n\'est envoyé à aucun serveur.';
+
+  @override
+  String sinModeloDocs(Object n) {
+    return 'Vos documents sont déjà indexés : $n passage(s) pertinent(s) ont été trouvés pour cette question et serviront de contexte dès qu\'un modèle sera disponible.';
+  }
+
+  @override
+  String pdfLeyendo(Object hechas, Object total) {
+    return 'Lecture de la page $hechas sur $total…';
+  }
+
+  @override
+  String pdfOcr(Object valor0, Object length) {
+    return 'Reconnaissance du texte numérisé (page $valor0 sur $length)…';
+  }
+
+  @override
+  String get pdfSinTexto =>
+      'Impossible d\'extraire du texte du PDF. Il s\'agit peut-être d\'un document numérisé de faible qualité ou vide.';
+
+  @override
+  String get pdfError =>
+      'Erreur lors du traitement du PDF. Le fichier est peut-être endommagé, protégé par mot de passe ou dans un format non pris en charge.';
+
+  @override
+  String get impGuardando => 'Enregistrement du document…';
+
+  @override
+  String get impExtrayendo => 'Extraction du texte du document…';
+
+  @override
+  String impLeyendoFicheros(Object length) {
+    return 'Lecture de $length fichiers…';
+  }
+
+  @override
+  String impCodigoNombre(Object length) {
+    return 'Code ($length fichiers)';
+  }
+
+  @override
+  String get impBuscandoCodigo => 'Recherche de code dans le dossier…';
+
+  @override
+  String impLeyendoCodigo(Object length) {
+    return 'Lecture du code… $length fichiers';
+  }
+
+  @override
+  String get impVariosWeb =>
+      'Dans le navigateur, choisissez plusieurs fichiers.';
+
+  @override
+  String get expTitulo => 'Vierordt — Conversation';
+
+  @override
+  String expFecha(Object valor0) {
+    return 'Date d\'export : $valor0';
+  }
+
+  @override
+  String get expUsuario => 'Utilisateur';
+
+  @override
+  String get expAsistente => 'Assistant';
+
+  @override
+  String get expPie =>
+      'Généré par Vierordt avec un modèle local. Vérifiez le contenu : un modèle de langage peut se tromper.';
+
+  @override
+  String impResumenCodigo(Object valor0, Object length) {
+    return '$valor0 fichiers, $length fragments';
+  }
+
+  @override
+  String impSinCodigo(Object saltados) {
+    return 'Aucun code reconnaissable trouvé$saltados.';
+  }
+
+  @override
+  String impBinariosSaltados(Object n) {
+    return ' ($n fichiers binaires ignorés)';
+  }
 }

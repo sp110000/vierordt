@@ -262,5 +262,327 @@
   "aplicarFicheroNuevo": "Fichero NUEVO",
   "aplicarCambiosTipo": "Cambios",
   "ajGpuExplicacion": "Con una tarjeta gráfica compatible con Vulkan las respuestas pueden ser varias veces más rápidas. Aún no se ha probado en muchos equipos: si la app se cierra, se desactiva sola.",
-  "ajGpuReabrir": " Cierra y vuelve a abrir Vierordt para aplicar el cambio."
+  "ajGpuReabrir": " Cierra y vuelve a abrir Vierordt para aplicar el cambio.",
+  "modGestion": "Gestión de Modelos",
+  "modSemanticaTitulo": "Búsqueda por significado en documentos",
+  "modSemanticaActiva": "Activa. Encuentra en tus PDF los fragmentos relacionados con la pregunta aunque usen otras palabras.",
+  "modSemanticaInactiva": "Sin ella, Vierordt solo encuentra en tus PDF los fragmentos que comparten palabras con la pregunta. Descarga el modelo {displayName} ({sizeMb} MB, una sola vez; después funciona sin conexión).",
+  "@modSemanticaInactiva": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      },
+      "sizeMb": {
+        "type": "Object"
+      }
+    }
+  },
+  "modActivar": "Activar ({sizeMb} MB)",
+  "@modActivar": {
+    "placeholders": {
+      "sizeMb": {
+        "type": "Object"
+      }
+    }
+  },
+  "modDescargandoModelo": "Descargando modelo…",
+  "modSemanticaActivada": "Búsqueda por significado activada.",
+  "modErrorActivar": "No se pudo activar: {error}",
+  "@modErrorActivar": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "modTamano": "Tamaño estimado: {estimatedSizeMb} MB",
+  "@modTamano": {
+    "placeholders": {
+      "estimatedSizeMb": {
+        "type": "Object"
+      }
+    }
+  },
+  "modRequerido": "Este modelo es requerido para el funcionamiento principal.",
+  "errorDetalle": "Error: {error}",
+  "@errorDetalle": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "modCatalogo": "Catálogo de modelos",
+  "modBuscarNuevos": "Buscar nuevos",
+  "modRamDesconocida": "No se pudo medir la memoria de este dispositivo; se asume 4 GB.",
+  "modRam": "Memoria del dispositivo: {valor0} GB. Se recomienda el mejor modelo que cabe con holgura.",
+  "@modRam": {
+    "placeholders": {
+      "valor0": {
+        "type": "Object"
+      }
+    }
+  },
+  "modFormato": "formato {name}",
+  "@modFormato": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "modLento": "puede ir lento o no caber en memoria",
+  "modInstalado": "Instalado",
+  "modInstalarRecomendado": "Instalar (recomendado)",
+  "modInstalar": "Instalar",
+  "modInstalarTitulo": "Instalar {displayName}",
+  "@modInstalarTitulo": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      }
+    }
+  },
+  "modSustituira": "Sustituirá al modelo actual, que se borrará del dispositivo antes de descargar el nuevo. La descarga necesita conexión; después todo funciona sin internet.",
+  "modCatalogoActualizado": "Catálogo actualizado.",
+  "modCatalogoReciente": "Ya tienes el catálogo más reciente.",
+  "modCatalogoNoDisponible": "La actualización del catálogo aún no está disponible en esta versión.",
+  "modCatalogoError": "No se pudo consultar el catálogo. Comprueba la conexión.",
+  "modNoDescargado": "No Descargado",
+  "modDescargando": "Descargando",
+  "modEnDisco": "En Disco",
+  "modCargando": "Cargando",
+  "modListo": "Listo",
+  "error": "Error",
+  "modDescargar": "Descargar",
+  "modCargarMemoria": "Cargar en Memoria",
+  "modDescargarMemoria": "Descargar de Memoria",
+  "modReintentar": "Reintentar Descarga",
+  "mmEsperaRespuesta": "Espera a que termine la respuesta en curso.",
+  "mmNoCargo": "No se pudo cargar {displayName}: {e}",
+  "@mmNoCargo": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      },
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "mmEligeModelo": "Elige un modelo del catálogo o arrastra un archivo .gguf.",
+  "mmSinUrl": "Modelo no configurado: falta la URL de descarga.",
+  "mmChecksum": "La descarga se corrompió (checksum no coincide). Reintenta la descarga.",
+  "mmErrorRed": "Error de red durante la descarga. Verifica tu conexión y reintenta.",
+  "mmNoGuardo": "No se pudo guardar el archivo del modelo en el dispositivo.",
+  "mmFalloContexto": "Fallo al inicializar el contexto del modelo.",
+  "mmCorrupto": "Fallo al cargar el modelo. El archivo puede estar corrupto o incompleto. Por favor, elimínelo y descárguelo de nuevo.",
+  "mmNoCargoSeleccionado": "No se pudo cargar el modelo seleccionado: {e}",
+  "@mmNoCargoSeleccionado": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "mmErrorDesconocido": "Error desconocido",
+  "asPdfNoDisponible": "La importación de documentos PDF no está disponible en esta plataforma.",
+  "asErrorDocumento": "Error en carga de documento: {e}",
+  "@asErrorDocumento": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "asIndexando": "Indexando fragmentos…",
+  "asIndexandoN": "Indexando fragmentos {valor0}/{total}…",
+  "@asIndexandoN": {
+    "placeholders": {
+      "valor0": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "asCodigoNoImportado": "No se pudo importar el código.",
+  "asIndexandoCodigo": "Indexando código…",
+  "asErrorCodigo": "Error al importar código: {e}",
+  "@asErrorCodigo": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "asSinSelector": "Esta plataforma no permite seleccionar ficheros.",
+  "asNoCargoModelo": "No se pudo cargar el modelo: {e}",
+  "@asNoCargoModelo": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "asNoCargoFichero": "No se pudo cargar \"{fileName}\": {e}",
+  "@asNoCargoFichero": {
+    "placeholders": {
+      "fileName": {
+        "type": "Object"
+      },
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "asErrorGenerar": "⚠️ Error al generar respuesta: {error}",
+  "@asErrorGenerar": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "asNoGenero": "⚠️ No se pudo generar la respuesta: {e}",
+  "@asNoGenero": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "asSinConversacion": "No hay una conversación activa.",
+  "asConvNoEncontrada": "Conversación no encontrada.",
+  "asSinMensajes": "No hay mensajes que exportar todavía.",
+  "asExportarNoDisponible": "La exportación a fichero no está disponible en esta plataforma.",
+  "asErrorEliminar": "Fallo al eliminar documento: {e}",
+  "@asErrorEliminar": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "asSinModelo": "Sin modelo cargado",
+  "asModeloLocal": "Modelo local",
+  "ragDescargando": "Descargando modelo",
+  "ragIndexando": "Indexando documentos",
+  "ragNoInstalada": "Búsqueda por significado no instalada.",
+  "ragSemantica": "Búsqueda por significado",
+  "ragPalabras": "Búsqueda por palabras clave",
+  "asCargando": "Cargando {nombre}…{pct}",
+  "@asCargando": {
+    "placeholders": {
+      "nombre": {
+        "type": "Object"
+      },
+      "pct": {
+        "type": "Object"
+      }
+    }
+  },
+  "modelo": "modelo",
+  "sinModeloTitulo": "**No hay ningún modelo cargado.**",
+  "sinModeloTexto": "Arrastra un archivo `.gguf` sobre el chat o selecciónalo con el botón de carga para empezar a conversar. Todo se procesa en tu dispositivo: el modelo no se sube a ningún servidor.",
+  "sinModeloDocs": "Tus documentos ya están indexados: se encontraron {n} fragmento(s) relevantes para esta pregunta y se usarán como contexto en cuanto haya un modelo disponible.",
+  "@sinModeloDocs": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "pdfLeyendo": "Leyendo página {hechas} de {total}…",
+  "@pdfLeyendo": {
+    "placeholders": {
+      "hechas": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "pdfOcr": "Reconociendo texto escaneado (página {valor0} de {length})…",
+  "@pdfOcr": {
+    "placeholders": {
+      "valor0": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "pdfSinTexto": "No se pudo extraer contenido textual del PDF. Puede que sea un documento escaneado de baja calidad o esté vacío.",
+  "pdfError": "Error al procesar el PDF. El archivo podría estar dañado, protegido con contraseña o en un formato no compatible.",
+  "impGuardando": "Guardando documento…",
+  "impExtrayendo": "Extrayendo texto del documento…",
+  "impLeyendoFicheros": "Leyendo {length} ficheros…",
+  "@impLeyendoFicheros": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "impCodigoNombre": "Código ({length} ficheros)",
+  "@impCodigoNombre": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "impBuscandoCodigo": "Buscando código en la carpeta…",
+  "impLeyendoCodigo": "Leyendo código… {length} ficheros",
+  "@impLeyendoCodigo": {
+    "placeholders": {
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "impVariosWeb": "En el navegador, elige varios ficheros.",
+  "expTitulo": "Vierordt — Conversación",
+  "expFecha": "Fecha de exportación: {valor0}",
+  "@expFecha": {
+    "placeholders": {
+      "valor0": {
+        "type": "Object"
+      }
+    }
+  },
+  "expUsuario": "Usuario",
+  "expAsistente": "Asistente",
+  "expPie": "Generado por Vierordt con un modelo local. Revisa el contenido: un modelo de lenguaje puede equivocarse.",
+  "impResumenCodigo": "{valor0} ficheros, {length} fragmentos",
+  "@impResumenCodigo": {
+    "placeholders": {
+      "valor0": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "impSinCodigo": "No se encontró código reconocible{saltados}.",
+  "@impSinCodigo": {
+    "placeholders": {
+      "saltados": {
+        "type": "Object"
+      }
+    }
+  },
+  "impBinariosSaltados": " ({n} ficheros binarios saltados)",
+  "@impBinariosSaltados": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  }
 }

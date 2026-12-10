@@ -19,6 +19,7 @@ import '../code/code_chunker.dart';
 import '../code/proyectos.dart';
 import '../pdf_processor.dart';
 import 'document_importer.dart';
+import '../idioma/idioma.dart';
 
 DocumentImporter createDocumentImporter() => IoDocumentImporter();
 
@@ -38,7 +39,7 @@ class IoDocumentImporter implements DocumentImporter {
       return null; // cancelado por el usuario
     }
 
-    onStatus?.call('Guardando documento…');
+    onStatus?.call(t.impGuardando);
     final picked = File(result.files.single.path!);
     final fileName = result.files.single.name;
 
@@ -49,7 +50,7 @@ class IoDocumentImporter implements DocumentImporter {
         await picked.copy(p.join(dir, '${const Uuid().v4()}.pdf'));
     final sizeKb = (await storedFile.length() / 1024).round();
 
-    onStatus?.call('Extrayendo texto del documento…');
+    onStatus?.call(t.impExtrayendo);
     final processing = await PDFProcessor.processBytes(
         await storedFile.readAsBytes(), fileName,
         onStatus: onStatus);
@@ -83,7 +84,7 @@ class IoDocumentImporter implements DocumentImporter {
   }) async {
     final result = await FilePicker.pickFiles(allowMultiple: true);
     if (result == null || result.files.isEmpty) return null;
-    onStatus?.call('Leyendo ${result.files.length} ficheros…');
+    onStatus?.call(t.impLeyendoFicheros(result.files.length));
     final ficheros = <String, String>{};
     for (final f in result.files) {
       final ruta = f.path;
@@ -96,7 +97,7 @@ class IoDocumentImporter implements DocumentImporter {
     }
     final nombre = result.files.length == 1
         ? result.files.single.name
-        : 'Código (${ficheros.length} ficheros)';
+        : t.impCodigoNombre(ficheros.length);
     return codeDocumentFrom(nombre, ficheros, onStatus: onStatus);
   }
 
@@ -106,7 +107,7 @@ class IoDocumentImporter implements DocumentImporter {
   }) async {
     final carpeta = await FilePicker.getDirectoryPath();
     if (carpeta == null) return null;
-    onStatus?.call('Buscando código en la carpeta…');
+    onStatus?.call(t.impBuscandoCodigo);
     final ficheros = <String, String>{};
     await for (final e
         in Directory(carpeta).list(recursive: true, followLinks: false)) {
@@ -119,7 +120,7 @@ class IoDocumentImporter implements DocumentImporter {
         ficheros[rel] = await e.readAsString();
       } catch (_) {/* no es texto UTF-8 */}
       if (ficheros.length % 50 == 0) {
-        onStatus?.call('Leyendo código… ${ficheros.length} ficheros');
+        onStatus?.call(t.impLeyendoCodigo(ficheros.length));
       }
       if (ficheros.length >= 3000) break; // tope de seguridad
     }

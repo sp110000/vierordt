@@ -19,6 +19,7 @@ import 'package:file_picker/file_picker.dart';
 import '../pdf_processor.dart';
 import '../code/code_chunker.dart';
 import 'document_importer.dart';
+import '../idioma/idioma.dart';
 
 DocumentImporter createDocumentImporter() => WebDocumentImporter();
 
@@ -41,7 +42,7 @@ class WebDocumentImporter implements DocumentImporter {
 
     final file = result.files.single;
     final Uint8List bytes = file.bytes!;
-    onStatus?.call('Extrayendo texto del documento…');
+    onStatus?.call(t.impExtrayendo);
     final processing =
         await PDFProcessor.processBytes(bytes, file.name, onStatus: onStatus);
 
@@ -81,7 +82,7 @@ class WebDocumentImporter implements DocumentImporter {
     }
     final nombre = result.files.length == 1
         ? result.files.single.name
-        : 'Código (${ficheros.length} ficheros)';
+        : t.impCodigoNombre(ficheros.length);
     return codeDocumentFrom(nombre, ficheros, onStatus: onStatus);
   }
 
@@ -89,5 +90,5 @@ class WebDocumentImporter implements DocumentImporter {
   Future<ImportedDocument?> pickCodeFolder({
     void Function(String status)? onStatus,
   }) =>
-      throw UnsupportedError('En el navegador, elige varios ficheros.');
+      throw UnsupportedError(t.impVariosWeb);
 }

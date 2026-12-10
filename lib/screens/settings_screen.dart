@@ -28,8 +28,8 @@ class SettingsScreen extends StatelessWidget {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: Text(t.ajustes,
-            style:
-                const TextStyle(color: AppColors.text, fontWeight: FontWeight.w700)),
+            style: const TextStyle(
+                color: AppColors.text, fontWeight: FontWeight.w700)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -379,8 +379,8 @@ class _GpuSection extends StatelessWidget {
             children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title:
-                    Text(t.ajGpuUsar, style: const TextStyle(color: AppColors.text)),
+                title: Text(t.ajGpuUsar,
+                    style: const TextStyle(color: AppColors.text)),
                 subtitle: Text(estado,
                     style: TextStyle(
                         color: gpu.crashedLastTime

@@ -14,6 +14,7 @@ import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 import '../models/conversation.dart';
 import '../models/message.dart';
+import 'idioma/idioma.dart';
 
 /// Nombre de fichero seguro a partir del título + marca temporal.
 String exportFileStem(Conversation conv) {
@@ -26,23 +27,22 @@ String exportFileStem(Conversation conv) {
 /// Texto plano legible de la conversación (fuente del .txt y del PDF).
 String buildConversationText(Conversation conv, List<ChatMessage> messages) {
   final b = StringBuffer();
-  b.writeln('Vierordt — Conversación');
+  b.writeln(t.expTitulo);
   b.writeln(conv.title);
-  b.writeln('Fecha de exportación: ${DateTime.now()}');
+  b.writeln(t.expFecha(DateTime.now()));
   b.writeln('=' * 44);
   b.writeln();
   for (final m in messages.where((m) => m.role != MessageRole.system)) {
-    final who = m.role == MessageRole.user ? 'Usuario' : 'Asistente';
+    final who = m.role == MessageRole.user ? t.expUsuario : t.expAsistente;
     b.writeln('$who:');
     b.writeln(m.content.trim());
     if (m.sources != null && m.sources!.isNotEmpty) {
-      b.writeln('Fuentes: ${m.sources!.join(', ')}');
+      b.writeln(t.citaFuentes(m.sources!.join(', ')));
     }
     b.writeln();
   }
   b.writeln('-' * 44);
-  b.writeln('Generado por Vierordt con un modelo local. Revisa el contenido: '
-      'un modelo de lenguaje puede equivocarse.');
+  b.writeln(t.expPie);
   return b.toString();
 }
 
