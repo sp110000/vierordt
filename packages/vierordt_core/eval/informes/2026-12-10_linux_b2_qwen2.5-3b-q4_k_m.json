@@ -1,0 +1,834 @@
+{
+  "banco": "banco_v1",
+  "fecha": "2026-12-10T00:24:11.911622",
+  "entorno": {
+    "plataforma": "linux",
+    "busqueda": "ConocimientoApp · BM25 (FTS5), sin embeddings",
+    "modelo": "q3b.gguf (2104932768 bytes)",
+    "plantilla": "chatml",
+    "motor": "vierordt_llm (llama.cpp), CPU"
+  },
+  "k": 3,
+  "resumen": {
+    "busqueda": {
+      "total": {
+        "n": 33,
+        "recall": 0.8181818181818182,
+        "mrr": 0.803030303030303
+      },
+      "porIdioma": {
+        "es": {
+          "n": 9,
+          "recall": 0.8888888888888888,
+          "mrr": 0.8333333333333334
+        },
+        "pt": {
+          "n": 8,
+          "recall": 0.75,
+          "mrr": 0.75
+        },
+        "en": {
+          "n": 8,
+          "recall": 0.875,
+          "mrr": 0.875
+        },
+        "fr": {
+          "n": 8,
+          "recall": 0.75,
+          "mrr": 0.75
+        }
+      },
+      "porTipo": {
+        "literal": {
+          "n": 11,
+          "recall": 1.0,
+          "mrr": 1.0
+        },
+        "morfologia": {
+          "n": 11,
+          "recall": 1.0,
+          "mrr": 1.0
+        },
+        "parafrasis": {
+          "n": 11,
+          "recall": 0.45454545454545453,
+          "mrr": 0.4090909090909091
+        }
+      }
+    },
+    "respuestas": {
+      "total": {
+        "n": 16,
+        "correctas": 1.0,
+        "repiteInstrucciones": 0.0,
+        "fuenteRecuperada": 1.0,
+        "mencionaFuente": 0.0,
+        "primerTokenMsMediana": 1743.0,
+        "eventosPorSegundoMediana": 5.866666666666666
+      },
+      "porIdioma": {
+        "es": {
+          "n": 4,
+          "correctas": 1.0,
+          "repiteInstrucciones": 0.0,
+          "fuenteRecuperada": 1.0,
+          "mencionaFuente": 0.0,
+          "primerTokenMsMediana": 2111.5,
+          "eventosPorSegundoMediana": 5.604656175899978
+        },
+        "pt": {
+          "n": 4,
+          "correctas": 1.0,
+          "repiteInstrucciones": 0.0,
+          "fuenteRecuperada": 1.0,
+          "mencionaFuente": 0.0,
+          "primerTokenMsMediana": 1743.0,
+          "eventosPorSegundoMediana": 6.357990867579908
+        },
+        "en": {
+          "n": 4,
+          "correctas": 1.0,
+          "repiteInstrucciones": 0.0,
+          "fuenteRecuperada": 1.0,
+          "mencionaFuente": 0.0,
+          "primerTokenMsMediana": 1530.0,
+          "eventosPorSegundoMediana": 5.967662160252485
+        },
+        "fr": {
+          "n": 4,
+          "correctas": 1.0,
+          "repiteInstrucciones": 0.0,
+          "fuenteRecuperada": 1.0,
+          "mencionaFuente": 0.0,
+          "primerTokenMsMediana": 1584.5,
+          "eventosPorSegundoMediana": 5.880977791329979
+        }
+      }
+    },
+    "herramientas": {
+      "total": {
+        "n": 20,
+        "aciertos": 1.0
+      },
+      "porIdioma": {
+        "es": {
+          "n": 5,
+          "aciertos": 1.0
+        },
+        "pt": {
+          "n": 5,
+          "aciertos": 1.0
+        },
+        "en": {
+          "n": 5,
+          "aciertos": 1.0
+        },
+        "fr": {
+          "n": 5,
+          "aciertos": 1.0
+        }
+      }
+    }
+  },
+  "busqueda": [
+    {
+      "id": "b-es-01",
+      "idioma": "es",
+      "tipo": "literal",
+      "devueltos": [
+        "es-d1-f1",
+        "es-d1-f3",
+        "es-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-02",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-03",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "pt-d1-f4",
+        "es-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 0.5
+    },
+    {
+      "id": "b-es-04",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d2-f2",
+        "es-d2-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-05",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d2-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-06",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-es-07",
+      "idioma": "es",
+      "tipo": "literal",
+      "devueltos": [
+        "es-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-08",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "devueltos": [
+        "es-d3-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-es-09",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "es-d3-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-10",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d1-f1",
+        "pt-d1-f2",
+        "es-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-11",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "devueltos": [
+        "pt-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-12",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-pt-13",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "devueltos": [
+        "pt-d2-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-14",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "pt-d2-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-15",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d2-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-16",
+      "idioma": "pt",
+      "tipo": "literal",
+      "devueltos": [
+        "pt-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-pt-17",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-en-18",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d1-f1",
+        "en-d1-f2",
+        "en-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-19",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "devueltos": [
+        "en-d1-f2",
+        "en-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-20",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "en-d1-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-21",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "devueltos": [
+        "en-d2-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-22",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d2-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-23",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-en-24",
+      "idioma": "en",
+      "tipo": "literal",
+      "devueltos": [
+        "en-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-en-25",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "devueltos": [
+        "en-d3-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-26",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d1-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-27",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d1-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-28",
+      "idioma": "fr",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-fr-29",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d1-f4"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-30",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d2-f2"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-31",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "devueltos": [
+        "fr-d2-f3"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    },
+    {
+      "id": "b-fr-32",
+      "idioma": "fr",
+      "tipo": "parafrasis",
+      "devueltos": [],
+      "recall": 0.0,
+      "rr": 0.0
+    },
+    {
+      "id": "b-fr-33",
+      "idioma": "fr",
+      "tipo": "literal",
+      "devueltos": [
+        "fr-d3-f1"
+      ],
+      "recall": 1.0,
+      "rr": 1.0
+    }
+  ],
+  "respuestas": [
+    {
+      "id": "r-es-01",
+      "idioma": "es",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 6875,
+      "eventos": 16,
+      "eventosPorSegundo": 5.973715651135006,
+      "error": null,
+      "texto": "Veintidós días hábiles de vacaciones pagadas al año."
+    },
+    {
+      "id": "r-es-02",
+      "idioma": "es",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 2373,
+      "eventos": 5,
+      "eventosPorSegundo": 5.369127516778524,
+      "error": null,
+      "texto": "Cada tres meses."
+    },
+    {
+      "id": "r-es-03",
+      "idioma": "es",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1850,
+      "eventos": 27,
+      "eventosPorSegundo": 5.604656175899978,
+      "error": null,
+      "texto": "El faro de Valdemar, mencionado en el contexto proporcionado, tiene treinta y ocho metros de altura."
+    },
+    {
+      "id": "r-es-04",
+      "idioma": "es",
+      "correcta": true,
+      "fuenteRecuperada": null,
+      "mencionaFuente": null,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 430,
+      "eventos": 1,
+      "eventosPorSegundo": null,
+      "error": null,
+      "texto": "Paris"
+    },
+    {
+      "id": "r-pt-05",
+      "idioma": "pt",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 3484,
+      "eventos": 23,
+      "eventosPorSegundo": 5.866666666666666,
+      "error": null,
+      "texto": "Cada colaborador tem direito a trinta dias corridos de férias remuneradas por ano."
+    },
+    {
+      "id": "r-pt-06",
+      "idioma": "pt",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1730,
+      "eventos": 3,
+      "eventosPorSegundo": 5.333333333333333,
+      "error": null,
+      "texto": "Quatro horas"
+    },
+    {
+      "id": "r-pt-07",
+      "idioma": "pt",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1756,
+      "eventos": 4,
+      "eventosPorSegundo": 6.8493150684931505,
+      "error": null,
+      "texto": "1958"
+    },
+    {
+      "id": "r-pt-08",
+      "idioma": "pt",
+      "correcta": true,
+      "fuenteRecuperada": null,
+      "mencionaFuente": null,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 411,
+      "eventos": 3,
+      "eventosPorSegundo": 6.944444444444445,
+      "error": null,
+      "texto": "Brasília"
+    },
+    {
+      "id": "r-en-09",
+      "idioma": "en",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1687,
+      "eventos": 23,
+      "eventosPorSegundo": 6.990784874483635,
+      "error": null,
+      "texto": "The company reimburses up to 40 dollars per month for home internet costs, upon presentation of a receipt."
+    },
+    {
+      "id": "r-en-10",
+      "idioma": "en",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1373,
+      "eventos": 13,
+      "eventosPorSegundo": 6.500541711809317,
+      "error": null,
+      "texto": "Tomatoes need at least six hours of direct sunlight a day."
+    },
+    {
+      "id": "r-en-11",
+      "idioma": "en",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1833,
+      "eventos": 4,
+      "eventosPorSegundo": 5.253940455341506,
+      "error": null,
+      "texto": "1974"
+    },
+    {
+      "id": "r-en-12",
+      "idioma": "en",
+      "correcta": true,
+      "fuenteRecuperada": null,
+      "mencionaFuente": null,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 441,
+      "eventos": 2,
+      "eventosPorSegundo": 5.434782608695652,
+      "error": null,
+      "texto": "Tokyo"
+    },
+    {
+      "id": "r-fr-13",
+      "idioma": "fr",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1890,
+      "eventos": 18,
+      "eventosPorSegundo": 6.0476698683742445,
+      "error": null,
+      "texto": "Pour un livre, vous pouvez le emprunter pour une durée de trois semaines."
+    },
+    {
+      "id": "r-fr-14",
+      "idioma": "fr",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1406,
+      "eventos": 17,
+      "eventosPorSegundo": 6.823027718550106,
+      "error": null,
+      "texto": "Le four doit être préchauffé à deux cent trente degrés."
+    },
+    {
+      "id": "r-fr-15",
+      "idioma": "fr",
+      "correcta": true,
+      "fuenteRecuperada": true,
+      "mencionaFuente": false,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 1763,
+      "eventos": 18,
+      "eventosPorSegundo": 5.4945054945054945,
+      "error": null,
+      "texto": "Le marché de Saint-Aubin a été construit en 1896."
+    },
+    {
+      "id": "r-fr-16",
+      "idioma": "fr",
+      "correcta": true,
+      "fuenteRecuperada": null,
+      "mencionaFuente": null,
+      "repiteInstrucciones": false,
+      "primerTokenMs": 487,
+      "eventos": 2,
+      "eventosPorSegundo": 5.714285714285714,
+      "error": null,
+      "texto": "Rome"
+    }
+  ],
+  "herramientas": [
+    {
+      "id": "h-es-01",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 12*7 + 3 = 87"
+      ]
+    },
+    {
+      "id": "h-es-02",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 15% de 80 = 12"
+      ]
+    },
+    {
+      "id": "h-es-03",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: raíz cuadrada de 144 = 12"
+      ]
+    },
+    {
+      "id": "h-es-04",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "conversión: 70 kg a libras = 154.3236"
+      ]
+    },
+    {
+      "id": "h-es-05",
+      "idioma": "es",
+      "acierto": true,
+      "obtenido": [
+        "reloj del dispositivo: fecha y hora actuales = miércoles 9 de diciembre de 2026, 10:30"
+      ]
+    },
+    {
+      "id": "h-pt-06",
+      "idioma": "pt",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 12*7 + 3 = 87"
+      ]
+    },
+    {
+      "id": "h-pt-07",
+      "idioma": "pt",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 15% de 80 = 12"
+      ]
+    },
+    {
+      "id": "h-pt-08",
+      "idioma": "pt",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: raíz cuadrada de 144 = 12"
+      ]
+    },
+    {
+      "id": "h-pt-09",
+      "idioma": "pt",
+      "acierto": true,
+      "obtenido": [
+        "conversión: 10 milhas a km = 16.0934"
+      ]
+    },
+    {
+      "id": "h-pt-10",
+      "idioma": "pt",
+      "acierto": true,
+      "obtenido": [
+        "reloj del dispositivo: fecha y hora actuales = quarta-feira, 9 de dezembro de 2026, 10:30"
+      ]
+    },
+    {
+      "id": "h-en-11",
+      "idioma": "en",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 12*7 + 3 = 87"
+      ]
+    },
+    {
+      "id": "h-en-12",
+      "idioma": "en",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 15% de 80 = 12"
+      ]
+    },
+    {
+      "id": "h-en-13",
+      "idioma": "en",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: raíz cuadrada de 144 = 12"
+      ]
+    },
+    {
+      "id": "h-en-14",
+      "idioma": "en",
+      "acierto": true,
+      "obtenido": [
+        "conversión: 70 kg a lb = 154.3236"
+      ]
+    },
+    {
+      "id": "h-en-15",
+      "idioma": "en",
+      "acierto": true,
+      "obtenido": [
+        "reloj del dispositivo: fecha y hora actuales = Wednesday, December 9, 2026, 10:30"
+      ]
+    },
+    {
+      "id": "h-fr-16",
+      "idioma": "fr",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 12*7 + 3 = 87"
+      ]
+    },
+    {
+      "id": "h-fr-17",
+      "idioma": "fr",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: 15% de 80 = 12"
+      ]
+    },
+    {
+      "id": "h-fr-18",
+      "idioma": "fr",
+      "acierto": true,
+      "obtenido": [
+        "calculadora: raíz cuadrada de 144 = 12"
+      ]
+    },
+    {
+      "id": "h-fr-19",
+      "idioma": "fr",
+      "acierto": true,
+      "obtenido": [
+        "conversión: 70 kg a livres = 154.3236"
+      ]
+    },
+    {
+      "id": "h-fr-20",
+      "idioma": "fr",
+      "acierto": true,
+      "obtenido": [
+        "reloj del dispositivo: fecha y hora actuales = mercredi 9 décembre 2026, 10:30"
+      ]
+    }
+  ]
+}
