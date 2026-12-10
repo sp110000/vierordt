@@ -4,7 +4,7 @@ Plugin FFI de Flutter que expone **llama.cpp** (submódulo `src/llama.cpp`,
 fijado a una versión) a Dart.
 
 ```
-Dart (lib/vierordt_llm.dart)  ──FFI──▶  vierordt_llm.h  (interfaz C ESTABLE, 8 funciones)
+Dart (lib/vierordt_llm.dart)  ──FFI──▶  vierordt_llm.h  (interfaz C ESTABLE, ABI 4)
    isolate de trabajo                     vierordt_llm.cpp (ÚNICO fichero que toca llama.cpp)
                                                  │
                                                  ▼
@@ -20,6 +20,32 @@ pasó a `llama_process` y los lotes a `llama_batch_ext`). Dart solo conoce
 - Secuencias de parada resueltas en C, sin emitir fragmentos parciales de una
   parada ni UTF-8 cortado.
 - La plantilla de chat se lee del propio GGUF (`llama_model_chat_template`).
+
+## ABI 4 (B3)
+
+Ampliación **compatible hacia atrás en comportamiento**: con los valores por
+defecto de `LlamaLoadOptions` y `LlamaSampling` la carga y la generación son las
+de la ABI 3.
+
+| Qué | C (`vierordt_llm.h`) | Dart |
+|---|---|---|
+| Gramática GBNF (símbolo `root`) | `vllm_sampling.grammar`; `-5` si no se puede analizar | `LlamaSampling.grammar` → `LlamaException('gramática GBNF inválida')` |
+| Penalización de presencia/frecuencia | `vllm_sampling.presence_penalty`, `frequency_penalty` | `LlamaSampling.presencePenalty`, `frequencyPenalty` |
+| Caché KV f16/q8_0/q4_0 | `vllm_params.type_k`, `type_v` (`VLLM_KV_*`) | `LlamaLoadOptions.typeK`, `typeV` |
+| Flash attention | `vllm_params.flash_attn` (-1 auto) | `LlamaLoadOptions.flashAttn` (`null` = auto) |
+| Lotes del prefill | `n_batch`, `n_ubatch` | `nBatch`, `nUbatch` |
+| Mantener en RAM | `use_mlock` | `useMlock` |
+| Un solo dispositivo | `gpu_device` (índice de `vllm_devices`) | `gpuDevice` |
+| Hilos del prefill | `n_threads_batch` | `nThreadsBatch` |
+| Dispositivos y su memoria | `vllm_devices()` (JSON) | `llamaDevices()` → `List<LlamaDevice>` |
+| Datos del modelo y de la carga | `vllm_model_info()` (JSON) | `LlamaModel.info` (`LlamaModelInfo`) |
+
+- **KV cuantizada necesita flash attention.** Si no se puede crear el contexto
+  con ella, `vllm_load` reintenta en f16 y lo marca (`kv_respaldo: true`): la
+  carga no falla por pedir menos memoria.
+- La gramática se aplica **la primera** en la cadena de muestreo. Garantiza la
+  forma de la salida, no que el contenido sea correcto.
+- Pruebas: `test/abi4_e2e_test.dart` (mismas variables que `llama_e2e_test`).
 
 ## Estado
 
@@ -40,7 +66,8 @@ cd -
 flutter build linux --release        # si falla, adapta SOLO src/vierordt_llm.cpp
 VIERORDT_LLM_LIB=$PWD/build/linux/x64/release/bundle/lib/libvierordt_llm.so \
 VIERORDT_TEST_MODEL=/ruta/qwen2.5-0.5b-instruct-q4_k_m.gguf \
-  flutter test packages/vierordt_llm/test/llama_e2e_test.dart test/llama_cpp_engine_test.dart
+  flutter test packages/vierordt_llm/test/llama_e2e_test.dart \
+    packages/vierordt_llm/test/abi4_e2e_test.dart test/llama_cpp_engine_test.dart
 git add packages/vierordt_llm/src/llama.cpp && git commit -m "build: llama.cpp bNNNNN"
 ```
 

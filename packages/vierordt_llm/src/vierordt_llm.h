@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 3
+#define VLLM_ABI_VERSION 4
 
 typedef struct vllm_model vllm_model;
 
@@ -32,11 +32,28 @@ typedef struct vllm_model vllm_model;
 // Devolver != 0 pide detener la generación.
 typedef int32_t (*vllm_token_cb)(const char *piece, void *user);
 
+// Tipos de la caché KV (ABI 4). Con K o V cuantizados hace falta flash
+// attention: si el dispositivo no la admite, vllm_load reintenta en F16 y lo
+// refleja en vllm_model_info ("kv_respaldo": true).
+#define VLLM_KV_F16 0
+#define VLLM_KV_Q8_0 1
+#define VLLM_KV_Q4_0 2
+
 typedef struct vllm_params {
-  int32_t n_ctx;          // tokens de contexto (0 = el del modelo, acotado)
+  int32_t n_ctx;          // tokens de contexto (0 = 4096, acotado al del modelo)
   int32_t n_threads;      // 0 = automático
-  int32_t n_gpu_layers;   // capas a GPU (-1 = todas las posibles)
+  int32_t n_gpu_layers;   // capas a GPU (-1 = todas las posibles, 0 = solo CPU)
   int32_t use_mmap;       // 1 recomendado
+  // ── ABI 4 ──
+  int32_t use_mlock;      // 1 = mantener el modelo en RAM (sin swap)
+  int32_t n_batch;        // tokens por lote lógico (0 = 512)
+  int32_t n_ubatch;       // lote físico (0 = 512, acotado a n_batch)
+  int32_t type_k;         // VLLM_KV_*
+  int32_t type_v;         // VLLM_KV_*
+  int32_t flash_attn;     // -1 automático · 0 no · 1 sí
+  int32_t gpu_device;     // -1 = todas las GPU (reparto por capas); >= 0 =
+                          // SOLO ese dispositivo (índice de vllm_devices)
+  int32_t n_threads_batch;// hilos del prefill (0 = como n_threads)
 } vllm_params;
 
 typedef struct vllm_sampling {
@@ -48,6 +65,10 @@ typedef struct vllm_sampling {
   float repeat_penalty;   // 1.0 = desactivada
   int32_t repeat_last_n;
   uint32_t seed;
+  // ── ABI 4 ──
+  const char *grammar;    // GBNF (raíz «root») o NULL: la salida la cumple
+  float presence_penalty; // 0 = desactivada
+  float frequency_penalty;// 0 = desactivada
 } vllm_sampling;
 
 // Llamar ANTES que cualquier otra función. allow_gpu = 0 (por defecto): el
@@ -73,11 +94,28 @@ VLLM_API const char *vllm_chat_template(vllm_model *m);
 // Tamaño de contexto efectivo.
 VLLM_API int32_t vllm_n_ctx(vllm_model *m);
 
+// ── Información para elegir hardware y parámetros (ABI 4) ─────────────────
+// JSON con todos los dispositivos de ggml (CPU y GPU), en el orden de los
+// índices que acepta vllm_params.gpu_device:
+//   [{"indice":0,"nombre":"CPU","descripcion":"…","tipo":"cpu"|"gpu"|"igpu"|
+//     "accel","libre_mb":…,"total_mb":…}, …]
+// Inicializa los backends (respeta vllm_configure). Válida hasta la siguiente
+// llamada.
+VLLM_API const char *vllm_devices(void);
+
+// JSON con los datos del modelo y de cómo se cargó:
+//   {"descripcion","n_params","tamano_bytes","n_ctx_train","n_layer","n_head",
+//    "n_head_kv","n_embd","n_ctx","n_batch","n_ubatch","type_k","type_v",
+//    "flash_attn","kv_respaldo","n_gpu_layers","gpu_device","mlock"}
+// Válida hasta vllm_free.
+VLLM_API const char *vllm_model_info(vllm_model *m);
+
 // Genera a partir de `prompt` (ya formateado con su plantilla). Bloquea hasta
 // terminar. Devuelve el nº de tokens generados (>= 0) o un código < 0:
 //   -1 modelo nulo · -2 fallo al tokenizar · -3 el prompt no cabe en el
-//   contexto · -4 fallo de evaluación. Una parada pedida (vllm_stop o el
-//   callback) NO es un error: devuelve los tokens generados hasta entonces.
+//   contexto · -4 fallo de evaluación · -5 gramática inválida (ABI 4). Una
+//   parada pedida (vllm_stop o el callback) NO es un error: devuelve los
+//   tokens generados hasta entonces.
 VLLM_API int32_t vllm_generate(vllm_model *m, const char *prompt,
                                vllm_sampling s, const char *const *stops,
                                int32_t n_stops, vllm_token_cb cb, void *user);

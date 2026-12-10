@@ -43,6 +43,16 @@ struct vllm_model {
   // y los turnos previos no se vuelven a evaluar.
   std::vector<llama_token> kv_tokens;
   int32_t last_reused = 0;
+  // Cómo se cargó (vllm_model_info, ABI 4).
+  int32_t n_ubatch = 512;
+  int32_t type_k = VLLM_KV_F16;
+  int32_t type_v = VLLM_KV_F16;
+  int32_t flash_attn = -1;
+  bool kv_fallback = false;
+  int32_t n_gpu_layers = 0;
+  int32_t gpu_device = -1;
+  bool mlock = false;
+  std::string info;
 };
 
 static std::once_flag g_backend_once;
@@ -202,6 +212,41 @@ static void set_err(char *err, int32_t len, const char *msg) {
   if (err && len > 0) snprintf(err, (size_t)len, "%s", msg);
 }
 
+static ggml_type kv_type(int32_t t) {
+  switch (t) {
+    case VLLM_KV_Q8_0: return GGML_TYPE_Q8_0;
+    case VLLM_KV_Q4_0: return GGML_TYPE_Q4_0;
+    default: return GGML_TYPE_F16;
+  }
+}
+
+static const char *kv_name(int32_t t) {
+  switch (t) {
+    case VLLM_KV_Q8_0: return "q8_0";
+    case VLLM_KV_Q4_0: return "q4_0";
+    default: return "f16";
+  }
+}
+
+// Escapa una cadena para JSON (descripciones de dispositivos y modelos).
+static std::string json_str(const char *s) {
+  std::string out = "\"";
+  for (const char *c = s ? s : ""; *c; ++c) {
+    const unsigned char u = (unsigned char)*c;
+    if (*c == '"' || *c == '\\') {
+      out += '\\';
+      out += *c;
+    } else if (u < 0x20) {
+      char buf[8];
+      snprintf(buf, sizeof(buf), "\\u%04x", u);
+      out += buf;
+    } else {
+      out += *c;
+    }
+  }
+  return out + "\"";
+}
+
 static void init_backends() {
   std::call_once(g_backend_once, [] {
     llama_log_set(quiet_log, nullptr);
@@ -250,6 +295,33 @@ const char *vllm_gpu_info(void) {
   return info.c_str();
 }
 
+const char *vllm_devices(void) {
+  static std::string out;
+  init_backends();
+  out = "[";
+  for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+    ggml_backend_dev_t d = ggml_backend_dev_get(i);
+    const char *tipo = "cpu";
+    switch (ggml_backend_dev_type(d)) {
+      case GGML_BACKEND_DEVICE_TYPE_GPU: tipo = "gpu"; break;
+      case GGML_BACKEND_DEVICE_TYPE_IGPU: tipo = "igpu"; break;
+      case GGML_BACKEND_DEVICE_TYPE_ACCEL: tipo = "accel"; break;
+      default: break;
+    }
+    size_t libre = 0, total = 0;
+    ggml_backend_dev_memory(d, &libre, &total);
+    char buf[160];
+    snprintf(buf, sizeof(buf), ",\"tipo\":\"%s\",\"libre_mb\":%zu,\"total_mb\":%zu}",
+             tipo, libre / (1024 * 1024), total / (1024 * 1024));
+    if (i > 0) out += ",";
+    out += "{\"indice\":" + std::to_string(i) + ",\"nombre\":" +
+           json_str(ggml_backend_dev_name(d)) + ",\"descripcion\":" +
+           json_str(ggml_backend_dev_description(d)) + buf;
+  }
+  out += "]";
+  return out.c_str();
+}
+
 const char *vllm_llama_build(void) {
   if (!g_build_info.empty()) return g_build_info.c_str();
 #ifdef VLLM_LLAMA_TAG
@@ -271,8 +343,26 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
   // cerrar la app aunque el usuario no haya activado la GPU.
   static ggml_backend_dev_t no_devices[] = {nullptr};
   const bool cpu_only = p.n_gpu_layers == 0;
-  if (cpu_only) mp.devices = no_devices;
-  mp.load_mode = p.use_mmap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
+  // Un solo dispositivo elegido por el usuario: lista con ese y nada más, sin
+  // reparto entre GPUs. -1: los que elija llama.cpp, repartidos por capas.
+  ggml_backend_dev_t one_device[] = {nullptr, nullptr};
+  if (cpu_only) {
+    mp.devices = no_devices;
+  } else if (p.gpu_device >= 0) {
+    if ((size_t)p.gpu_device >= ggml_backend_dev_count()) {
+      set_err(err, err_len, "el dispositivo elegido no existe");
+      return nullptr;
+    }
+    one_device[0] = ggml_backend_dev_get((size_t)p.gpu_device);
+    mp.devices = one_device;
+    mp.split_mode = LLAMA_SPLIT_MODE_NONE;
+    mp.main_gpu = 0;
+  }
+  if (p.use_mlock) {
+    mp.load_mode = p.use_mmap ? LLAMA_LOAD_MODE_MMAP_MLOCK : LLAMA_LOAD_MODE_MLOCK;
+  } else {
+    mp.load_mode = p.use_mmap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
+  }
 
   llama_model *model = llama_model_load_from_file(path, mp);
   if (!model) {
@@ -283,6 +373,14 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
   auto *m = new vllm_model();
   m->model = model;
   m->vocab = llama_model_get_vocab(model);
+  if (p.n_batch > 0) m->n_batch = p.n_batch;
+  m->n_ubatch = p.n_ubatch > 0 ? std::min(p.n_ubatch, m->n_batch) : std::min(512, m->n_batch);
+  m->type_k = p.type_k;
+  m->type_v = p.type_v;
+  m->flash_attn = p.flash_attn;
+  m->n_gpu_layers = p.n_gpu_layers;
+  m->gpu_device = cpu_only ? -1 : p.gpu_device;
+  m->mlock = p.use_mlock != 0;
 
   auto cp = llama_context_default_params();
   const int32_t train = llama_model_n_ctx_train(model);
@@ -290,16 +388,34 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
   if (train > 0 && n_ctx > train) n_ctx = train;
   cp.n_ctx = (uint32_t)n_ctx;
   cp.n_batch = (uint32_t)m->n_batch;
+  cp.n_ubatch = (uint32_t)m->n_ubatch;
   int32_t threads = p.n_threads;
   if (threads <= 0) {
     const unsigned hw = std::thread::hardware_concurrency();
     threads = hw > 1 ? (int32_t)(hw / 2 > 0 ? hw / 2 : 1) : 1;
   }
   cp.n_threads = threads;
-  cp.n_threads_batch = threads;
+  cp.n_threads_batch = p.n_threads_batch > 0 ? p.n_threads_batch : threads;
+  cp.flash_attn_type = p.flash_attn < 0   ? LLAMA_FLASH_ATTN_TYPE_AUTO
+                       : p.flash_attn == 0 ? LLAMA_FLASH_ATTN_TYPE_DISABLED
+                                           : LLAMA_FLASH_ATTN_TYPE_ENABLED;
+  cp.type_k = kv_type(p.type_k);
+  cp.type_v = kv_type(p.type_v);
 
   if (cpu_only) cp.op_offload = false;
   m->ctx = llama_init_from_model(model, cp);
+  if (!m->ctx && (p.type_k != VLLM_KV_F16 || p.type_v != VLLM_KV_F16)) {
+    // KV cuantizada sin flash attention disponible (o desactivada): se
+    // reintenta en F16 en vez de fallar; vllm_model_info lo refleja.
+    cp.type_k = GGML_TYPE_F16;
+    cp.type_v = GGML_TYPE_F16;
+    m->ctx = llama_init_from_model(model, cp);
+    if (m->ctx) {
+      m->kv_fallback = true;
+      m->type_k = VLLM_KV_F16;
+      m->type_v = VLLM_KV_F16;
+    }
+  }
   if (!m->ctx) {
     set_err(err, err_len, "no se pudo crear el contexto (¿memoria insuficiente?)");
     llama_model_free(model);
@@ -322,6 +438,29 @@ const char *vllm_chat_template(vllm_model *m) {
 
 int32_t vllm_n_ctx(vllm_model *m) {
   return m ? (int32_t)llama_n_ctx(m->ctx) : 0;
+}
+
+const char *vllm_model_info(vllm_model *m) {
+  if (!m) return "{}";
+  char desc[256];
+  if (llama_model_desc(m->model, desc, sizeof(desc)) < 0) desc[0] = '\0';
+  char buf[768];
+  snprintf(buf, sizeof(buf),
+           ",\"n_params\":%llu,\"tamano_bytes\":%llu,\"n_ctx_train\":%d,"
+           "\"n_layer\":%d,\"n_head\":%d,\"n_head_kv\":%d,\"n_embd\":%d,"
+           "\"n_ctx\":%d,\"n_batch\":%d,\"n_ubatch\":%d,\"type_k\":\"%s\","
+           "\"type_v\":\"%s\",\"flash_attn\":%d,\"kv_respaldo\":%s,"
+           "\"n_gpu_layers\":%d,\"gpu_device\":%d,\"mlock\":%s}",
+           (unsigned long long)llama_model_n_params(m->model),
+           (unsigned long long)llama_model_size(m->model),
+           llama_model_n_ctx_train(m->model), llama_model_n_layer(m->model),
+           llama_model_n_head(m->model), llama_model_n_head_kv(m->model),
+           llama_model_n_embd(m->model), (int)llama_n_ctx(m->ctx), m->n_batch,
+           m->n_ubatch, kv_name(m->type_k), kv_name(m->type_v), m->flash_attn,
+           m->kv_fallback ? "true" : "false", m->n_gpu_layers, m->gpu_device,
+           m->mlock ? "true" : "false");
+  m->info = "{\"descripcion\":" + json_str(desc) + buf;
+  return m->info.c_str();
 }
 
 // Longitud del prefijo de `text` que se puede emitir sin riesgo: retiene el
@@ -397,6 +536,37 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
   int32_t n_predict = s.n_predict > 0 ? s.n_predict : 512;
   if (n_prompt + n_predict > n_ctx) n_predict = n_ctx - n_prompt;
 
+  auto sp = llama_sampler_chain_default_params();
+  llama_sampler *smpl = llama_sampler_chain_init(sp);
+  // Gramática PRIMERO: descarta los tokens que la incumplen antes de que el
+  // resto de la cadena elija. Se valida antes de tocar la caché KV.
+  if (s.grammar && *s.grammar) {
+    llama_sampler *g = llama_sampler_init_grammar(m->vocab, s.grammar, "root");
+    if (!g) {
+      llama_sampler_free(smpl);
+      return -5;
+    }
+    llama_sampler_chain_add(smpl, g);
+  }
+  const bool rep = s.repeat_penalty > 0.f && s.repeat_penalty != 1.f;
+  if (rep || s.presence_penalty != 0.f || s.frequency_penalty != 0.f) {
+    llama_sampler_chain_add(
+        smpl, llama_sampler_init_penalties(
+                  llama_vocab_n_tokens(m->vocab), s.repeat_last_n,
+                  rep ? s.repeat_penalty : 1.f, s.frequency_penalty,
+                  s.presence_penalty));
+  }
+  if (s.temperature <= 0.f) {
+    llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
+  } else {
+    if (s.top_k > 0) llama_sampler_chain_add(smpl, llama_sampler_init_top_k(s.top_k));
+    if (s.top_p > 0.f && s.top_p < 1.f)
+      llama_sampler_chain_add(smpl, llama_sampler_init_top_p(s.top_p, 1));
+    if (s.min_p > 0.f) llama_sampler_chain_add(smpl, llama_sampler_init_min_p(s.min_p, 1));
+    llama_sampler_chain_add(smpl, llama_sampler_init_temp(s.temperature));
+    llama_sampler_chain_add(smpl, llama_sampler_init_dist(s.seed));
+  }
+
   // Reutilización del prefijo: cada petición trae el historial completo, pero
   // casi todo ya está en la caché KV de la petición anterior. Solo se evalúa lo
   // nuevo. Se deja al menos 1 token por evaluar para obtener logits.
@@ -418,25 +588,6 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
   std::vector<std::string> stops;
   for (int32_t i = 0; i < n_stops; ++i) {
     if (stops_c[i] && *stops_c[i]) stops.emplace_back(stops_c[i]);
-  }
-
-  auto sp = llama_sampler_chain_default_params();
-  llama_sampler *smpl = llama_sampler_chain_init(sp);
-  if (s.repeat_penalty > 0.f && s.repeat_penalty != 1.f) {
-    llama_sampler_chain_add(
-        smpl, llama_sampler_init_penalties(llama_vocab_n_tokens(m->vocab),
-                                           s.repeat_last_n, s.repeat_penalty,
-                                           0.f, 0.f));
-  }
-  if (s.temperature <= 0.f) {
-    llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
-  } else {
-    if (s.top_k > 0) llama_sampler_chain_add(smpl, llama_sampler_init_top_k(s.top_k));
-    if (s.top_p > 0.f && s.top_p < 1.f)
-      llama_sampler_chain_add(smpl, llama_sampler_init_top_p(s.top_p, 1));
-    if (s.min_p > 0.f) llama_sampler_chain_add(smpl, llama_sampler_init_min_p(s.min_p, 1));
-    llama_sampler_chain_add(smpl, llama_sampler_init_temp(s.temperature));
-    llama_sampler_chain_add(smpl, llama_sampler_init_dist(s.seed));
   }
 
   llama_batch_ext *batch = llama_batch_ext_init(m->ctx);

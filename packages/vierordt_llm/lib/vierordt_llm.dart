@@ -11,6 +11,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:isolate';
 
@@ -29,6 +30,15 @@ class LlamaSampling {
   final int repeatLastN;
   final int seed;
 
+  /// Gramática GBNF (símbolo inicial `root`) que la salida debe cumplir, o
+  /// `null`. Una gramática inválida hace fallar la generación con
+  /// [LlamaException] antes de evaluar nada.
+  final String? grammar;
+
+  /// Penalizaciones de presencia y frecuencia (0 = desactivadas).
+  final double presencePenalty;
+  final double frequencyPenalty;
+
   const LlamaSampling({
     this.nPredict = 512,
     this.temperature = 0.3,
@@ -38,7 +48,126 @@ class LlamaSampling {
     this.repeatPenalty = 1.1,
     this.repeatLastN = 256,
     this.seed = 0xC0FFEE,
+    this.grammar,
+    this.presencePenalty = 0,
+    this.frequencyPenalty = 0,
   });
+}
+
+/// Tipo de la caché KV (memoria de la conversación en el modelo). Los
+/// cuantizados ocupan menos (q8_0 ≈ mitad, q4_0 ≈ cuarta parte que f16) y
+/// necesitan flash attention; si el dispositivo no la admite, el motor vuelve
+/// a f16 y lo indica en [LlamaModelInfo.kvRespaldo].
+enum KvCacheType { f16, q8_0, q4_0 }
+
+/// Opciones de carga de la ABI 4. Los valores por defecto reproducen la carga
+/// de la ABI 3.
+class LlamaLoadOptions {
+  final bool useMmap;
+
+  /// Mantener el modelo en RAM sin que el sistema lo pase a disco.
+  final bool useMlock;
+
+  /// Lote lógico y físico del prefill (0 = 512).
+  final int nBatch;
+  final int nUbatch;
+  final KvCacheType typeK;
+  final KvCacheType typeV;
+
+  /// `null` = automático; `true`/`false` = forzar.
+  final bool? flashAttn;
+
+  /// Índice de [llamaDevices] para usar SOLO ese dispositivo; -1 = todas las
+  /// GPU repartidas por capas. Solo cuenta con `nGpuLayers != 0`.
+  final int gpuDevice;
+
+  /// Hilos del prefill (0 = como `nThreads`).
+  final int nThreadsBatch;
+
+  const LlamaLoadOptions({
+    this.useMmap = true,
+    this.useMlock = false,
+    this.nBatch = 0,
+    this.nUbatch = 0,
+    this.typeK = KvCacheType.f16,
+    this.typeV = KvCacheType.f16,
+    this.flashAttn,
+    this.gpuDevice = -1,
+    this.nThreadsBatch = 0,
+  });
+}
+
+/// Un dispositivo de cálculo que ve ggml (CPU, GPU…).
+class LlamaDevice {
+  final int indice;
+  final String nombre;
+  final String descripcion;
+
+  /// `cpu`, `gpu`, `igpu` (integrada) o `accel`.
+  final String tipo;
+  final int libreMb;
+  final int totalMb;
+
+  const LlamaDevice({
+    required this.indice,
+    required this.nombre,
+    required this.descripcion,
+    required this.tipo,
+    required this.libreMb,
+    required this.totalMb,
+  });
+
+  bool get esGpu => tipo == 'gpu' || tipo == 'igpu';
+
+  factory LlamaDevice.fromJson(Map<String, dynamic> j) => LlamaDevice(
+        indice: j['indice'] as int,
+        nombre: j['nombre'] as String,
+        descripcion: j['descripcion'] as String,
+        tipo: j['tipo'] as String,
+        libreMb: j['libre_mb'] as int,
+        totalMb: j['total_mb'] as int,
+      );
+
+  @override
+  String toString() => '$nombre ($descripcion, $tipo, $libreMb/$totalMb MB)';
+}
+
+/// Datos del modelo cargado y de cómo se cargó (`vllm_model_info`).
+class LlamaModelInfo {
+  final Map<String, dynamic> raw;
+  LlamaModelInfo(this.raw);
+
+  String get descripcion => raw['descripcion'] as String? ?? '';
+  int get nParams => raw['n_params'] as int? ?? 0;
+  int get tamanoBytes => raw['tamano_bytes'] as int? ?? 0;
+  int get nCtxTrain => raw['n_ctx_train'] as int? ?? 0;
+  int get nLayer => raw['n_layer'] as int? ?? 0;
+  int get nHead => raw['n_head'] as int? ?? 0;
+  int get nHeadKv => raw['n_head_kv'] as int? ?? 0;
+  int get nEmbd => raw['n_embd'] as int? ?? 0;
+  int get nCtx => raw['n_ctx'] as int? ?? 0;
+  String get typeK => raw['type_k'] as String? ?? 'f16';
+  String get typeV => raw['type_v'] as String? ?? 'f16';
+
+  /// Se pidió KV cuantizada y el motor tuvo que volver a f16.
+  bool get kvRespaldo => raw['kv_respaldo'] as bool? ?? false;
+
+  @override
+  String toString() => jsonEncode(raw);
+}
+
+/// Dispositivos de cálculo (respeta [llamaConfigure]: sin GPU permitida solo
+/// aparece la CPU). Inicializa los backends. Lista vacía si la librería no
+/// está disponible.
+List<LlamaDevice> llamaDevices() {
+  try {
+    final json = VllmBindings.open().devices().toDartString();
+    return (jsonDecode(json) as List)
+        .map((e) => LlamaDevice.fromJson(e as Map<String, dynamic>))
+        .toList();
+  } catch (_) {
+    return const [];
+  }
 }
 
 class LlamaException implements Exception {
@@ -74,7 +203,7 @@ String llamaGpuInfo() {
 /// Un modelo GGUF cargado en un isolate de trabajo.
 class LlamaModel {
   LlamaModel._(this._isolate, this._commands, this._address, this.chatTemplate,
-      this.nCtx);
+      this.nCtx, this.info);
 
   final Isolate _isolate;
   final SendPort _commands;
@@ -85,6 +214,9 @@ class LlamaModel {
 
   /// Tamaño de contexto efectivo (tokens).
   final int nCtx;
+
+  /// Datos del modelo y de la carga (capas, KV, flash attention…).
+  final LlamaModelInfo info;
 
   bool _busy = false;
 
@@ -98,14 +230,32 @@ class LlamaModel {
   /// delega en GPU todo lo posible (Vulkan/Metal, si la librería trae ese
   /// backend y hay dispositivo).
   static Future<LlamaModel> load(String path,
-      {int nCtx = 4096, int nThreads = 0, int nGpuLayers = 0}) async {
+      {int nCtx = 4096,
+      int nThreads = 0,
+      int nGpuLayers = 0,
+      LlamaLoadOptions options = const LlamaLoadOptions()}) async {
     final ready = ReceivePort();
     final isolate =
         await Isolate.spawn(_worker, ready.sendPort, debugName: 'vierordt_llm');
     final events = StreamIterator(ready);
     await events.moveNext();
     final commands = events.current as SendPort;
-    commands.send(['load', path, nCtx, nThreads, nGpuLayers]);
+    commands.send([
+      'load',
+      path,
+      nCtx,
+      nThreads,
+      nGpuLayers,
+      options.useMmap ? 1 : 0,
+      options.useMlock ? 1 : 0,
+      options.nBatch,
+      options.nUbatch,
+      options.typeK.index,
+      options.typeV.index,
+      options.flashAttn == null ? -1 : (options.flashAttn! ? 1 : 0),
+      options.gpuDevice,
+      options.nThreadsBatch,
+    ]);
     await events.moveNext();
     final reply = events.current as List;
     await events.cancel();
@@ -113,8 +263,13 @@ class LlamaModel {
       isolate.kill(priority: Isolate.immediate);
       throw LlamaException(reply[1] as String);
     }
-    return LlamaModel._(isolate, commands, reply[1] as int, reply[2] as String?,
-        reply[3] as int);
+    return LlamaModel._(
+        isolate,
+        commands,
+        reply[1] as int,
+        reply[2] as String?,
+        reply[3] as int,
+        LlamaModelInfo(jsonDecode(reply[4] as String) as Map<String, dynamic>));
   }
 
   /// Genera desde [prompt] (ya formateado). Emite fragmentos de texto. Cancelar
@@ -159,6 +314,9 @@ class LlamaModel {
       sampling.repeatLastN,
       sampling.seed,
       stops,
+      sampling.grammar,
+      sampling.presencePenalty,
+      sampling.frequencyPenalty,
     ]);
     return out.stream;
   }
@@ -189,6 +347,7 @@ class LlamaModel {
         -2 => 'no se pudo tokenizar el prompt',
         -3 => 'el prompt no cabe en el contexto del modelo',
         -4 => 'fallo al evaluar el modelo',
+        -5 => 'gramática GBNF inválida',
         _ => 'error del motor ($code)',
       };
 }
@@ -225,7 +384,15 @@ void _worker(SendPort ready) {
           ..nCtx = m[2] as int
           ..nThreads = m[3] as int
           ..nGpuLayers = m[4] as int
-          ..useMmap = 1;
+          ..useMmap = m[5] as int
+          ..useMlock = m[6] as int
+          ..nBatch = m[7] as int
+          ..nUbatch = m[8] as int
+          ..typeK = m[9] as int
+          ..typeV = m[10] as int
+          ..flashAttn = m[11] as int
+          ..gpuDevice = m[12] as int
+          ..nThreadsBatch = m[13] as int;
         model = b.load(path, params.ref, err, 512);
         if (model == nullptr) {
           ready.send(['error', err.toDartString()]);
@@ -236,6 +403,7 @@ void _worker(SendPort ready) {
             model.address,
             t == nullptr ? null : t.toDartString(),
             b.nCtx(model),
+            b.modelInfo(model).toDartString(),
           ]);
         }
         calloc
@@ -255,7 +423,11 @@ void _worker(SendPort ready) {
           ..minP = m[7] as double
           ..repeatPenalty = m[8] as double
           ..repeatLastN = m[9] as int
-          ..seed = m[10] as int;
+          ..seed = m[10] as int
+          ..presencePenalty = m[13] as double
+          ..frequencyPenalty = m[14] as double;
+        final grammar = m[12] as String?;
+        s.ref.grammar = grammar == null ? nullptr : grammar.toNativeUtf8();
         final stops = (m[11] as List).cast<String>();
         final arr = calloc<Pointer<Utf8>>(stops.isEmpty ? 1 : stops.length);
         for (var i = 0; i < stops.length; i++) {
@@ -269,6 +441,7 @@ void _worker(SendPort ready) {
         for (var i = 0; i < stops.length; i++) {
           calloc.free(arr[i]);
         }
+        if (s.ref.grammar != nullptr) calloc.free(s.ref.grammar);
         calloc
           ..free(arr)
           ..free(s)
@@ -339,7 +512,8 @@ class LlamaEmbedder {
     await _queue;
     final done = ReceivePort();
     _commands.send(['free', done.sendPort]);
-    await done.first.timeout(const Duration(seconds: 30), onTimeout: () => null);
+    await done.first
+        .timeout(const Duration(seconds: 30), onTimeout: () => null);
     done.close();
     _isolate.kill(priority: Isolate.beforeNextEvent);
   }

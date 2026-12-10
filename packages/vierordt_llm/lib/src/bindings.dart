@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 3;
+const int expectedAbiVersion = 4;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -19,6 +19,23 @@ final class VllmParams extends Struct {
   external int nGpuLayers;
   @Int32()
   external int useMmap;
+  // ABI 4
+  @Int32()
+  external int useMlock;
+  @Int32()
+  external int nBatch;
+  @Int32()
+  external int nUbatch;
+  @Int32()
+  external int typeK;
+  @Int32()
+  external int typeV;
+  @Int32()
+  external int flashAttn;
+  @Int32()
+  external int gpuDevice;
+  @Int32()
+  external int nThreadsBatch;
 }
 
 final class VllmSampling extends Struct {
@@ -38,6 +55,12 @@ final class VllmSampling extends Struct {
   external int repeatLastN;
   @Uint32()
   external int seed;
+  // ABI 4
+  external Pointer<Utf8> grammar;
+  @Float()
+  external double presencePenalty;
+  @Float()
+  external double frequencyPenalty;
 }
 
 typedef TokenCbNative = Int32 Function(Pointer<Utf8> piece, Pointer<Void> user);
@@ -50,8 +73,9 @@ class VllmBindings {
             Pointer<Utf8> Function()>('vllm_llama_build'),
         gpuInfo = lib.lookupFunction<Pointer<Utf8> Function(),
             Pointer<Utf8> Function()>('vllm_gpu_info'),
-        configure = lib.lookupFunction<Void Function(Int32),
-            void Function(int)>('vllm_configure'),
+        configure =
+            lib.lookupFunction<Void Function(Int32), void Function(int)>(
+                'vllm_configure'),
         load = lib.lookupFunction<
             Pointer<Void> Function(
                 Pointer<Utf8>, VllmParams, Pointer<Utf8>, Int32),
@@ -61,6 +85,10 @@ class VllmBindings {
             Pointer<Utf8> Function(Pointer<Void>)>('vllm_chat_template'),
         nCtx = lib.lookupFunction<Int32 Function(Pointer<Void>),
             int Function(Pointer<Void>)>('vllm_n_ctx'),
+        devices = lib.lookupFunction<Pointer<Utf8> Function(),
+            Pointer<Utf8> Function()>('vllm_devices'),
+        modelInfo = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+            Pointer<Utf8> Function(Pointer<Void>)>('vllm_model_info'),
         generate = lib.lookupFunction<
             Int32 Function(
                 Pointer<Void>,
@@ -92,8 +120,8 @@ class VllmBindings {
             int Function(Pointer<Void>)>('vllm_embed_dim'),
         embed = lib.lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, Int32),
-            int Function(
-                Pointer<Void>, Pointer<Utf8>, Pointer<Float>, int)>('vllm_embed'),
+            int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>,
+                int)>('vllm_embed'),
         embedFree = lib.lookupFunction<Void Function(Pointer<Void>),
             void Function(Pointer<Void>)>('vllm_embed_free');
 
@@ -105,6 +133,8 @@ class VllmBindings {
       load;
   final Pointer<Utf8> Function(Pointer<Void>) chatTemplate;
   final int Function(Pointer<Void>) nCtx;
+  final Pointer<Utf8> Function() devices;
+  final Pointer<Utf8> Function(Pointer<Void>) modelInfo;
   final int Function(
       Pointer<Void>,
       Pointer<Utf8>,
