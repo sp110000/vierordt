@@ -2,6 +2,39 @@
 
 > Prioridades derivadas de `docs/09-known-issues.md`. Los identificadores `Fx` referencian ese documento.
 
+## Principio rector: «la vía panamericana de la IA» (dirección, 10/12/2026)
+
+> Vierordt (nombre en clave) debe ser la **infraestructura de IA de confianza de
+> Latinoamérica**: una carretera común sobre la que la región pueda construir,
+> no solo una app.
+
+**Criterios con los que se revisa cada bloque:**
+
+1. **Otros pueden construir encima.** Núcleo sin Flutter
+   (`packages/vierordt_core`), servidor local compatible con OpenAI, salidas
+   con formato garantizado (B3), herramientas y MCP (B5). Las interfaces
+   públicas se diseñan para terceros, no solo para la app.
+2. **La confianza se puede comprobar.** Funciona sin conexión y en el equipo del
+   usuario; huella de cada respuesta; banco de evaluación con cifras publicables;
+   instaladores firmados (A5) y datos cifrados (A4, F15).
+   **Recomendación pendiente de decisión:** adelantar la firma (A5) en cuanto
+   haya certificados.
+3. **No depende de infraestructura de fuera de la región.** Hoy los modelos se
+   descargan de GitHub (e5) y de Hugging Face (catálogo). Objetivo: un servidor
+   propio de modelos (historiasclinicas.net o espejos regionales) con la misma
+   verificación SHA-256. Implica costos de alojamiento: decisión de dirección.
+4. **Habla como la región y corre en sus equipos.** es/pt/fr/en hechos (B2),
+   pendientes de revisión nativa (docs/09 I1). Guaraní, quechua y aimara aún
+   **no** están soportados (caen al español): medirlos en el banco antes de
+   afirmar nada; es un posible diferencial de los modelos propios (Gideon). Falta
+   verificar en un teléfono de gama baja.
+
+**Licencia (decisión de dirección, 10/12/2026):** por ahora Vierordt es un
+**proyecto de investigación privado, de inversión propia**, y mantiene la
+licencia propietaria (`LICENSE`). Dirección la revisará más adelante; hasta
+entonces no se cambia la licencia ni se publica código bajo otra. El criterio 1
+se cumple a nivel técnico (interfaces listas para abrirse) sin abrir nada.
+
 ## Estado (tras Fase 1 de estabilización)
 
 **✅ Completado y verificado:**
@@ -110,8 +143,8 @@ LM Studio antes de cerrar B3):**
 | Perfiles | Ajustes guardados **por modelo** · valores recomendados automáticos según el equipo · restaurar valores por defecto |
 
 **Dónde entra en el plan por bloques:**
-- **B3 (motor, ABI 4)** se amplía: además de GBNF (10), cuantización KV (17) y
-  contexto (13), expone **todos** los parámetros de la tabla en la ABI,
+- **B3 (motor, ABI 4)** se amplía (aprobado el 10/12/2026; la **visión (14) pasa
+  a B6**): además de GBNF (10), cuantización KV (17) y contexto (13), expone **todos** los parámetros de la tabla en la ABI,
   enumeración de dispositivos con su memoria, elección de dispositivo y capas, y
   una pantalla «Hardware y parámetros» con perfiles por modelo. El muestreo del
   usuario llega al motor (P3) por `Muestreo`, que ya existe en el núcleo.
