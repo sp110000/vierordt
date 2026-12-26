@@ -76,7 +76,9 @@ class PanelCambios extends StatelessWidget {
             ? (Icons.error, AppColors.danger, 'Las pruebas fallan')
             : e.duda
                 ? (Icons.help_outline, AppColors.warning, 'Las pruebas pasan, pero falta comprobar el encargo')
-                : (Icons.help_outline, AppColors.warning, 'Sin verificar: ejecuta las pruebas');
+                : (Icons.help_outline, AppColors.warning, e.repo?.canTest ?? false
+                    ? 'Sin verificar: ejecuta las pruebas'
+                    : 'Sin verificar: este proyecto no tiene pruebas que se puedan ejecutar aquí');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

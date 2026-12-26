@@ -7,6 +7,28 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Anticristo Code
+- **Proyectos desde cero en cualquier lenguaje.** Reconoce el lenguaje del encargo, pone la
+  configuración, reparte el código en archivos y los escribe de uno en uno. Una carpeta vacía ya se
+  puede abrir; antes daba error. En el escritorio, «Proyecto nuevo» crea una carpeta en
+  Documentos/Anticristo, donde se compila y se prueba lo que haya instalado.
+- **El formato lo garantiza el motor.** llama.cpp y wllama reciben una gramática y el modelo no
+  puede contestar otra cosa que acciones o código. En iOS (fllama) se sigue leyendo lo que escriba.
+- **Compilador en el bucle.** Cada archivo nuevo se compila antes de escribir el siguiente. Se suman
+  `cargo check`, `go build` y la comprobación de TypeScript sin `tsconfig.json`.
+- **Arreglos sin modelo.** Los imports y cabeceras que pide el compilador de Rust, Go, C y C++ los
+  pone el código.
+- **Dos versiones deciden.** Si falla una prueba escrita por el modelo, se escribe otra versión
+  independiente: si las dos la fallan, la prueba está mal y se descarta.
+- «Crea una app de Flutter…» o «una página web…» en un proyecto nuevo parte de una plantilla que
+  ya funciona y el modelo adapta un solo archivo. Antes copiaba el ejemplo de JavaScript.
+- Si el proyecto abierto no es de Flutter, lo dice y no lo toca.
+- El ejemplo inicial ya no cuenta como trabajo del agente, y las pruebas que ya había se
+  distinguen de las del encargo.
+- Las respuestas sin formato válido cuentan como atasco: se pide solo el código y, si tampoco,
+  se para. Antes insistía hasta siete veces.
+- En la web, un modelo pequeño usa 4096 tokens aunque el navegador no diga la memoria (Firefox).
+
 ## [1.13.0] · 2026-12-26
 
 ### Añadido

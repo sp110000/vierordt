@@ -10,13 +10,17 @@
 import 'dart:math' as math;
 
 import 'accion_modelo.dart';
+import 'arreglo_compilador.dart';
 import 'code_agent.dart';
 import 'contraste.dart';
 import 'context_policy.dart';
+import 'gramatica_code.dart';
 import 'injerto.dart';
-import 'memory_repo.dart' show Exportar;
+import 'obra.dart';
 import 'parche.dart';
 import 'mcp.dart';
+import 'memory_repo.dart';
+import 'plantillas.dart';
 import 'project_team.dart';
 import 'lenguajes.dart';
 import 'mutantes.dart';
@@ -78,6 +82,10 @@ class Referencia {
 typedef Generar = Future<String> Function(String system, String input,
     {int? maxTokens, double? temperatura});
 
+/// Igual, pero el motor obliga a cumplir una gramática GBNF.
+typedef GenerarGuiado = Future<String> Function(String system, String input, String gramatica,
+    {int? maxTokens, double? temperatura});
+
 class ResultadoTarea {
   /// Pasan todas las pruebas y cada cosa del encargo tiene una que la demuestra.
   final bool verificado;
@@ -123,6 +131,9 @@ class TareaCode {
   final LocalRepo repo;
   final ContextPolicy policy;
   final Generar generate;
+
+  /// `null`: este motor no admite gramáticas y se lee lo que escriba.
+  final GenerarGuiado? guiado;
   final void Function(String) log;
   final bool Function() stopped;
   final ProjectIndex indice;
@@ -139,7 +150,7 @@ class TareaCode {
 
   TareaCode(this.repo, this.policy, this.generate, this.log, this.stopped,
       {ProjectIndex? indice, this.encode, this.externas = const [], this.permiso,
-      this.documentos})
+      this.documentos, this.guiado})
       : indice = indice ?? ProjectIndex();
 
   List<Referencia> _refs = const [];
@@ -254,8 +265,15 @@ class TareaCode {
               caseSensitive: false)
           .hasMatch(_objetivo);
 
-  Iterable<String> get _pruebasNuevas =>
-      _files.modified.where(Proteccion.esPrueba);
+  /// Archivos creados antes de esta tarea (un proyecto nuevo entero lo es): sin
+  /// esto, el ejemplo inicial pasaba por trabajo del agente.
+  Map<String, String> _alEmpezar = const {};
+
+  /// Lo que ha cambiado en esta tarea.
+  Iterable<String> get _cambiados =>
+      _files.modified.where((n) => _alEmpezar[n] != _files.contents(n));
+
+  Iterable<String> get _pruebasNuevas => _cambiados.where(Proteccion.esPrueba);
 
   String _ejemploPrueba() {
     final previa = _files.names
@@ -324,7 +342,7 @@ class TareaCode {
 
   /// Condiciones que la tarea aún no cumple. Las decide el código.
   Future<String?> pendiente() async {
-    if (_files.modified.isEmpty) {
+    if (_cambiados.isEmpty) {
       return 'no has modificado ningún archivo. Aplica el cambio con replace o write.';
     }
     if (_soloDocs) return 'solo has cambiado documentación: falta el cambio en el código.';
@@ -343,7 +361,7 @@ class TareaCode {
   /// ¿Fallan las pruebas nuevas contra el código original? Si no, no prueban
   /// nada. Se ejecuta aparte: la copia de trabajo no se toca.
   Future<bool> _pruebasDetectan() async {
-    if (_files.modified.every(Proteccion.esPrueba)) return true;
+    if (_cambiados.every(Proteccion.esPrueba)) return true;
     final firma = [for (final n in _pruebasNuevas) '$n\n${_files.contents(n)}'].join('\n');
     if (firma == _pruebasComprobadas) return _detectan;
     // Las pruebas que ya existían no cuentan: si alguna fallaba de antes, haría
@@ -358,6 +376,8 @@ class TareaCode {
           n: _files.contents(n)
         else if (!_files.created.contains(n))
           n: repo.original(n)
+        else if (_alEmpezar[n] case final t?)
+          n: t
     };
     final r = await repo.probarCon(antes);
     _pruebasComprobadas = firma;
@@ -391,8 +411,8 @@ class TareaCode {
 
   /// Solo ha tocado documentación y la tarea no hablaba de ella.
   bool get _soloDocs =>
-      _files.modified.isNotEmpty &&
-      _files.modified.every(_doc.hasMatch) &&
+      _cambiados.isNotEmpty &&
+      _cambiados.every(_doc.hasMatch) &&
       !RegExp(r'readme|document|docs|changelog|licen|\.(md|txt|rst|adoc)\b',
               caseSensitive: false)
           .hasMatch(_objetivo) &&
@@ -497,12 +517,19 @@ Reglas:
       '${ProjectTeam.clip((_files.names.toList()..sort()).join(', '), 600)}\n\n'
       '$_instrucciones${contexto()}\n\n$_docs${_conversacion}Tarea: $_objetivo\n';
 
-  Future<String> _pedir(String paso, {int? maxTokens, double? temperatura}) async {
+  Future<String> _pedir(String paso,
+      {int? maxTokens, double? temperatura, String? gramatica}) async {
     final cabeza = _cabecera;
     final libre = math.max(400, policy.remaining(_sistema, cabeza));
-    return generate(_sistema, '$cabeza\n${ProjectTeam.clip(paso, libre)}',
+    return _generar(_sistema, '$cabeza\n${ProjectTeam.clip(paso, libre)}', gramatica,
         maxTokens: maxTokens, temperatura: temperatura);
   }
+
+  Future<String> _generar(String sistema, String entrada, String? gramatica,
+          {int? maxTokens, double? temperatura}) =>
+      gramatica == null || guiado == null
+          ? generate(sistema, entrada, maxTokens: maxTokens, temperatura: temperatura)
+          : guiado!(sistema, entrada, gramatica, maxTokens: maxTokens, temperatura: temperatura);
 
   String _anterior = '';
   int _repetidas = 0;
@@ -514,10 +541,13 @@ Reglas:
   /// Una ronda de acciones. [destino]: si el modelo devuelve solo un bloque de
   /// código, sin JSON, se toma como contenido de ese archivo.
   Future<({int cambios, String notas, String? fin})> _ronda(String paso,
-      {String? destino, double? temperatura, int? maxTokens}) async {
+      {String? destino, bool solo = false, double? temperatura, int? maxTokens}) async {
     // Si repite la misma respuesta, el siguiente intento explora un poco más.
     final salida = await _pedir(paso,
         maxTokens: maxTokens,
+        // Una herramienta externa admite cualquier argumento: ahí va libre.
+        gramatica: solo ? GramaticaCode.codigo : _herramientasMcp.isNotEmpty ? null : GramaticaCode.acciones(
+            _files.names.where(_puede), _files.names, bloque: destino != null),
         temperatura: math.max(_repetidas, _estancado) == 0
             ? temperatura
             : math.min(0.8, 0.2 + math.max(_repetidas, _estancado) * .2));
@@ -532,6 +562,7 @@ Reglas:
       ];
     }
     if (acciones.isEmpty) {
+      _estancado++;
       log('Respuesta sin acciones válidas.');
       return (
         cambios: 0,
@@ -710,7 +741,8 @@ Reglas:
   Future<TestResult> _probar() async {
     if (_files.modified.isNotEmpty) log('Ejecutando las pruebas…');
     final r = await repo.test();
-    log('${r.passed ? 'PRUEBAS OK' : 'PRUEBAS FALLIDAS'}\n${r.output}');
+    log('${r.passed ? 'PRUEBAS OK' : 'PRUEBAS FALLIDAS'}'
+        '${_cambiados.isEmpty ? ' · antes de cambiar nada' : ''}\n${r.output}');
     if (!r.passed || stopped()) return r;
     // Las pruebas pasan: falta saber si lo cambiado que ellas no tocan compila.
     final c = await _comprobar();
@@ -734,7 +766,7 @@ Reglas:
     return (passed: false, output: 'El analizador da errores que antes no estaban:\n${c.output}');
   }
 
-  String rutaPrueba() => _ejemploPrueba();
+  String rutaPrueba() => _obra?.rutaPrueba ?? _ejemploPrueba();
 
   /// Lo que el modelo ha cambiado en archivos que ya existían.
   String _cambiosHechos() {
@@ -1509,8 +1541,20 @@ Reglas:
 
   /// [conversacion]: lo hablado antes, para entender «hazlo también en…».
   Future<ResultadoTarea> ejecutar(String objetivo, ModoCode modo,
-      {String memoria = '', String conversacion = ''}) async {
+      {String memoria = '', String conversacion = '', bool continua = false}) async {
     _objetivo = objetivo.trim();
+    _alEmpezar = continua
+        ? const {}
+        : {for (final n in _files.created) n: _files.contents(n)};
+    if (modo == ModoCode.programar) {
+      final p = Plantilla.para(_objetivo);
+      if (p != null && MemoryRepo.sinEmpezar(_files)) return _desdePlantilla(p);
+      if (MemoryRepo.sinEmpezar(_files) && p == null) _obra = Obra.para(_objetivo, porDefecto: 'js');
+      if (p != null && p.lenguaje == 'dart' && !_files.names.any((n) => n.endsWith('pubspec.yaml'))) {
+        return const ResultadoTarea(false, 'Este proyecto no es de Flutter y no lo he tocado. '
+            'Pulsa «Proyecto nuevo» y repite el encargo: ahí empiezo por una app que ya funciona.');
+      }
+    }
     _conversacion = conversacion.isEmpty
         ? ''
         : 'Conversación anterior, solo como contexto:\n'
@@ -1698,6 +1742,260 @@ Reglas:
     })).passed;
   }
 
+  /// Proyecto nuevo: el código pone uno que funciona y el modelo adapta un solo
+  /// archivo. Si no le sale, queda la plantilla, no un archivo roto.
+  Future<ResultadoTarea> _desdePlantilla(Plantilla p) async {
+    for (final n in _files.names.toList()) {
+      _files.discard(n);
+    }
+    p.archivos.forEach(_files.create);
+    log('Proyecto de ${p.nombre} · ${p.archivos.keys.join(', ')}');
+    var hecho = !Plantilla.conDetalle(_objetivo);
+    final pedido = !hecho;
+    for (var i = 0; i < 3 && !hecho; i++) {
+      final base = p.archivos[p.entrada]!;
+      final sale = await generate(
+          'Eres un programador. Respondes solo con un bloque ```${p.lenguaje} que contiene el '
+          'archivo completo, sin explicaciones y sin partes omitidas.',
+          'Este ${p.entrada} funciona:\n```${p.lenguaje}\n$base```\n\n'
+          'Reescríbelo entero para que sea esto: $_objetivo\n'
+          'Un solo archivo, corto, sin bibliotecas externas. Textos en español.',
+          maxTokens: math.min(2400, policy.tokens - (base.length + 700) ~/ 3),
+          temperatura: i == 0 ? null : .2 + i * .2);
+      if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+      final t = AccionModelo.bloque(sale);
+      if (t == null || !p.valido(t) || _omision.hasMatch(t) || t.trim() == base.trim()) {
+        log('El archivo salió incompleto. ${i < 2 ? 'Otro intento.' : 'Se deja la plantilla.'}');
+        continue;
+      }
+      _files.updateCopy(p.entrada, t, '');
+      log('Archivo · modificado ${p.entrada}');
+      hecho = true;
+    }
+    return ResultadoTarea(false,
+        !hecho
+            ? 'He creado un proyecto de ${p.nombre} que funciona, pero este modelo no consiguió '
+                'adaptarlo a lo que pides. Prueba con un modelo mayor o pide un cambio pequeño.'
+            : pedido
+                ? 'He creado un proyecto de ${p.nombre} y lo he adaptado a tu encargo.'
+                : 'He creado un proyecto de ${p.nombre} con una app de ejemplo. Dime qué quieres que haga.',
+        evidencia: [p.uso, if (hecho && pedido) 'Está sin comprobar: revisa que hace lo que pediste.']);
+  }
+
+  /// Proyecto nuevo que se está levantando; `null` al trabajar en uno que ya existe.
+  Obra? _obra;
+
+  /// Levanta el proyecto archivo a archivo. Cada uno se comprueba con el
+  /// compilador de su lenguaje antes de escribir el siguiente, que lo ve ya bueno.
+  Future<String> _construir(Obra o) async {
+    for (final n in _files.names.where(_files.created.contains).toList()) {
+      _files.discard(n);
+    }
+    o.configuracion.forEach((n, t) {
+      if (!_files.names.contains(n)) _files.create(n, t);
+    });
+    var piezas = [
+      for (final r in Obra.rutas(_objetivo))
+        if (!Proteccion.esPrueba(r)) (r, '')
+    ];
+    if (piezas.isEmpty && o.maximo > 1 && policy.tokens >= 4096) {
+      piezas = o.leer(await _generar(
+          'Eres un arquitecto de software. Respondes solo con la lista.',
+          'Encargo: $_objetivo\n\nReparte el código en ${o.nombre} en los menos archivos posibles, '
+          'de 1 a ${o.maximo}. Uno solo si es corto. Una línea por archivo, primero los que no '
+          'dependen de otros, con este formato:\nnombre.${o.extension}: qué funciones o clases tiene\n'
+          'Sin pruebas ni configuración.',
+          GramaticaCode.archivos(o.extension, max: o.maximo), maxTokens: 260));
+    }
+    if (piezas.isEmpty) piezas = [(o.principal, '')];
+    final plan = piezas.map((p) => p.$2.isEmpty ? p.$1 : '${p.$1}: ${p.$2}').join('\n');
+    log('Plan · Proyecto de ${o.nombre}\n$plan');
+    for (final (ruta, papel) in piezas) {
+      if (stopped()) break;
+      await _pieza(o, ruta, papel, plan);
+      // Sobre un archivo que no compila no se puede seguir construyendo.
+      if (_rotos.isNotEmpty) break;
+    }
+    return plan;
+  }
+
+  /// Comprueba y aplica los arreglos que da el propio compilador.
+  Future<TestResult?> _compilar(String ruta) async {
+    var c = await _comprobar();
+    for (var i = 0; i < 3 && c != null && !c.passed && !stopped(); i++) {
+      final r = ArregloCompilador.aplicar(ruta, _files.contents(ruta), c.output);
+      if (r == null) break;
+      _files.updateCopy(ruta, r, repo.original(ruta));
+      log('Arreglo del compilador, sin modelo · $ruta');
+      c = await _comprobar();
+    }
+    return c;
+  }
+
+  static final _sinNombre = RegExp(
+      r'ReferenceError|NameError|ImportError|ModuleNotFoundError|Cannot find module|No se encontró|Class "[^"]+" not found|No such file or directory|undefined:|LoadError|NoMethodError|Call to undefined');
+
+  Future<String?> _escribirPrueba(Obra o, String error, double? temperatura) async {
+    final ruta = o.rutaPrueba;
+    final codigo = [
+      for (final n in _files.created)
+        if (n != ruta && Obra.esCodigo(n) && !o.configuracion.containsKey(n)) '=== $n\n${ProjectTeam.clip(_files.contents(n), 3500)}'
+    ].join('\n');
+    var t = AccionModelo.bloque(await _generar(
+        'Eres un programador experto en ${o.nombre} que escribe pruebas. Respondes solo con un '
+        'bloque ``` que contiene el archivo completo, sin explicaciones.',
+        '$codigo\n\nEncargo: $_objetivo\n\n${error.isEmpty ? '' : 'Tu prueba anterior no servía:\n'
+            '${ProjectTeam.clip(error, 500)}\n\n'}'
+        'Escribe el archivo de pruebas $ruta. ${o.pista} ${_comoProbar(ruta)}'
+        'Entre 2 y 4 casos cortos, uno por cada cosa que pide el encargo. '
+        'Calcula a mano cada valor esperado a partir del encargo, no del código.',
+        GramaticaCode.codigo, maxTokens: 900, temperatura: temperatura));
+    if (t == null) return null;
+    if (o.extension == 'go') {
+      // «package x_test» no ve lo que el código no exporta ni lo importa solo.
+      final paquete = _files.created.where((n) => n.endsWith('.go') && n != ruta)
+          .map((n) => RegExp(r'^package \w+', multiLine: true).stringMatch(_files.contents(n))).firstOrNull;
+      if (paquete != null) t = t.replaceFirst(RegExp(r'^package \w+', multiLine: true), paquete);
+    }
+    if (o.extension == 'js') {
+      final usa = {
+        for (final m in RegExp(r'^\s*(describe|it|test)\(', multiLine: true).allMatches(t)) m[1]!
+      }.where((f) => !RegExp('(const|let|var|import)\\b[^;\\n]*\\b$f\\b').hasMatch(t!));
+      if (usa.isNotEmpty) t = "const { ${usa.join(', ')} } = require('node:test');\n$t";
+    }
+    return t;
+  }
+
+  /// Prueba el proyecto nuevo y decide quién tiene razón si algo falla. La
+  /// prueba también la escribe el modelo y se equivoca tanto como el código, así
+  /// que se compara con una segunda versión independiente: si las dos fallan la
+  /// misma prueba, la que está mal es la prueba.
+  Future<void> _piezaPrueba(Obra o) async {
+    final ruta = o.rutaPrueba;
+    final piezas = [
+      for (final n in _files.created) if (Obra.esCodigo(n) && !o.configuracion.containsKey(n)) n
+    ];
+    final primera = _copia();
+    Map<String, String>? segunda;
+    var error = '';
+    for (var i = 0; i < 4 && !stopped(); i++) {
+      final t = await _escribirPrueba(o, error, i == 0 ? null : .2 + i * .2);
+      if (t == null || stopped()) continue;
+      _files.create(ruta, t);
+      log('Archivo · creado $ruta');
+      var r = await _probar();
+      if (!r.passed) {
+        final arreglo = ArregloCompilador.aplicar(ruta, _files.contents(ruta), r.output);
+        if (arreglo != null) {
+          _files.updateCopy(ruta, arreglo, '');
+          r = await _probar();
+        }
+      }
+      if (r.passed || stopped()) return;
+      if (_noCarga.hasMatch(r.output) || _sinNombre.hasMatch(r.output)) {
+        error = r.output;
+        _tirarPruebas();
+        continue;
+      }
+      // Carga y falla: que opine otra versión del código.
+      final prueba = _files.contents(ruta);
+      if (piezas.length == 1) {
+        if (segunda == null) {
+          log('La prueba falla. Se escribe otra versión del código para saber cuál se equivoca.');
+          _files.discard(ruta);
+          _files.discard(piezas.single);
+          await _pieza(o, piezas.single, '', piezas.single, otra: true);
+          if (_rotos.isEmpty) segunda = _copia();
+          _rotos.clear();
+        }
+        if (stopped()) break;
+        if (segunda != null) {
+          _restaurar(segunda);
+          _files.create(ruta, prueba);
+          if ((await _probar()).passed) {
+            log('La segunda versión cumple la prueba: se queda.');
+            return;
+          }
+        }
+        _restaurar(primera);
+        log('Las dos versiones fallan la misma prueba: se descarta la prueba.');
+      } else {
+        _files.discard(ruta);
+      }
+      _pruebasDescartadas++;
+      error = 'Sus valores esperados no cuadran con el encargo:\n${r.output}';
+      if (_pruebasDescartadas >= 2) return;
+    }
+  }
+
+  int _pruebasDescartadas = 0;
+
+  /// Archivos del proyecto nuevo que no compilan, con su error.
+  final Map<String, String> _rotos = {};
+
+  /// Un archivo. El compilador elige: se corrige el error una vez y, si sigue, se
+  /// escribe otro desde cero. Un modelo pequeño repite su error si lo ve delante.
+  Future<void> _pieza(Obra o, String ruta, String papel, String plan, {bool otra = false}) async {
+    String? texto, error;
+    (String, String)? mejor;
+    final tope = math.min(2600, policy.tokens * 45 ~/ 100);
+    for (var i = 0; i < 5 && !stopped(); i++) {
+      final corrige = i.isOdd && texto != null && error != null;
+      final hechos = [
+        for (final n in _files.created)
+          if (n != ruta && Obra.esCodigo(n) && !o.configuracion.containsKey(n)) '=== $n\n${ProjectTeam.clip(_files.contents(n), 2500)}'
+      ].join('\n');
+      final salida = await _generar(
+          'Eres un programador experto en ${o.nombre}. Respondes solo con un bloque ``` que contiene '
+          'el archivo completo, sin explicaciones ni partes omitidas.',
+          '${hechos.isEmpty ? '' : 'Archivos ya escritos:\n$hechos\n\n'}Encargo: $_objetivo\n\n'
+          '${papel.isEmpty ? '' : 'Archivos del proyecto:\n$plan\n\n'}'
+          '${corrige ? 'Tu versión anterior de $ruta:\n```\n$texto```\nda este error:\n${ProjectTeam.clip(error, 900)}\n\n' : ''}'
+          'Escribe el archivo $ruta completo${papel.isEmpty ? '' : ' ($papel)'}'
+          '${corrige ? ', con el error corregido' : i > 0 || otra ? ', de la forma más sencilla que se te ocurra' : ''}. ${o.regla} '
+          'Los nombres que da el encargo se respetan tal cual. Sin pruebas.',
+          GramaticaCode.codigo, maxTokens: tope, temperatura: otra ? .6 + i * .1 : i < 2 ? null : .3 + i * .1);
+      var t = AccionModelo.bloque(salida);
+      // En un proyecto nuevo se exporta siempre por nombre: así lo importan los
+      // demás archivos y las pruebas.
+      if (o.extension == 'js') {
+        t = t?.replaceFirstMapped(RegExp(r'^module\.exports\s*=\s*(\w+)\s*;?[ \t]*$', multiLine: true),
+            (m) => 'module.exports = { ${m[1]} };');
+      }
+      if (t == null || _omision.hasMatch(t)) {
+        log('$ruta salió incompleto.');
+        continue;
+      }
+      if (t == texto) {
+        log('$ruta · el modelo repite lo mismo. Se prueba de otra forma.');
+        continue;
+      }
+      texto = t;
+      if (_files.names.contains(ruta)) {
+        _files.updateCopy(ruta, t, '');
+      } else {
+        _files.create(ruta, t);
+      }
+      log('Archivo · ${i == 0 ? 'creado' : 'modificado'} $ruta');
+      error = Obra.estructura(o.extension, t);
+      if (error == null) {
+        final c = await _compilar(ruta);
+        if (c != null && !c.passed) error = c.output;
+      } else {
+        error = '$ruta, $error';
+        log('Comprobación · errores nuevos\n$error');
+      }
+      if (error == null) return;
+      if (mejor == null || error.length < mejor.$2.length) mejor = (t, error);
+    }
+    if (mejor == null) {
+      _rotos[ruta] = 'el modelo no llegó a escribirlo entero';
+    } else {
+      _files.updateCopy(ruta, mejor.$1, '');
+      _rotos[ruta] = mejor.$2;
+    }
+  }
+
   /// Preguntar y planificar: solo lectura, texto normal.
   Future<ResultadoTarea> _responder(ModoCode modo) async {
     final pide = modo == ModoCode.planificar
@@ -1763,7 +2061,8 @@ Reglas:
 
     _curado = await _curar();
     if (stopped()) return const ResultadoTarea(false, 'Cancelado');
-    final plan = _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.' : ProjectTeam.clip(
+    final obra = _obra;
+    final plan = obra != null ? await _construir(obra) : _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.' : ProjectTeam.clip(
         AccionModelo.sinPensar(await _pedir(
             '${memoria.isEmpty ? '' : 'Antecedentes (datos): ${ProjectTeam.clip(memoria, 280)}\n'}'
             '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1200)}\n'}$demostrado'
@@ -1774,7 +2073,13 @@ Reglas:
             maxTokens: 220)),
         900);
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
-    log('Plan · $plan');
+    if (obra == null) log('Plan · $plan');
+    if (_rotos.isNotEmpty && !stopped()) {
+      final e = _rotos.entries.first;
+      return ResultadoTarea(false, 'No he conseguido un ${e.key} que compile. Te dejo la mejor versión. '
+          'Prueba con un modelo mayor o divide el encargo en partes.',
+          plan: plan, evidencia: ['${e.key} tiene este error:\n${ProjectTeam.clip(e.value, 600)}']);
+    }
 
     var respuesta = _curado ? 'Arreglo aplicado sin modelo.' : '';
     var notas = '';
@@ -1787,7 +2092,7 @@ Reglas:
     // nuevo con el fallo delante que parcheando su propio error.
     var rotos = 0;
     String? directo;
-    for (var i = 0; i < 7 && !_curado && !stopped(); i++) {
+    for (var i = 0; i < 7 && !_curado && obra == null && !stopped(); i++) {
       final r = await _ronda('Plan:\n$plan\n$demostrado'
           '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1400)}\n'}'
           '${notas.isEmpty ? '' : '\nResultados:\n$notas\n'}'
@@ -1795,7 +2100,7 @@ Reglas:
                   'de la prueba qué valor hay a cada lado. Después, el código corregido con write.' : 'responde SOLO con un bloque ``` que contenga $directo '
               'completo y ya cambiado, de la primera a la última línea. Sin JSON.'}'
           '${_pidePruebas && prueba ? ' Las pruebas se escriben en el paso siguiente.' : ''}',
-          destino: directo,
+          destino: directo, solo: directo != null,
           temperatura: rotos == 0 ? null : math.min(.8, .2 + rotos * .2));
       if (r.cambios > 0 && _soloDocs) {
         log('Solo ha cambiado documentación. Se deshace.');
@@ -1823,6 +2128,11 @@ Reglas:
         continue;
       }
       notas = ProjectTeam.clip('${r.notas}\n$notas', 2600);
+      // Ni con el formato libre ni pidiendo solo el código: insistir gasta batería.
+      if (_estancado >= 4) {
+        log('El modelo no avanza: se deja de insistir.');
+        break;
+      }
       // Dos rondas sin acertar con el formato: se pide solo el código del
       // archivo más probable, si es corto.
       if (_estancado >= 2) {
@@ -1839,10 +2149,12 @@ Reglas:
     }
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
 
-    // 2. Pruebas nuevas, si se piden.
-    if (prueba && _pidePruebas && _files.modified.isNotEmpty) {
+    // 2. Pruebas nuevas, si se piden o el proyecto es nuevo y no tiene.
+    final conPruebas = _pidePruebas || obra != null;
+    if (repo.puedeProbar && conPruebas && _cambiados.isNotEmpty) {
       notas = '';
-      for (var i = 0; i < 4 && _pruebasNuevas.isEmpty && !stopped(); i++) {
+      if (obra != null) await _piezaPrueba(obra);
+      for (var i = 0; i < 4 && obra == null && _pruebasNuevas.isEmpty && !stopped(); i++) {
         final ruta = rutaPrueba();
         final r = await _ronda('El código ya está cambiado (arriba tienes la versión actual).\n'
             '$notas\nPaso actual: escribe SOLO el archivo de pruebas nuevo $ruta, completo, '
@@ -1850,7 +2162,7 @@ Reglas:
             '${_comoProbar(ruta)}Entre 2 y 4 pruebas cortas, cada una con un caso distinto. Los datos de cada prueba '
             'tienen que contener de verdad lo que dice su nombre. '
             'Cubre cada detalle que pide la tarea con un caso que antes fallaría.',
-            destino: ruta);
+            destino: ruta, solo: true);
         notas = r.notas;
         // Una prueba cortada a medias o mal escrita se tira y se repite: un
         // modelo pequeño no sabe repararla y se queda atascado.
@@ -1871,20 +2183,21 @@ Reglas:
     // 3. Probar, interpretar el fallo y corregir.
     // Un proyecto sin ninguna prueba no «falla»: se comprueba que compila y se
     // dice que nadie ha comprobado lo que hace.
-    final hayPruebas = prueba && (repo.canTest || _pidePruebas);
+    final hayPruebas = repo.puedeProbar &&
+        (obra != null ? _pruebasNuevas.isNotEmpty : repo.canTest || _pidePruebas);
     _estancado = 0;
     final mirados = <String>{};
     var reiniciado = false;
     var trasMejor = 0, soloNuevas = 0;
     var reescritas = false;
-    var revisado = false, avisado = _curado;
+    var revisado = obra != null, avisado = _curado;
     var arreglos = 0, cierres = 0;
     var dudas = <({String caso, String salida})>[];
     Map<String, String>? antesDeDudar;
     TestResult? ultimo;
     var probado = '';
     for (var intento = 1; intento <= 8 && !stopped(); intento++) {
-      if (_files.modified.isEmpty && !reiniciado) break;
+      if (_cambiados.isEmpty && !reiniciado) break;
       if (!hayPruebas) break;
       // Sin cambios nuevos el resultado sería el mismo.
       final firma = repo.parche();
@@ -2007,7 +2320,7 @@ Reglas:
             '${ProjectTeam.clip(r.output, 700)}\n\nPaso actual: escribe SOLO $ruta, completo, '
             'con 2 o 3 pruebas nuevas y sencillas de lo que pide la tarea. Un solo dato y una sola '
             'comprobación por prueba. Calcula a mano cada valor esperado.',
-            destino: ruta, temperatura: .7);
+            destino: ruta, solo: true, temperatura: .7);
         notas = n.notas;
         ultimo = null;
         continue;
@@ -2037,7 +2350,7 @@ Reglas:
         } else if (_pidePruebas && _pruebasNuevas.isEmpty) {
           final ruta = rutaPrueba();
           await _ronda('Paso actual: escribe SOLO el archivo de pruebas nuevo $ruta, '
-              'completo, con 2 o 3 pruebas cortas.', destino: ruta);
+              'completo, con 2 o 3 pruebas cortas.', destino: ruta, solo: true);
         }
         continue;
       }
@@ -2090,10 +2403,19 @@ Reglas:
 
     var duda = false;
     final evidencia = <String>[];
-    if (_files.modified.isEmpty) {
+    if (_cambiados.isEmpty) {
       evidencia.add('No se ha modificado ningún archivo.');
-      return ResultadoTarea(false, 'El modelo no propuso ningún cambio válido.',
+      return ResultadoTarea(false, 'El modelo no propuso ningún cambio válido. Prueba con un '
+          'encargo más concreto o con un modelo mayor.',
           plan: plan, evidencia: evidencia);
+    }
+    if (obra != null) {
+      evidencia.add(hayPruebas
+          ? 'El proyecto es nuevo y sus pruebas las ha escrito el mismo modelo que el código: '
+              'comprueba que hace lo que pediste.'
+          : _pruebasDescartadas > 0
+              ? 'El modelo escribió pruebas que contradecían dos versiones del código y se han descartado.'
+              : 'El proyecto es nuevo y no tiene pruebas.');
     }
     if (!hayPruebas) {
       final c = await _comprobar();

@@ -124,6 +124,7 @@ class LlamaCppEngine implements InferenceEngine {
       repeatPenalty: options.repeatPenalty ?? _sampling.repeatPenalty,
       repeatLastN: _sampling.repeatLastN,
       seed: options.seed ?? _sampling.seed,
+      gramatica: options.gramatica ?? '',
     );
   }
 

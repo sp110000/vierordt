@@ -23,6 +23,7 @@ import 'accion_modelo.dart';
 import 'almacen_sesion.dart';
 import 'browser_project.dart';
 import 'code_agent.dart';
+import 'ficheros_proyecto.dart';
 import 'context_policy.dart';
 import 'ejecucion.dart';
 import 'lanzador.dart';
@@ -235,8 +236,14 @@ class Estudio extends ChangeNotifier {
       _abrir(() async => MemoryRepo(archivos, nombre: 'Archivos'));
   Future<void> abrirWeb({required bool carpeta}) =>
       _abrir(() => BrowserProject.pick(carpeta));
-  Future<void> nuevo(String nombre) =>
-      _abrir(() async => MemoryRepo.nuevo(nombre));
+
+  /// En el escritorio, un proyecto nuevo es una carpeta de verdad: ahí se
+  /// compila y se prueba cualquier lenguaje instalado, no solo JavaScript.
+  Future<void> nuevo(String nombre) async {
+    final carpeta = LocalRepo.supported ? await carpetaNueva(nombre) : null;
+    if (carpeta != null) return abrirCarpeta(carpeta);
+    await _abrir(() async => MemoryRepo.nuevo(nombre));
+  }
   Future<void> ejemplo() async {
     await _abrir(() async => kIsWeb
         ? BrowserProject.example()
@@ -523,7 +530,7 @@ class Estudio extends ChangeNotifier {
   String? _objetivo;
 
   Future<String> _generar(String sistema, String entrada,
-      {int? maxTokens, double? temperatura}) async {
+      {int? maxTokens, double? temperatura, String? gramatica}) async {
     const id = ModelId.general;
     final ctx = await modelos.getContext(id);
     if (detenido) return '';
@@ -544,6 +551,7 @@ class Estudio extends ChangeNotifier {
             maxTokens: maxTokens ?? (n > 4096 ? 1536 : n > 2048 ? 1024 : 512),
             temperature: temperatura ?? modelos.ajustes.temperatura ?? 0,
             repeatPenalty: 1.0,
+            gramatica: gramatica,
             usage: uso)));
     _tokens = stream;
     final out = StringBuffer();
@@ -575,6 +583,10 @@ class Estudio extends ChangeNotifier {
     }
     return out.toString();
   }
+
+  Future<String> _guiado(String s, String x, String g,
+          {int? maxTokens, double? temperatura}) =>
+      _generar(s, x, maxTokens: maxTokens, temperatura: temperatura, gramatica: g);
 
   void detener() {
     detenido = true;
@@ -656,11 +668,11 @@ class Estudio extends ChangeNotifier {
       externas = await _abrirExternas(proyecto);
       final r = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
               _generar, _registro, () => detenido || _cerrado,
-              indice: _indice, encode: codificar, externas: externas,
+              guiado: _guiado, indice: _indice, encode: codificar, externas: externas,
               documentos: usarDocumentos ? buscarEnDocumentos : null,
               permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
           .ejecutar(objetivo, modoReal,
-              memoria: usarMemoria ? memoria : '', conversacion: hablado);
+              memoria: usarMemoria ? memoria : '', conversacion: hablado, continua: reanudar);
       if (_cerrado) return;
       if (detenido) {
         mensajes.add(const MensajeCode(TipoMensaje.aviso,
@@ -908,7 +920,7 @@ class Estudio extends ChangeNotifier {
     if (ram != null && necesaria > ram * 0.7) {
       _registro('Memoria insuficiente para dos contextos: se trabaja en secuencia.');
       final r = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
-              _generar, _registro, () => detenido || _cerrado, indice: _indice)
+              _generar, _registro, () => detenido || _cerrado, guiado: _guiado, indice: _indice)
           .ejecutar(objetivo, ModoCode.programar);
       verificado = r.verificado;
       duda = r.duda;

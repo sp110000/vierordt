@@ -52,7 +52,11 @@ Future<LocalRepo> open(String root, {Map<String, String>? entorno}) async {
     }
   }
   await repo.scan(Directory(dir));
-  if (repo.files.names.isEmpty) throw StateError('No hay fuentes compatibles');
+  // Una carpeta vacía es un proyecto por empezar; una de fotos, no.
+  if (repo.files.names.isEmpty &&
+      Directory(dir).listSync().any((e) => !p.basename(e.path).startsWith('.'))) {
+    throw StateError('No hay fuentes compatibles');
+  }
   return repo;
 }
 
@@ -516,7 +520,8 @@ class DiskRepo implements LocalRepo {
               montajes: c.entorno.montajes, entorno: c.entorno.variables), 200000);
           if (r.codigo == 0 || Comprobacion.ajeno(r.salida)) continue;
           bien = false;
-          salida.add(r.salida.trim().isEmpty ? '${c.nombre}: ${orden.last} no es válido' : r.salida.trim());
+          final s = (c.nombre == 'cargo check' ? Comprobador.sinAvisos(r.salida) : r.salida).trim();
+          salida.add(s.isEmpty ? '${c.nombre}: ${orden.last} no es válido' : s);
         }
       }
       return (passed: bien, output: salida.join('\n').replaceAll('/work/', ''));

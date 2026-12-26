@@ -265,7 +265,9 @@ class _PanelAgenteState extends State<PanelAgente> {
         case TipoMensaje.prueba:
           final ok = m.titulo.contains('OK');
           out.add(_plegable(
-              ok ? 'Pruebas correctas' : 'Pruebas fallidas',
+              m.titulo.contains('antes de cambiar')
+                  ? (ok ? 'Las pruebas que ya había pasan' : 'Ya fallaban pruebas')
+                  : ok ? 'Pruebas correctas' : 'Pruebas fallidas',
               m.texto.split('\n').skip(1).join('\n'),
               ok ? Icons.check_circle_outline : Icons.error_outline,
               ok ? AppColors.success : AppColors.danger,

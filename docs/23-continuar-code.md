@@ -32,6 +32,26 @@ La suite de JavaScript está en `tool/code_web/suite.js`. Tras tocar
 `tool/code_web/`, ejecuta `bash scripts/vendor_code_web.sh`. Si tocas la vista previa,
 `bash scripts/vista_web_test.sh` comprueba en Chromium que sigue aislada.
 
+### Proyectos nuevos
+
+| Archivo | Qué hace |
+|---|---|
+| `lib/services/code/obra.dart` | Lenguaje del encargo, carpetas, configuración y pista de pruebas. Un lenguaje más es una entrada en `_propias` |
+| `lib/services/code/gramatica_code.dart` | Gramáticas GBNF de acciones, de un archivo y de la lista de archivos |
+| `lib/services/code/arreglo_compilador.dart` | Lo que arregla el código con el mensaje del compilador |
+| `lib/services/code/plantillas.dart` | Flutter y páginas web, que parten de algo que ya funciona |
+| `tarea_code.dart` (`_construir`, `_pieza`, `_piezaPrueba`) | El flujo: archivo, compilador, prueba y segunda versión |
+
+Lo que se aprendió midiendo con Qwen2.5 Coder 1.5B:
+
+- Si ve su propio código con el error, lo repite. Por eso se corrige una vez y después se empieza
+  de nuevo.
+- Sus pruebas se equivocan tanto como su código. No son juez: lo es el acuerdo entre dos versiones.
+- Pedir un archivo suelto con las instrucciones de las acciones metía el JSON dentro del archivo,
+  incluso con gramática. La de un archivo no deja que empiece por una llave.
+
+Para medirlo: `python3 tool/banco_code.py cli salida.json modelo.gguf --tareas nuevo-py,nuevo-js,nuevo-go,nuevo-rs,nuevo-rb,nuevo-c,nuevo-php,nuevo-ts`.
+
 ## Qué significa «verificado»
 
 Pasan las pruebas del proyecto y, además (`TareaCode._contrastarCodigo` y

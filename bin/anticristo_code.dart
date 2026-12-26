@@ -211,7 +211,7 @@ Future<void> run(List<String> original) async {
     return;
   }
   final readOnly = action == 'ask' || action == 'plan';
-  if (!readOnly && !(action == 'task' ? repo.puedeProbar : repo.canTest)) throw StateError('Falta una suite compatible');
+  if (!readOnly && !(action == 'task' ? repo.puedeProbar || MemoryRepo.sinEmpezar(files) : repo.canTest)) throw StateError('Falta una suite compatible');
   final sesion = SesionCli(Directory.current.resolveSymbolicLinksSync());
   final goal = continuar
       ? sesion.recuperar(repo)
@@ -245,7 +245,7 @@ Future<void> run(List<String> original) async {
         _plantilla(model.chatTemplate, path);
     final policy = ContextPolicy(model.nCtx);
     Future<String> generate(String system, String input,
-        {int? maxTokens, double? temperatura}) async {
+        {int? maxTokens, double? temperatura, String gramatica = ''}) async {
       if (cancelled) throw StateError('Cancelado');
       final prompt = const PromptBuilder().build(
           systemPrompt:system, history:const [], userMessage:input, template:template);
@@ -256,7 +256,8 @@ Future<void> run(List<String> original) async {
       await for (final t in model.generate(prompt, sampling: LlamaSampling(
           temperature: temperatura ?? 0,
           nPredict: maxTokens ?? (nCtx > 4096 ? 1536 : 768),
-          repeatPenalty: action == 'task' || action == 'plan' ? 1.0 : 1.1),
+          repeatPenalty: action == 'task' || action == 'plan' ? 1.0 : 1.1,
+          gramatica: gramatica),
           stops: allStopSequences)) {
         primero ??= sw.elapsedMilliseconds;
         salida.write(t);
@@ -292,7 +293,10 @@ Future<void> run(List<String> original) async {
         if (action == 'task') sesion.guardar(goal, repo);
       }
 
-      agente = TareaCode(repo, policy, generate, registro, stopped);
+      agente = TareaCode(repo, policy, generate, registro, stopped,
+          guiado: Platform.environment['ANTICRISTO_SIN_GRAMATICA'] != null ? null :
+              (s, x, g, {maxTokens, temperatura}) =>
+                  generate(s, x, maxTokens: maxTokens, temperatura: temperatura, gramatica: g));
       tarea = await agente.ejecutar(
           goal, action == 'plan' ? ModoCode.planificar : ModoCode.programar);
       report(tarea.respuesta);

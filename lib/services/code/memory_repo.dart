@@ -45,14 +45,28 @@ class MemoryRepo implements LocalRepo {
   }
 
   /// Proyecto nuevo de JavaScript con una prueba que ya se puede ejecutar.
-  factory MemoryRepo.nuevo(String nombre) => MemoryRepo({}, nombre: nombre)
-    ..files.create('README.md', '# $nombre\n')
-    ..files.create('src/index.js',
-        "function saludo(nombre) {\n  return 'Hola, ' + nombre;\n}\n\nmodule.exports = { saludo };\n")
-    ..files.create('test/index.test.js',
+  factory MemoryRepo.nuevo(String nombre) {
+    final r = MemoryRepo({}, nombre: nombre)..files.create('README.md', '# $nombre\n');
+    _inicial.forEach(r.files.create);
+    return r;
+  }
+
+  static const _inicial = {
+    'src/index.js':
+        "function saludo(nombre) {\n  return 'Hola, ' + nombre;\n}\n\nmodule.exports = { saludo };\n",
+    'test/index.test.js':
         "const test = require('node:test');\nconst assert = require('node:assert/strict');\n"
-        "const { saludo } = require('../src/index');\n\n"
-        "test('saluda por el nombre', () => {\n  assert.equal(saludo('Ana'), 'Hola, Ana');\n});\n");
+            "const { saludo } = require('../src/index');\n\n"
+            "test('saluda por el nombre', () => {\n  assert.equal(saludo('Ana'), 'Hola, Ana');\n});\n",
+  };
+
+  /// Vacío, o con el ejemplo inicial sin tocar: se puede cambiar por otra cosa.
+  static bool sinEmpezar(CodeWorkspace f) =>
+      f.names.isEmpty ||
+      f.names.length == _inicial.length + 1 &&
+          f.created.contains('README.md') &&
+          f.contents('README.md').trim().split('\n').length == 1 &&
+          _inicial.entries.every((e) => f.created.contains(e.key) && f.contents(e.key) == e.value);
 
   /// Contenido original, para guardar la sesión.
   Map<String, String> get base => Map.unmodifiable(_base);
