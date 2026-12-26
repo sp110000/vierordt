@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.13.0] · 2026-12-26
+
 ### Añadido
 - Revisión de seguridad en Anticristo Code (el escudo de la barra), sin conexión y sin modelo:
   busca errores conocidos y **demuestra** los de Python y JavaScript llamando a la función con
@@ -21,6 +23,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Corregido
 - Cada arranque de Code en Linux dejaba una carpeta en `/tmp`.
+- La web pedía en cada visita un modelo que no está en el servidor (error 404) y lo anotaba
+  como fallo.
 
 ### GPU
 - Un modelo mayor que la memoria de la tarjeta se reparte entre la GPU y la RAM; antes iba
