@@ -33,6 +33,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Un modelo en web/models/model.gguf se publica con la app y se carga solo.
+if [ -f web/models/model.gguf ]; then set -- --dart-define=ANTICRISTO_MODELO_WEB=true "$@"; fi
+
 echo "▸ flutter build web --release --no-web-resources-cdn $*"
 flutter build web --release --no-web-resources-cdn "$@"
 

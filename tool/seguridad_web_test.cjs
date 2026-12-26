@@ -32,6 +32,7 @@ const archivos = {
     const p = await navegador.newPage({ viewport: { width: 1300, height: 1600 } });
     const errores = [];
     p.on('pageerror', (e) => errores.push(e.message));
+    p.on('response', (r) => { if (r.status() >= 400) errores.push(`${r.status()} ${r.url()}`); });
     await p.goto(url);
     const semantica = p.locator('flt-semantics-placeholder');
     await semantica.waitFor({ state: 'attached', timeout: 60000 });

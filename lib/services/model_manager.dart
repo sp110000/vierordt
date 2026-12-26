@@ -371,6 +371,11 @@ class ModelManager extends ChangeNotifier {
   /// origen → sin CORS; se procesa 100% local en el navegador).
   static const String _webAutoModelUrl = 'models/model.gguf';
 
+  /// Solo se pide si está: `scripts/build_web.sh` lo activa cuando existe ese
+  /// fichero. Pedirlo siempre daba un 404 en cada visita a la web publicada.
+  static const bool _webModeloServido =
+      bool.fromEnvironment('ANTICRISTO_MODELO_WEB', defaultValue: kDebugMode);
+
   // --- Configuración de modelos ---
   //
   // Registro por defecto. Las URLs y checksums son CONFIGURABLES:
@@ -1141,8 +1146,8 @@ class ModelManager extends ChangeNotifier {
   ///   1. **Un modelo que el usuario ya importó** (presente en OPFS). Es el
   ///      requisito de producto «si ya existía un modelo previamente autorizado,
   ///      la app debe detectarlo y cargarlo automáticamente».
-  ///   2. Un modelo servido junto a la app ([_webAutoModelUrl]), útil en
-  ///      desarrollo.
+  ///   2. Un modelo servido junto a la app ([_webAutoModelUrl]), si se compiló
+  ///      con él ([_webModeloServido]).
   ///
   /// Best-effort: si no hay ninguno, el estado queda en `notDownloaded` (no
   /// `error`) y la UI invita a soltar un `.gguf`.
@@ -1163,6 +1168,13 @@ class ModelManager extends ChangeNotifier {
       }
     } catch (e) {
       _log.info('[MODEL] Web: no se pudo reutilizar un modelo de OPFS ($e).');
+    }
+
+    if (!_webModeloServido) {
+      if (getState(id) == ModelState.loading && _activeModel == null) {
+        _setState(id, ModelState.notDownloaded);
+      }
+      return;
     }
 
     try {
